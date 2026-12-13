@@ -42,7 +42,8 @@ budget:
     none: 0.0
 
 research:
-  difficulty_scale: 30             # content difficulty (1..~12) is multiplied by this
+  difficulty_scale: 60             # content difficulty (1..~12) is multiplied by this;
+                                   # an average scholar makes ~30 progress per term
   noise_sd: 0.3                    # lognormal noise on progress
   breadth_base: 0.5                # off-discipline multiplier = base + per_point * breadth
   breadth_per_point: 0.025
@@ -73,6 +74,38 @@ prestige:
   publish_university_multiplier: 2
   individual_decay: 0.99           # per term
   university_decay: 0.995
+
+actions:
+  lecture_prestige_per_month: 0.4
+  lecture_university_prestige_per_month: 0.1
+  lecture_fee_inspiration_factor: 0.05   # fee x (1 + factor * Inspiration)
+  lecture_fee_prestige_factor: 0.01      # fee x (1 + factor * university prestige in the discipline)
+  fundraise_per_month: 250               # marks x (Charm + Respectability) / 20
+  cultivate_favor_per_month: 1.0         # x (0.5 + Charm / 20)
+  administration_influence_per_month: 1.0  # x (0.5 + Forbearance / 20)
+  mana_decay: 0.98                       # favor and influence, per term
+
+money:
+  debt_work_penalty: 0.15    # in debt, worry costs this fraction of work-months
+
+problems:
+  open_min_per_discipline: 10
+  minor_difficulty_min: 1.5
+  minor_difficulty_max: 4.5
+  minor_importance_median: 1.0
+  minor_importance_sd: 0.5
+  minor_max_requires: 2
+  estimate_noise_sd: 0.5
+  rumor_noise_sd: 0.3
+  choice_options: 10
+
+npc:
+  perfectionist_hold_min: 1
+  perfectionist_hold_max: 3
+  retirement_age: 68
+  retirement_chance: 0.2
+  replacement_age_min: 34
+  replacement_age_max: 50
 
 default_allocation:
   research: 0.6

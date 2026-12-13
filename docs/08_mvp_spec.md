@@ -166,6 +166,8 @@ The player chooses: **publish now** or **hold** (each term held: `importance_tru
 
 ### Shared problems and scooping
 Problems are shared objects in one discovery tree that everyone (player lineage and NPCs alike) works within. `Problem.progress` holds every character's progress on it. Scooping is not a dice roll: whoever reaches the problem's difficulty and **publishes** first takes priority. Someone who started earlier or works faster can simply beat you, and a held finding is lost if another character publishes on the same problem first.
+- **One completion per problem per term.** Characters' research is resolved in a shuffled order each term. The first to complete a problem that term gets it; anyone else who would also have finished is held just short (99.9%). So the player always decides publish-or-hold before a rival can act, but a rival who finished first and holds can still publish ahead of you next term.
+- Problems have `requires` (problems that must be closed by a published finding first) and an optional `earliest_year` (instruments, the zeitgeist). Problems that aren't yet conceivable are hidden from the player.
 - When a finding is published on a problem, the problem is closed. Other characters' progress on it is lost; anyone at ≥ 80% of the difficulty is in a **near-tie** and can trigger a priority dispute (event, M5).
 - The player sees who else is known to be working on a problem, with a noisy estimate of how far along they are (correspondence and rumor), never the true value.
 
@@ -189,6 +191,12 @@ Problems are shared objects in one discovery tree that everyone (player lineage 
 - **Household need rises with life stage.** Each character must cover a yearly need set by position (student < Privatdozent < Extraordinarius < Ordinarius) plus a family component that ramps in from the late 20s to 40. Income comes from salary, lecture fees, private means (backgrounds) and fundraising. What happens when money runs short is decided in M1.
 - **Costs:** stipends for students without means, equipment levels (rising cost per level, plus upkeep), university budgets.
 - **Favor and influence are mana.** They have no historical unit; their values are set by balance testing.
+- **In debt** (money below zero), worry costs a fraction of work-months (`balance.money.debt_work_penalty`). NPCs in debt shift time to lecturing and fundraising. (M1 choice; see 09.)
+
+### M1 placeholders
+- Empty chairs are filled at once by a generated NPC ordinarius, until M4 brings faculty scoring and lobbying.
+- The player character's death ends the game (extinction) until M2 brings succession.
+- NPC ordinarii past `npc.retirement_age` retire with some chance each year and become emeriti.
 
 ## Prestige and contribution
 

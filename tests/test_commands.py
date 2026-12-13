@@ -12,6 +12,8 @@ from doktorvater.engine import (
 from doktorvater.engine.decisions import open_decision, register_resolver
 from doktorvater.engine.model import ActionType, DecisionOption
 
+from .helpers import resolve_all
+
 
 @register_resolver("test_choice")
 def _resolve_test_choice(state, content, decision, option_id):
@@ -54,7 +56,8 @@ def test_pending_decision_blocks_advance_until_resolved(content):
         advance_term(state, content)
     apply_command(state, content, ResolveDecision(decision_id=d.id, option_id="a"))
     assert state.has_flag("chose_a")
-    assert not state.pending_decisions
+    assert all(x.id != d.id for x in state.pending_decisions)
+    resolve_all(state, content)  # the opening choose-a-problem prompt
     advance_term(state, content)
 
 
@@ -63,7 +66,7 @@ def test_locked_option_rejected(content):
     d = _open(state)
     with pytest.raises(CommandError, match="Charm 12"):
         apply_command(state, content, ResolveDecision(decision_id=d.id, option_id="b"))
-    assert state.pending_decisions  # unchanged
+    assert any(x.id == d.id for x in state.pending_decisions)  # unchanged
 
 
 def test_unknown_decision_kind_cannot_be_opened(content):

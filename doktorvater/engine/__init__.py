@@ -11,21 +11,36 @@ Public API:
     save_game(state, path); load_game(path, content)
 """
 
-from .commands import Command, CommandError, ResolveDecision, SetAllocation, apply_command
+from .commands import (
+    ChooseProblem,
+    Command,
+    CommandError,
+    PublishFinding,
+    ResolveDecision,
+    RushPublication,
+    SetAllocation,
+    apply_command,
+)
 from .content import Content, load_content
 from .model import GameState
 from .save import load_game, save_game, to_json
+from .session import AdvanceResult, Session
 from .setup import new_game
 from .turn import TurnError, advance_term
 from .view import PlayerView, player_view
 
 __all__ = [
+    "AdvanceResult",
+    "ChooseProblem",
     "Command",
     "CommandError",
     "Content",
     "GameState",
     "PlayerView",
+    "PublishFinding",
     "ResolveDecision",
+    "RushPublication",
+    "Session",
     "SetAllocation",
     "TurnError",
     "advance_term",

@@ -14,11 +14,11 @@ import csv
 import sys
 import time
 from dataclasses import fields
+from pathlib import Path
 
 import yaml
 
 from doktorvater.engine import load_content
-from doktorvater.engine.calendar import GameDate, Term
 
 from .policies import POLICIES
 from .runner import GameSummary, play_game, summarize, summary_row
@@ -47,8 +47,9 @@ def main(argv: list[str] | None = None) -> int:
 
     content = load_content(overrides=parse_overrides(args.overrides))
     policy = POLICIES[args.policy]()
-    start_index = GameDate(year=content.scenario.start_year, term=Term.WINTER).index
 
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     out = open(args.out, "w", newline="", encoding="utf-8") if args.out else sys.stdout
     t0 = time.perf_counter()
     try:
@@ -56,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
         writer.writeheader()
         for i in range(args.games):
             state = play_game(content, args.seed + i, policy, max_terms=args.max_terms)
-            writer.writerow(summary_row(summarize(state, policy, start_index)))
+            writer.writerow(summary_row(summarize(state, policy)))
     finally:
         if out is not sys.stdout:
             out.close()

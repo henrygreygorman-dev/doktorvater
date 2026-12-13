@@ -86,3 +86,8 @@ class GameRng:
 
     def sample(self, items: Sequence[T], k: int) -> list[T]:
         return self._r.sample(list(items), k)
+
+    def shuffled(self, items: Sequence[T]) -> list[T]:
+        out = list(items)
+        self._r.shuffle(out)
+        return out

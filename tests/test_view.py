@@ -16,9 +16,9 @@ def _all_keys(obj, path=""):
 
 def _add_finding(state, fid, author, held):
     state.findings[fid] = Finding(
-        id=fid, problem_id="p1", program_id="g1", type="result",
+        id=fid, problem_id="nt_quadratic_forms", program_id="higher_arithmetic", type="result",
         authors=[Authorship(character_id=author, credit_share=1.0)],
-        held=held, sound_true=False, importance_true=9.0,
+        completed_term=0, held=held, sound_true=False, importance_true=9.0,
         confidence_logodds=0.0, importance_estimate=3.0,
     )
 

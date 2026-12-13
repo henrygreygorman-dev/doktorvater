@@ -1,0 +1,128 @@
+# Research programs and their hand-authored problems (docs/04, docs/08).
+#
+# Problem fields:
+#   difficulty   1..12, multiplied by balance.research.difficulty_scale
+#   importance   true importance of the problem (hidden; the player sees a noisy estimate)
+#   requires     problems that must be solved (a published finding) before this one can be attempted
+#   earliest_year  the problem can't be conceived before this year (instruments, the zeitgeist)
+#   type         result | method | instrument | corpus
+#   discipline   defaults to the program's first discipline
+#
+# minor_topics feed procedurally generated minor problems so there is always work.
+# The electromagnetism program is the hand-authored test cluster from docs/04
+# (Ørsted to Hertz, roughly).
+
+- id: higher_arithmetic
+  name: Higher Arithmetic
+  discipline_ids: [mathematics]
+  paradigm_id: classical_analysis
+  milestones: [{n_findings: 5, reward: 15}, {n_findings: 15, reward: 30}, {n_findings: 30, reward: 50}]
+  minor_topics: [a class of quadratic forms, cyclotomic periods, continued fractions, congruences of higher degree,
+                 the sums of four squares, primitive roots, a theorem of Fermat, partitions of numbers]
+  problems:
+    - {id: nt_quadratic_forms, name: Composition of binary quadratic forms simplified, difficulty: 4, importance: 4}
+    - {id: nt_gaussian_integers, name: The arithmetic of complex integers, difficulty: 5, importance: 6}
+    - {id: nt_biquadratic, name: Biquadratic reciprocity, difficulty: 7, importance: 6, requires: [nt_gaussian_integers]}
+    - {id: nt_analytic_methods, name: Analytic methods for arithmetic series, difficulty: 6, importance: 6, earliest_year: 1825, type: method}
+    - {id: nt_primes_progressions, name: Primes in arithmetic progressions, difficulty: 9, importance: 8, requires: [nt_analytic_methods], earliest_year: 1830}
+    - {id: nt_class_numbers, name: The class number formula, difficulty: 8, importance: 7, requires: [nt_quadratic_forms, nt_analytic_methods]}
+    - {id: nt_ideal_numbers, name: Ideal numbers and unique factorization, difficulty: 8, importance: 8, requires: [nt_gaussian_integers], earliest_year: 1840}
+    - {id: nt_zeta, name: The zeta function in the complex plane, difficulty: 10, importance: 9, requires: [nt_analytic_methods], earliest_year: 1850}
+    - {id: nt_prime_distribution, name: The asymptotic law of the primes, difficulty: 12, importance: 10, requires: [nt_primes_progressions, nt_zeta], earliest_year: 1855}
+    - {id: nt_transcendence, name: The transcendence of e and pi, difficulty: 9, importance: 7, earliest_year: 1870}
+
+- id: celestial_mechanics
+  name: Celestial Mechanics and Geodesy
+  discipline_ids: [mathematics, physics]
+  paradigm_id: newtonian_mechanics
+  milestones: [{n_findings: 5, reward: 15}, {n_findings: 15, reward: 30}, {n_findings: 30, reward: 50}]
+  minor_topics: [the orbit of a comet, the reduction of meridian observations, refraction in the atmosphere,
+                 a minor planet, errors of a transit instrument, the pendulum and gravity, a lunar table, a base-line measurement]
+  problems:
+    - {id: cm_orbit_determination, name: Orbits from three observations refined, difficulty: 4, importance: 5, type: method}
+    - {id: cm_least_squares, name: A rigorous foundation for least squares, difficulty: 5, importance: 7, type: method}
+    - {id: cm_perturbations, name: Perturbations of the minor planets, difficulty: 6, importance: 5, requires: [cm_orbit_determination]}
+    - {id: cm_arc_survey, name: A triangulation of the kingdom, difficulty: 8, importance: 5, type: corpus}
+    - {id: cm_figure_earth, name: The figure of the Earth from arc measurements, difficulty: 6, importance: 6, requires: [cm_arc_survey, cm_least_squares]}
+    - {id: cm_curved_surfaces, name: The intrinsic geometry of curved surfaces, difficulty: 7, importance: 8, requires: [cm_arc_survey]}
+    - {id: cm_star_catalogue, name: A zone catalogue of the northern stars, difficulty: 9, importance: 5, type: corpus, requires: [cm_least_squares]}
+    - {id: cm_stellar_parallax, name: The measurement of a stellar parallax, difficulty: 7, importance: 7, discipline: physics, earliest_year: 1830}
+    - {id: cm_uranus_anomaly, name: The anomalous motion of Uranus, difficulty: 8, importance: 8, requires: [cm_perturbations], earliest_year: 1835, is_anomaly: true}
+    - {id: cm_tidal_friction, name: Tidal friction and the length of the day, difficulty: 7, importance: 5, discipline: physics, requires: [cm_perturbations], earliest_year: 1860}
+
+- id: electromagnetism
+  name: Electromagnetism
+  discipline_ids: [physics]
+  paradigm_id: action_at_a_distance
+  milestones: [{n_findings: 5, reward: 15}, {n_findings: 15, reward: 30}, {n_findings: 30, reward: 50}]
+  minor_topics: [the galvanometer, thermoelectric currents, the resistance of wires, a new form of battery,
+                 diamagnetism, the magnetization of iron, electrolysis, atmospheric electricity]
+  problems:
+    - {id: em_needle_deflection, name: Deflection of the compass needle by a current, difficulty: 3, importance: 8, earliest_year: 1818}
+    - {id: em_force_law, name: The force law between current elements, difficulty: 6, importance: 8, requires: [em_needle_deflection]}
+    - {id: em_circuit_proportion, name: Proportionality of current and tension in a circuit, difficulty: 5, importance: 7, requires: [em_needle_deflection]}
+    - {id: em_branched_circuits, name: The laws of branched circuits, difficulty: 4, importance: 6, requires: [em_circuit_proportion]}
+    - {id: em_absolute_units, name: Absolute measurement of magnetic intensity, difficulty: 5, importance: 6, type: method, requires: [em_needle_deflection]}
+    - {id: em_terrestrial, name: A general theory of terrestrial magnetism, difficulty: 7, importance: 6, requires: [em_absolute_units]}
+    - {id: em_induction, name: Induction of currents by moving magnets, difficulty: 6, importance: 9, requires: [em_force_law]}
+    - {id: em_telegraph, name: An electromagnetic telegraph, difficulty: 5, importance: 4, type: instrument, requires: [em_induction]}
+    - {id: em_unit_ratio, name: The ratio of electrostatic and electromagnetic units, difficulty: 6, importance: 8, requires: [em_absolute_units, em_force_law]}
+    - {id: em_conservation, name: The conservation of force, difficulty: 9, importance: 10, requires: [em_induction], earliest_year: 1840}
+    - {id: em_field_theory, name: A field theory of electromagnetic action, difficulty: 11, importance: 10, requires: [em_induction, em_conservation], earliest_year: 1855}
+    - {id: em_waves, name: Electromagnetic waves produced and detected, difficulty: 10, importance: 10, requires: [em_field_theory, em_unit_ratio], earliest_year: 1880}
+
+- id: analytic_chemistry
+  name: Analytic and Organic Chemistry
+  discipline_ids: [chemistry]
+  paradigm_id: dualism
+  milestones: [{n_findings: 5, reward: 15}, {n_findings: 15, reward: 30}, {n_findings: 30, reward: 50}]
+  minor_topics: [a new organic acid, the analysis of a mineral water, the salts of a rare metal, an alkaloid,
+                 fermentation, the composition of fats, a coal-tar derivative, the action of chlorine]
+  problems:
+    - {id: ch_combustion, name: Improved combustion analysis of organic compounds, difficulty: 5, importance: 7, type: method}
+    - {id: ch_atomic_weights, name: Exact atomic weights of the common elements, difficulty: 7, importance: 7, type: corpus}
+    - {id: ch_isomerism, name: "Isomerism: same composition, different substances", difficulty: 5, importance: 7, requires: [ch_combustion]}
+    - {id: ch_radicals, name: The theory of compound radicals, difficulty: 6, importance: 6, requires: [ch_isomerism]}
+    - {id: ch_organic_synthesis, name: An organic substance from inorganic matter, difficulty: 5, importance: 7, requires: [ch_combustion], earliest_year: 1825}
+    - {id: ch_plant_nutrition, name: The mineral nutrition of plants, difficulty: 6, importance: 6, requires: [ch_combustion], earliest_year: 1835}
+    - {id: ch_valence, name: Valence and the structure of carbon compounds, difficulty: 8, importance: 9, requires: [ch_radicals], earliest_year: 1850}
+    - {id: ch_spectral, name: Spectral analysis of the elements, difficulty: 7, importance: 9, requires: [ch_atomic_weights], earliest_year: 1855}
+    - {id: ch_benzene, name: The structure of benzene, difficulty: 8, importance: 8, requires: [ch_valence]}
+    - {id: ch_periodic, name: A periodic system of the elements, difficulty: 9, importance: 10, requires: [ch_atomic_weights, ch_valence], earliest_year: 1860}
+    - {id: ch_dyestuffs, name: Synthetic dyestuffs, difficulty: 6, importance: 5, type: method, requires: [ch_benzene]}
+
+- id: comparative_philology
+  name: Comparative Philology
+  discipline_ids: [philology]
+  paradigm_id: historical_linguistics
+  milestones: [{n_findings: 5, reward: 15}, {n_findings: 15, reward: 30}, {n_findings: 30, reward: 50}]
+  minor_topics: [a Gothic verb class, Old Norse declension, Lithuanian accent, a Vedic hymn,
+                 Old High German glosses, the Avestan alphabet, Slavic aspect, a Latin suffix]
+  problems:
+    - {id: ph_sanskrit_grammar, name: A grammar of Sanskrit for European scholars, difficulty: 6, importance: 6, type: corpus}
+    - {id: ph_sound_shifts, name: Regular consonant shifts in the Germanic languages, difficulty: 6, importance: 8}
+    - {id: ph_conjugation, name: Comparative conjugation of the Indo-European verb, difficulty: 7, importance: 8, requires: [ph_sanskrit_grammar]}
+    - {id: ph_german_grammar, name: A historical grammar of German, difficulty: 9, importance: 7, type: corpus, requires: [ph_sound_shifts]}
+    - {id: ph_celtic, name: Celtic as an Indo-European language, difficulty: 6, importance: 5, requires: [ph_conjugation]}
+    - {id: ph_dictionary, name: A great dictionary of the German language, difficulty: 12, importance: 6, type: corpus, requires: [ph_german_grammar]}
+    - {id: ph_parent_language, name: Reconstruction of the parent language, difficulty: 9, importance: 8, requires: [ph_conjugation, ph_sound_shifts], earliest_year: 1850}
+    - {id: ph_exceptions, name: Exceptions to the sound laws explained, difficulty: 7, importance: 7, requires: [ph_sound_shifts, ph_parent_language], is_anomaly: true}
+    - {id: ph_exceptionless, name: The sound laws admit no exceptions, difficulty: 8, importance: 8, requires: [ph_exceptions], earliest_year: 1870}
+
+- id: textual_criticism
+  name: Textual Criticism and Ancient History
+  discipline_ids: [philology]
+  paradigm_id: altertumswissenschaft
+  milestones: [{n_findings: 5, reward: 15}, {n_findings: 15, reward: 30}, {n_findings: 30, reward: 50}]
+  minor_topics: [a corrupt passage in Pindar, the scholia to Aristophanes, a Byzantine manuscript, Attic inscriptions,
+                 the chronology of Livy, a fragment of Ennius, the manuscripts of Cicero, Roman coinage]
+  problems:
+    - {id: tc_stemmatics, name: The genealogical method of editing, difficulty: 7, importance: 8, type: method}
+    - {id: tc_homeric, name: The composition of the Homeric poems, difficulty: 8, importance: 7}
+    - {id: tc_palaeography, name: Dating manuscripts by their hands, difficulty: 6, importance: 6, type: method}
+    - {id: tc_palimpsest, name: Reading the Verona palimpsest, difficulty: 6, importance: 6, requires: [tc_palaeography], earliest_year: 1816}
+    - {id: tc_lucretius, name: A critical edition of Lucretius, difficulty: 7, importance: 6, type: corpus, requires: [tc_stemmatics]}
+    - {id: tc_new_testament, name: A critical text of the New Testament, difficulty: 10, importance: 7, type: corpus, requires: [tc_stemmatics]}
+    - {id: tc_chronicles, name: An edition of the medieval German chronicles, difficulty: 10, importance: 6, type: corpus, requires: [tc_palaeography]}
+    - {id: tc_inscriptions, name: A corpus of Latin inscriptions, difficulty: 12, importance: 8, type: corpus, earliest_year: 1850}
+    - {id: tc_roman_history, name: Roman history from the sources, difficulty: 9, importance: 7, requires: [tc_inscriptions]}

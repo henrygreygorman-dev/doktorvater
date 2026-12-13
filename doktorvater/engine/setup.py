@@ -6,6 +6,8 @@ from .calendar import GameDate, Term
 from .characters import generate_character
 from .content import Content
 from .model import Chair, Character, Estimate, GameState, Position, Stats, University
+from .systems import problems
+from .turn import prepare_next_term
 
 
 def _build_universities(content: Content) -> dict[str, University]:
@@ -100,4 +102,6 @@ def new_game(content: Content, seed: int) -> GameState:
         kind="milestone",
         character_ids=[founder.id],
     )
+    problems.instantiate_programs(state, content)
+    prepare_next_term(state, content)
     return state

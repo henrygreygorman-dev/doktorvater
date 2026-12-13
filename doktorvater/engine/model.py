@@ -145,36 +145,33 @@ class University(Model):
     chairs: list[Chair]
 
 
-class Milestone(Model):
-    n_findings: int
-    reward: float
-
-
-class ResearchProgram(Model):
-    id: str
-    name: str
-    discipline_ids: list[str]
-    paradigm_id: str
-    originator_ids: list[str] = Field(default_factory=list)
-    milestones: list[Milestone] = Field(default_factory=list)
-    anomaly_pressure_true: float = 0.0  # hidden; stubbed in the MVP
+FindingType = Literal["result", "method", "instrument", "corpus"]
 
 
 class Problem(Model):
+    """An open question. Problems are shared: everyone races on the same ones.
+
+    ``requires`` lists problems that must be closed by a published finding
+    before this one can be attempted; the resulting findings become the new
+    finding's ``depends_on``.
+    """
+
     id: str
     program_id: str
     discipline_id: str
     name: str
-    difficulty: float
+    type: FindingType = "result"
+    difficulty: float  # absolute progress needed (content difficulty x difficulty_scale)
     importance_true: float
     importance_estimate: float
-    depends_on: list[str] = Field(default_factory=list)  # finding ids
+    requires: list[str] = Field(default_factory=list)  # problem ids
+    earliest_year: int | None = None
+    minor: bool = False
     progress_true: dict[str, float] = Field(default_factory=dict)  # character id -> progress
+    progress_rumor: dict[str, float] = Field(default_factory=dict)  # character id -> fraction, as heard
     is_anomaly: bool = False
     closed: bool = False
-
-
-FindingType = Literal["result", "method", "instrument", "corpus"]
+    finding_id: str | None = None  # the published finding that closed it
 
 
 class Authorship(Model):
@@ -188,13 +185,21 @@ class Finding(Model):
     program_id: str
     type: FindingType
     authors: list[Authorship]
+    completed_term: int
     published_term: int | None = None  # GameDate.index; None while held
     held: bool = False
+    scooped: bool = False  # someone else published first; never published
+    rushed: bool = False
+    hold_until_term: int | None = None  # NPC perfectionists
     sound_true: bool
     importance_true: float
     confidence_logodds: float
     importance_estimate: float
     depends_on: list[str] = Field(default_factory=list)
+
+    @property
+    def published(self) -> bool:
+        return self.published_term is not None
 
 
 class Relationship(Model):
@@ -236,6 +241,14 @@ class Decision(Model):
     payload: dict[str, Any] = Field(default_factory=dict)
 
 
+class ProgramState(Model):
+    """Mutable per-program bookkeeping (static definitions live in content)."""
+
+    id: str
+    milestones_reached: int = 0
+    minor_problems_generated: int = 0
+
+
 class GameOver(Model):
     reason: Literal["time", "extinction"]
     term_index: int
@@ -254,7 +267,7 @@ class GameState(Model):
 
     characters: dict[str, Character] = Field(default_factory=dict)
     universities: dict[str, University] = Field(default_factory=dict)
-    programs: dict[str, ResearchProgram] = Field(default_factory=dict)
+    programs: dict[str, ProgramState] = Field(default_factory=dict)
     problems: dict[str, Problem] = Field(default_factory=dict)
     findings: dict[str, Finding] = Field(default_factory=dict)
     relationships: dict[str, Relationship] = Field(default_factory=dict)

@@ -101,6 +101,42 @@ class PrestigeBalance(C):
     university_decay: float
 
 
+class ActionsBalance(C):
+    lecture_prestige_per_month: float
+    lecture_university_prestige_per_month: float
+    lecture_fee_inspiration_factor: float  # fee multiplier per point of Inspiration
+    lecture_fee_prestige_factor: float  # fee multiplier per point of university prestige
+    fundraise_per_month: float  # marks, scaled by (Charm + Respectability) / 20
+    cultivate_favor_per_month: float  # scaled by 0.5 + Charm / 20
+    administration_influence_per_month: float  # scaled by 0.5 + Forbearance / 20
+    mana_decay: float  # favor and influence, per term
+
+
+class MoneyBalance(C):
+    debt_work_penalty: float  # fraction of work-months lost while in debt (worry)
+
+
+class ProblemsBalance(C):
+    open_min_per_discipline: int  # keep at least this many attemptable problems per discipline
+    minor_difficulty_min: float
+    minor_difficulty_max: float
+    minor_importance_median: float
+    minor_importance_sd: float  # lognormal
+    minor_max_requires: int
+    estimate_noise_sd: float  # noise on a problem's visible importance estimate
+    rumor_noise_sd: float  # noise on what the player hears about others' progress
+    choice_options: int  # problems offered in the choose-a-problem dialog
+
+
+class NpcBalance(C):
+    perfectionist_hold_min: int
+    perfectionist_hold_max: int
+    retirement_age: int
+    retirement_chance: float  # per year once past retirement_age
+    replacement_age_min: int
+    replacement_age_max: int
+
+
 class Balance(C):
     stats: StatGenBalance
     aging: AgingBalance
@@ -109,6 +145,10 @@ class Balance(C):
     research: ResearchBalance
     estimates: EstimateBalance
     prestige: PrestigeBalance
+    actions: ActionsBalance
+    money: MoneyBalance
+    problems: ProblemsBalance
+    npc: NpcBalance
     default_allocation: dict[ActionType, float]
 
 
@@ -147,6 +187,39 @@ class Discipline(C):
     name: str
     stat_weights: StatWeights
     experimental: bool
+
+
+FINDING_TYPES = ("result", "method", "instrument", "corpus")
+
+
+class ProblemDef(C):
+    id: str
+    name: str
+    difficulty: float
+    importance: float
+    requires: list[str] = Field(default_factory=list)
+    earliest_year: int | None = None
+    type: str = "result"
+    discipline: str | None = None
+    is_anomaly: bool = False
+
+
+class MilestoneDef(C):
+    n_findings: int
+    reward: float
+
+
+class ProgramDef(C):
+    id: str
+    name: str
+    discipline_ids: list[str]
+    paradigm_id: str
+    milestones: list[MilestoneDef] = Field(default_factory=list)
+    minor_topics: list[str]
+    problems: list[ProblemDef]
+
+    def discipline_of(self, p: ProblemDef) -> str:
+        return p.discipline or self.discipline_ids[0]
 
 
 class Polity(C):
@@ -248,12 +321,38 @@ class Content(C):
     name_groups: dict[str, NameGroup]
     religions: list[str]
     ideologies: dict[str, Ideology]
+    programs: dict[str, ProgramDef]
     fingerprint: str = ""
+
+    def problem_def(self, problem_id: str) -> tuple[ProgramDef, ProblemDef] | None:
+        for prog in self.programs.values():
+            for p in prog.problems:
+                if p.id == problem_id:
+                    return prog, p
+        return None
 
     @model_validator(mode="after")
     def _cross_check(self) -> Content:
         errors: list[str] = []
         discs = set(self.disciplines)
+        all_problem_ids: list[str] = [p.id for prog in self.programs.values() for p in prog.problems]
+        if len(all_problem_ids) != len(set(all_problem_ids)):
+            errors.append("problem ids must be unique across all programs")
+        known_problems = set(all_problem_ids)
+        for prog in self.programs.values():
+            for d in prog.discipline_ids:
+                if d not in discs:
+                    errors.append(f"program {prog.id}: unknown discipline {d}")
+            if not prog.minor_topics:
+                errors.append(f"program {prog.id}: needs minor_topics")
+            for p in prog.problems:
+                if prog.discipline_of(p) not in prog.discipline_ids:
+                    errors.append(f"problem {p.id}: discipline not in its program")
+                if p.type not in FINDING_TYPES:
+                    errors.append(f"problem {p.id}: unknown type {p.type}")
+                for r in p.requires:
+                    if r not in known_problems:
+                        errors.append(f"problem {p.id}: requires unknown problem {r}")
         for u in self.universities.values():
             if u.state not in self.polities:
                 errors.append(f"university {u.id}: unknown state {u.state}")
@@ -352,6 +451,7 @@ def load_raw_content(content_dir: Path = DEFAULT_CONTENT_DIR) -> dict[str, Any]:
         "backgrounds": _index(_read_yaml(d / "backgrounds.yaml"), "background"),
         "traits": _index(_read_yaml(d / "traits.yaml"), "trait"),
         "name_groups": _index(_read_yaml(d / "names.yaml"), "name group"),
+        "programs": _index(_read_yaml(d / "programs.yaml"), "program"),
     }
 
 

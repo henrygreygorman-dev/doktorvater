@@ -2,19 +2,23 @@
 
 ``player_view`` projects a ``GameState`` into a ``PlayerView`` that holds
 player-visible information only. Hidden values (``*_true`` fields, hidden
-traits, other characters' Insight and Rigor) never cross this boundary; the
-one exception, per docs/08, is the player character's own true stats.
+traits, other characters' Insight and Rigor, others' exact progress, held
+findings of others) never cross this boundary; the one exception, per
+docs/08, is the player character's own true stats and own progress.
+
+Building a view never touches the RNG, so looking at the game can't change it.
 """
 
 from __future__ import annotations
 
-import math
-
 from pydantic import BaseModel, ConfigDict
 
+from . import formulas as F
 from .calendar import GameDate
 from .content import Content
 from .model import HIDDEN_STATS, STAT_NAMES, ActionType, Decision, GameState, LogEntry, Position
+from .systems import economy, problems, research
+from .systems.budget import compute_budget, students_of
 
 
 class V(BaseModel):
@@ -31,6 +35,7 @@ class CharacterView(V):
     name: str
     age: int
     alive: bool
+    death_year: int | None
     sex: str
     registered_religion: str
     background: str
@@ -48,6 +53,19 @@ class CharacterView(V):
     estimates: dict[str, EstimateView]  # Insight and Rigor, as the player believes them
 
 
+class BudgetView(V):
+    """Next term's budget for the player character, given the current allocation."""
+
+    work_months: float
+    teaching_months: float
+    scutwork_multiplier: float
+    slipped_months: float
+    months: dict[ActionType, float]
+    in_debt: bool
+    income_per_term: float
+    household_need_per_term: float
+
+
 class PlayerCharacterView(CharacterView):
     """The character the player is playing: their own stats are known exactly."""
 
@@ -58,6 +76,9 @@ class PlayerCharacterView(CharacterView):
     favor: float
     influence: float
     allocation: dict[ActionType, float]
+    current_problem_id: str | None
+    reading: bool
+    budget: BudgetView | None
 
 
 class ChairView(V):
@@ -78,11 +99,15 @@ class UniversityView(V):
 class FindingView(V):
     id: str
     problem_id: str
+    problem_name: str
     program_id: str
     type: str
     authors: dict[str, float]  # character id -> credit share
+    completed_term: int
     published_term: int | None
     held: bool
+    scooped: bool
+    rushed: bool
     confidence: float  # 0..1
     importance_estimate: float
     depends_on: list[str]
@@ -91,19 +116,27 @@ class FindingView(V):
 class ProblemView(V):
     id: str
     program_id: str
+    program_name: str
     discipline_id: str
     name: str
-    difficulty: float
+    type: str
+    minor: bool
+    difficulty: float  # in content units (1..12)
     importance_estimate: float
-    depends_on: list[str]
-    player_progress: float
+    requires: list[str]
     closed: bool
+    finding_id: str | None
+    attemptable: bool  # by the player character, now
+    player_progress: float  # fraction 0..1
+    player_months_left: float | None  # research-months at the player's current rate
+    rumors: dict[str, float]  # other character id -> fraction of the way, as heard
 
 
 class PlayerView(V):
     date: GameDate
     date_label: str
     game_over: str | None
+    currency: str
     player: PlayerCharacterView
     characters: dict[str, CharacterView]
     universities: dict[str, UniversityView]
@@ -114,17 +147,15 @@ class PlayerView(V):
     pending_decisions: list[Decision]
 
 
-def _sigmoid(x: float) -> float:
-    return 1.0 / (1.0 + math.exp(-x)) if x >= 0 else math.exp(x) / (1.0 + math.exp(x))
-
-
 def _character_view(state: GameState, cid: str) -> dict:
     c = state.characters[cid]
+    year = c.death_year if c.death_year is not None else state.date.year
     return dict(
         id=c.id,
         name=c.name,
-        age=c.age(state.date.year),
+        age=c.age(year),
         alive=c.alive,
+        death_year=c.death_year,
         sex=c.sex,
         registered_religion=c.registered_religion,
         background=c.background,
@@ -138,22 +169,44 @@ def _character_view(state: GameState, cid: str) -> dict:
         romantic_axis=c.romantic_axis,
         advisor_ids=list(c.advisor_ids),
         affinity_to_advisor=c.affinity_to_advisor,
-        stats_visible={s: c.stats_true.get(s) for s in STAT_NAMES if s not in HIDDEN_STATS},
+        stats_visible={s: round(c.stats_true.get(s), 2) for s in STAT_NAMES if s not in HIDDEN_STATS},
         estimates={s: EstimateView(mean=e.mean, sd=e.sd) for s, e in sorted(c.stats_estimate.items())},
+    )
+
+
+def _budget_view(state: GameState, content: Content) -> BudgetView | None:
+    p = state.player
+    if not p.alive or p.position == Position.NONE:
+        return None
+    b = compute_budget(p, content, state.date, has_students=bool(students_of(state, p.id)))
+    income, need = economy.term_income_and_need(state, content, p, b)
+    return BudgetView(
+        work_months=round(b.total_months, 3),
+        teaching_months=round(b.teaching_months, 3),
+        scutwork_multiplier=round(b.scutwork_multiplier, 3),
+        slipped_months=round(b.slipped_months, 3),
+        months={a: round(m, 3) for a, m in b.months.items()},
+        in_debt=b.in_debt,
+        income_per_term=round(income, 2),
+        household_need_per_term=round(need, 2),
     )
 
 
 def player_view(state: GameState, content: Content, log_tail: int | None = 200) -> PlayerView:
     p = state.player
+    budget = _budget_view(state, content)
     player = PlayerCharacterView(
         **_character_view(state, p.id),
-        stats={s: p.stats_true.get(s) for s in STAT_NAMES},
+        stats={s: round(p.stats_true.get(s), 2) for s in STAT_NAMES},
         conviction=p.conviction,
         money=round(p.money, 2),
         private_income=p.private_income,
-        favor=p.favor,
-        influence=p.influence,
+        favor=round(p.favor, 2),
+        influence=round(p.influence, 2),
         allocation=dict(p.allocation),
+        current_problem_id=p.current_problem_id,
+        reading=state.has_flag(research.reading_flag(p.id)),
+        budget=budget,
     )
     characters = {cid: CharacterView(**_character_view(state, cid)) for cid in sorted(state.characters)}
     universities = {
@@ -161,55 +214,78 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
             id=u.id,
             name=u.name,
             state=u.state,
-            prestige_by_discipline=dict(u.prestige_by_discipline),
+            prestige_by_discipline={d: round(v, 2) for d, v in u.prestige_by_discipline.items()},
             funding=u.funding,
             equipment_by_discipline=dict(u.equipment_by_discipline),
             chairs=[ChairView(discipline_id=ch.discipline_id, holder_id=ch.holder_id) for ch in u.chairs],
         )
         for uid, u in sorted(state.universities.items())
     }
-    problems = {
-        pid: ProblemView(
+
+    scale = content.balance.research.difficulty_scale
+    attemptable = {x.id for x in problems.attemptable_by(state, p.id)} if p.alive else set()
+    problem_views = {}
+    for pid in sorted(state.problems):
+        pr = state.problems[pid]
+        if not (pr.closed or problems.is_open(state, pr)):
+            continue  # not yet conceivable: unknown to the world
+        own = pr.progress_true.get(p.id, 0.0)
+        months_left = None
+        if not pr.closed and p.alive:
+            rate = research.expected_progress_per_month(state, content, p, pr)
+            months_left = round((pr.difficulty - own) / rate, 1) if rate > 0 else None
+        problem_views[pid] = ProblemView(
             id=pr.id,
             program_id=pr.program_id,
+            program_name=content.programs[pr.program_id].name,
             discipline_id=pr.discipline_id,
             name=pr.name,
-            difficulty=pr.difficulty,
+            type=pr.type,
+            minor=pr.minor,
+            difficulty=round(pr.difficulty / scale, 2),
             importance_estimate=pr.importance_estimate,
-            depends_on=list(pr.depends_on),
-            player_progress=pr.progress_true.get(p.id, 0.0),
+            requires=list(pr.requires),
             closed=pr.closed,
+            finding_id=pr.finding_id,
+            attemptable=pid in attemptable,
+            player_progress=round(own / pr.difficulty, 4),
+            player_months_left=months_left,
+            rumors={cid: v for cid, v in sorted(pr.progress_rumor.items()) if cid != p.id},
         )
-        for pid, pr in sorted(state.problems.items())
-    }
+
     findings = {
         fid: FindingView(
             id=f.id,
             problem_id=f.problem_id,
+            problem_name=state.problems[f.problem_id].name,
             program_id=f.program_id,
             type=f.type,
             authors={a.character_id: a.credit_share for a in f.authors},
+            completed_term=f.completed_term,
             published_term=f.published_term,
             held=f.held,
-            confidence=_sigmoid(f.confidence_logodds),
-            importance_estimate=f.importance_estimate,
+            scooped=f.scooped,
+            rushed=f.rushed,
+            confidence=round(F.sigmoid(f.confidence_logodds), 4),
+            importance_estimate=round(f.importance_estimate, 3),
             depends_on=list(f.depends_on),
         )
         for fid, f in sorted(state.findings.items())
-        # A held finding is secret to everyone but its authors.
-        if not f.held or any(a.character_id == p.id for a in f.authors)
+        # Unpublished work is secret to everyone but its authors.
+        if f.published or any(a.character_id == p.id for a in f.authors)
     }
-    log = state.log if log_tail is None else state.log[-log_tail:]
+    log = state.log if log_tail is None else state.log[-log_tail:] if log_tail > 0 else []
     return PlayerView(
         date=state.date,
         date_label=str(state.date),
         game_over=state.game_over.reason if state.game_over else None,
+        currency=content.economy.currency,
         player=player,
         characters=characters,
         universities=universities,
-        problems=problems,
+        problems=problem_views,
         findings=findings,
-        friendships={k: r.friendship for k, r in sorted(state.relationships.items())},
+        friendships={k: round(r.friendship, 1) for k, r in sorted(state.relationships.items())},
         log=[e.model_copy() for e in log],
         pending_decisions=[d.model_copy(deep=True) for d in state.pending_decisions],
     )

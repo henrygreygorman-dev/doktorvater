@@ -1,19 +1,18 @@
-"""Play whole games headlessly and summarize them."""
+"""Play whole games headlessly and summarize them.
+
+The runner plays through a ``Session``, so policies see exactly what a human
+player sees. Summaries are computed afterwards from the full state, which is
+fine: they're for the designer, not the player.
+"""
 
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
-from doktorvater.engine import (
-    Content,
-    ResolveDecision,
-    SetAllocation,
-    advance_term,
-    apply_command,
-    new_game,
-    player_view,
-)
+from doktorvater.engine import Content, ResolveDecision, SetAllocation
 from doktorvater.engine.model import GameState
+from doktorvater.engine.session import Session
+from doktorvater.engine.setup import new_game
 
 from .policies import Policy
 
@@ -27,49 +26,71 @@ class GameSummary:
     policy: str
     end_reason: str
     end_year: int
-    terms_played: int
+    player_death_year: int | None
     lineage_size: int
     player_prestige: float
-    findings: int
-    log_entries: int
+    player_money: float
+    player_findings: int
+    player_published: int
+    player_scooped: int
+    player_sound_share: float
+    player_importance_true: float
+    all_findings: int
+    all_published: int
+    scooped_total: int
 
 
 def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None = None) -> GameState:
     state = new_game(content, seed)
+    session = Session(content, state)
     terms = 0
     while state.game_over is None and (max_terms is None or terms < max_terms):
         for _ in range(MAX_DECISIONS_PER_TERM):
             if not state.pending_decisions:
                 break
-            view = player_view(state, content, log_tail=20)
+            view = session.view(log_tail=0)
             decision = view.pending_decisions[0]
-            apply_command(
-                state, content, ResolveDecision(decision_id=decision.id, option_id=policy.decide(view, decision))
-            )
+            session.command(ResolveDecision(decision_id=decision.id, option_id=policy.decide(view, decision)))
         else:
             raise RuntimeError(f"policy {policy.name} could not clear decisions at {state.date}")
         if state.game_over is not None:
             break
-        alloc = policy.choose_allocation(player_view(state, content, log_tail=0))
+        view = session.view(log_tail=0)
+        for cmd in policy.commands(view):
+            session.command(cmd)
+        alloc = policy.choose_allocation(view)
         if alloc is not None:
-            apply_command(state, content, SetAllocation(allocation=alloc))
-        advance_term(state, content)
+            session.command(SetAllocation(allocation=alloc))
+        if state.pending_decisions:
+            continue
+        session.advance(1)
         terms += 1
     return state
 
 
-def summarize(state: GameState, policy: Policy, start_index: int) -> GameSummary:
-    lineage = [c for c in state.characters.values() if c.id == state.lineage_root_id or c.advisor_ids]
+def summarize(state: GameState, policy: Policy) -> GameSummary:
+    player_id = state.lineage_root_id
+    root = state.characters[player_id]
+    lineage = [c for c in state.characters.values() if c.id == player_id or c.advisor_ids]
+    mine = [f for f in state.findings.values() if any(a.character_id == player_id for a in f.authors)]
+    published = [f for f in mine if f.published]
     return GameSummary(
         seed=state.seed,
         policy=policy.name,
         end_reason=state.game_over.reason if state.game_over else "unfinished",
         end_year=state.date.year,
-        terms_played=state.date.index - start_index,
+        player_death_year=root.death_year,
         lineage_size=len(lineage),
-        player_prestige=round(state.player.prestige, 2),
-        findings=len(state.findings),
-        log_entries=len(state.log),
+        player_prestige=round(root.prestige, 1),
+        player_money=round(root.money, 0),
+        player_findings=len(mine),
+        player_published=len(published),
+        player_scooped=sum(f.scooped for f in mine),
+        player_sound_share=round(sum(f.sound_true for f in published) / len(published), 3) if published else 0.0,
+        player_importance_true=round(sum(f.importance_true for f in published), 2),
+        all_findings=len(state.findings),
+        all_published=sum(f.published for f in state.findings.values()),
+        scooped_total=sum(f.scooped for f in state.findings.values()),
     )
 
 

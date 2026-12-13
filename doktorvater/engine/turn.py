@@ -5,8 +5,9 @@ choice becomes a pending decision, and all pending decisions must be resolved
 (``commands.apply_command``) before the next term can run. See
 "Implementation note: decisions between terms" in docs/08_mvp_spec.md.
 
-Phase order follows 08's turn loop, except that events fire at the end of the
-term (equivalent to the start of the next one), so their choices are made
+Phase order follows 08's turn loop, with two changes: slippage is part of the
+allocation phase (it's one budget calculation), and events fire at the end of
+the term (equivalent to the start of the next one), so their choices are made
 before the next term's work is resolved.
 """
 
@@ -16,7 +17,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from .content import Content
-from .model import GameOver, GameState
+from .model import ActionType, GameOver, GameState, Position
+from .systems import economy, lifecycle, problems, research
+from .systems.budget import TermBudget, compute_budget, npc_allocation, students_of
 
 
 class TurnError(RuntimeError):
@@ -27,23 +30,33 @@ class TurnError(RuntimeError):
 class TermContext:
     state: GameState
     content: Content
-    # Work-months per character per action, filled by the allocation phase.
-    months: dict[str, dict[str, float]] = field(default_factory=dict)
+    budgets: dict[str, TermBudget] = field(default_factory=dict)
 
 
 Phase = Callable[[TermContext], None]
 
 
+def _active(state: GameState) -> list:
+    return [c for c in state.living_characters() if c.position != Position.NONE]
+
+
 def phase_allocation(ctx: TermContext) -> None:
-    """Player allocation for the player character; computed allocations for NPCs. (M1)"""
-
-
-def phase_slippage(ctx: TermContext) -> None:
-    """Low-Forbearance characters drift scutwork months into research. (M1)"""
+    """Standing allocation (player) or trait-driven allocation (NPCs), obligations and slippage."""
+    state, content = ctx.state, ctx.content
+    for c in _active(state):
+        if c.id != state.player_character_id:
+            c.allocation = npc_allocation(c, content)
+        b = compute_budget(c, content, state.date, has_students=bool(students_of(state, c.id)))
+        ctx.budgets[c.id] = b
+        if c.id != state.player_character_id and c.current_problem_id is None:
+            research.choose_problem_for_npc(state, content, c, b.months[ActionType.RESEARCH])
 
 
 def phase_research(ctx: TermContext) -> None:
-    """Progress on problems; findings; publish/hold decisions. (M1)"""
+    """Held findings mature or are released; progress on problems; new findings."""
+    research.tick_held_findings(ctx.state, ctx.content)
+    months = {cid: b.months[ActionType.RESEARCH] for cid, b in ctx.budgets.items()}
+    research.run_research(ctx.state, ctx.content, months)
 
 
 def phase_advising(ctx: TermContext) -> None:
@@ -55,7 +68,8 @@ def phase_testing(ctx: TermContext) -> None:
 
 
 def phase_prestige_and_money(ctx: TermContext) -> None:
-    """Prestige gain and decay; salaries, household need, university resources. (M1)"""
+    economy.apply_actions_and_money(ctx.state, ctx.content, ctx.budgets)
+    economy.decay_prestige(ctx.state, ctx.content)
 
 
 def phase_institutions(ctx: TermContext) -> None:
@@ -63,7 +77,9 @@ def phase_institutions(ctx: TermContext) -> None:
 
 
 def phase_aging_and_mortality(ctx: TermContext) -> None:
-    """Aging at year end, mortality, retirements. (M1)"""
+    lifecycle.mortality(ctx.state, ctx.content)
+    lifecycle.year_end(ctx.state, ctx.content)
+    lifecycle.fill_empty_chairs(ctx.state, ctx.content)
 
 
 def phase_succession(ctx: TermContext) -> None:
@@ -76,7 +92,6 @@ def phase_events(ctx: TermContext) -> None:
 
 PHASES: tuple[Phase, ...] = (
     phase_allocation,
-    phase_slippage,
     phase_research,
     phase_advising,
     phase_testing,
@@ -88,14 +103,22 @@ PHASES: tuple[Phase, ...] = (
 )
 
 
+def prepare_next_term(state: GameState, content: Content) -> None:
+    """Top up the problem pool and prompt the player if they have nothing to work on."""
+    problems.ensure_minimum_problems(state, content)
+    p = state.player
+    if p.alive and p.current_problem_id is None and not state.has_flag(research.reading_flag(p.id)):
+        research.open_choose_problem(state, content)
+
+
 def advance_term(state: GameState, content: Content) -> None:
     """Run one term in place. Raises ``TurnError`` if the game can't advance."""
+    if state.content_fingerprint != content.fingerprint:
+        raise TurnError("content does not match the content this game was started with")
     if state.game_over is not None:
         raise TurnError("the game is over")
     if state.pending_decisions:
         raise TurnError(f"{len(state.pending_decisions)} decision(s) must be resolved first")
-    if state.content_fingerprint != content.fingerprint:
-        raise TurnError("content does not match the content this game was started with")
 
     ctx = TermContext(state=state, content=content)
     for phase in PHASES:
@@ -107,3 +130,5 @@ def advance_term(state: GameState, content: Content) -> None:
     if state.date.year > content.scenario.end_year:
         state.game_over = GameOver(reason="time", term_index=state.date.index)
         state.add_log(f"The century closes in {content.scenario.end_year}.", kind="milestone")
+        return
+    prepare_next_term(state, content)

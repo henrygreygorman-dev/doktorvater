@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 
-from .content import AgingBalance, Balance, BudgetBalance, Economy, MortalityBalance
+from .content import AgingBalance, Balance, BudgetBalance, Economy, MortalityBalance, StatWeights
 from .model import Position
 
 
@@ -78,6 +78,45 @@ def soundness_probability(rigor: float, balance: Balance) -> float:
 def off_discipline_multiplier(breadth: float, balance: Balance) -> float:
     r = balance.research
     return min(1.0, r.breadth_base + r.breadth_per_point * breadth)
+
+
+def effective_skill(
+    insight: float,
+    erudition: float,
+    rigor: float,
+    weights: StatWeights,
+    *,
+    off_discipline: bool,
+    breadth: float,
+    balance: Balance,
+) -> float:
+    """08: weighted Insight/Erudition/Rigor, penalized outside one's own discipline."""
+    skill = weights.insight * insight + weights.erudition * erudition + weights.rigor * rigor
+    if off_discipline:
+        skill *= off_discipline_multiplier(breadth, balance)
+    return skill
+
+
+def equipment_multiplier(level: float, experimental: bool, balance: Balance) -> float:
+    return 1.0 + balance.research.equipment_per_level * level if experimental else 1.0
+
+
+def inspiration_multiplier(advisor_inspiration: float | None, balance: Balance) -> float:
+    if advisor_inspiration is None:
+        return 1.0
+    return 1.0 + balance.research.inspiration_per_point * advisor_inspiration
+
+
+def initial_confidence_logodds(apparent_rigor: float, author_prestige: float, balance: Balance) -> float:
+    r = balance.research
+    return (apparent_rigor - r.soundness_rigor_pivot) / r.soundness_rigor_scale + r.confidence_prestige_weight * math.log(
+        1.0 + max(0.0, author_prestige)
+    )
+
+
+def per_term_probability(yearly: float) -> float:
+    """Convert a yearly probability to a per-term one (three terms a year)."""
+    return 1.0 - (1.0 - yearly) ** (1.0 / 3.0)
 
 
 # --- estimates -----------------------------------------------------------------

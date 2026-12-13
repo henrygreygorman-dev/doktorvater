@@ -21,7 +21,10 @@ Add to this list as decisions come up during implementation. When something is d
 - **Importance scale and difficulty.** How big is `importance_true` (prestige on publish is `importance_estimate × 10`, and an audit petition costs 15 prestige)? How much difficulty makes a dissertation take ~9–15 terms? Both are in `balance.yaml`; sweep them.
 - **Hidden-stat estimates.** 08 only says advising shrinks the sd. Current choice: each advising month is a noisy observation (`true + normal(0, obs_sd)`) folded in with a standard Bayesian (Kalman) update, so the mean moves as the sd shrinks. `obs_sd` is a balance value.
 - **"Apparent rigor"** in a finding's starting confidence: currently the community's estimate of the author's Rigor.
-- **Running out of money.** What happens when a character can't cover their household need: forced fundraising or extra lecturing, lost Sitzfleisch from worry, students leaving? Decide in M1.
+- **Running out of money.** M1 uses the simplest rule: debt costs 15% of work-months, and NPCs in debt lecture and fundraise more. Students leaving for lack of support comes with M2.
+- **Money piles up.** In M1 sims the founder ends a career with 10,000–20,000 ℳ. That's probably too generous for an ordinarius, though stipends and equipment (M2+) will absorb some of it.
+- **Prestige magnitude.** A strong career reaches several hundred prestige (publishing pays `importance_estimate × 10`). Decide the scale together with the costs that spend prestige (petitions, lobbying) in M2/M4.
+- **Research pace.** `difficulty_scale` is 60 after the first M1 runs (30 was far too fast). The hand-authored problems are still mostly solved by mid-century; more content or slower major problems may be needed.
 - **Constant price level.** Marks at one price level for the whole century; no inflation. Revisit if late-period numbers feel wrong.
 - **Family.** There is no marriage in the MVP; the family part of household need is a function of age alone.
 

@@ -1,0 +1,401 @@
+"""Research: progress on shared problems, findings, publishing, holding and scooping.
+
+Everyone (player lineage and NPCs) races on the same problems. Whoever
+reaches a problem's difficulty and *publishes* first takes priority. Within
+one term, the first character (in a shuffled order) to complete a problem
+gets it for that term; others' progress is capped just below completion, so
+the player can always decide publish-or-hold before anyone else can act.
+"""
+
+from __future__ import annotations
+
+from .. import formulas as F
+from ..content import Content
+from ..decisions import open_decision, register_resolver
+from ..model import Authorship, Character, Decision, DecisionOption, Finding, GameState, Position, Problem
+from .problems import attemptable_by, is_open
+
+NOTICE = "notice"
+CHOOSE_PROBLEM = "choose_problem"
+PUBLISH_OR_HOLD = "publish_or_hold"
+READ_OPTION = "__read__"
+
+
+# --- skill and progress --------------------------------------------------------
+
+
+def advisor_inspiration(state: GameState, c: Character) -> float | None:
+    for aid in c.advisor_ids:
+        adv = state.characters.get(aid)
+        if adv and adv.alive and adv.university_id == c.university_id:
+            return adv.stats_true.inspiration
+    return None
+
+
+def expected_progress_per_month(state: GameState, content: Content, c: Character, p: Problem) -> float:
+    """Progress per research month without noise (also used for NPC planning)."""
+    disc = content.disciplines[p.discipline_id]
+    s = c.stats_true
+    skill = F.effective_skill(
+        s.insight, s.erudition, s.rigor, disc.stat_weights,
+        off_discipline=p.discipline_id != c.discipline_id, breadth=s.breadth, balance=content.balance,
+    )
+    level = 0.0
+    if c.university_id is not None:
+        level = state.universities[c.university_id].equipment_by_discipline.get(p.discipline_id, 0.0)
+    return (
+        skill
+        * F.equipment_multiplier(level, disc.experimental, content.balance)
+        * F.inspiration_multiplier(advisor_inspiration(state, c), content.balance)
+    )
+
+
+# --- findings ------------------------------------------------------------------
+
+
+def create_finding(
+    state: GameState, content: Content, c: Character, p: Problem, *, rigor_penalty: float = 0.0, rushed: bool = False
+) -> Finding:
+    rng = state.rng
+    r = content.balance.research
+    s = c.stats_true
+    sound = rng.bernoulli(F.soundness_probability(s.rigor - rigor_penalty, content.balance))
+    importance = p.importance_true * (r.importance_insight_base + s.insight / r.importance_insight_divisor)
+    importance *= rng.lognormal_noise(r.importance_noise_sd)
+    apparent_rigor = c.stats_estimate["rigor"].mean if "rigor" in c.stats_estimate else s.rigor
+    f = Finding(
+        id=state.new_id("f"),
+        problem_id=p.id,
+        program_id=p.program_id,
+        type=p.type,
+        authors=[Authorship(character_id=c.id, credit_share=1.0)],
+        completed_term=state.date.index,
+        held=True,
+        rushed=rushed,
+        sound_true=sound,
+        importance_true=round(importance, 4),
+        confidence_logodds=round(F.initial_confidence_logodds(apparent_rigor - rigor_penalty, c.prestige, content.balance), 4),
+        importance_estimate=round(importance * rng.lognormal_noise(r.importance_estimate_noise_sd), 4),
+        depends_on=[state.problems[req].finding_id for req in p.requires if state.problems[req].finding_id],
+    )
+    state.findings[f.id] = f
+    p.progress_true.pop(c.id, None)
+    p.progress_rumor.pop(c.id, None)
+    if c.current_problem_id == p.id:
+        c.current_problem_id = None
+    return f
+
+
+def _authors(state: GameState, f: Finding) -> list[Character]:
+    return [state.characters[a.character_id] for a in f.authors]
+
+
+def _names(state: GameState, f: Finding) -> str:
+    return " and ".join(c.name for c in _authors(state, f))
+
+
+def publish(state: GameState, content: Content, f: Finding) -> None:
+    """Publish a held finding: priority, prestige, and closing the problem."""
+    p = state.problems[f.problem_id]
+    if p.closed or f.scooped:
+        raise ValueError(f"finding {f.id} can no longer be published")
+    pb = content.balance.prestige
+    f.held = False
+    f.hold_until_term = None
+    f.published_term = state.date.index
+    p.closed = True
+    p.finding_id = f.id
+
+    for a in f.authors:
+        author = state.characters[a.character_id]
+        author.prestige += f.importance_estimate * a.credit_share * pb.publish_author_multiplier
+        if author.university_id is not None:
+            uni = state.universities[author.university_id]
+            uni.prestige_by_discipline[p.discipline_id] = (
+                uni.prestige_by_discipline.get(p.discipline_id, 0.0)
+                + f.importance_estimate * a.credit_share * pb.publish_university_multiplier
+            )
+    author_ids = [a.character_id for a in f.authors]
+    state.add_log(
+        f"{_names(state, f)} published “{p.name}”.",
+        kind="publication",
+        character_ids=author_ids,
+    )
+
+    _resolve_race(state, content, f, p, author_ids)
+    _check_milestones(state, content, p.program_id)
+
+
+def _resolve_race(state: GameState, content: Content, f: Finding, p: Problem, winners: list[str]) -> None:
+    """Everyone else on this problem loses: held findings are scooped, progress is lost."""
+    near_tie = content.balance.research.near_tie_threshold * p.difficulty
+    player_id = state.player_character_id
+
+    for other in sorted(state.findings.values(), key=lambda x: x.id):
+        if other.problem_id != p.id or not other.held or other.id == f.id:
+            continue
+        other.held = False
+        other.scooped = True
+        losers = [a.character_id for a in other.authors]
+        for lid in losers:
+            for wid in winners:
+                if lid != wid:
+                    rel = state.relationship(lid, wid)
+                    rel.friendship = max(-100.0, rel.friendship - 20.0)
+                    rel.history.append(f"scooped on {p.name} ({state.date.year})")
+        state.add_log(
+            f"{_names(state, other)} had a result on “{p.name}” in hand and lost priority.",
+            kind="scooped",
+            character_ids=losers,
+        )
+        if player_id in losers:
+            _notice(state, f"You have been scooped. {_names(state, f)} published “{p.name}” first; "
+                           "the result you were holding has lost its priority.")
+
+    for cid in sorted(p.progress_true):
+        if cid in winners:
+            continue
+        progress = p.progress_true[cid]
+        c = state.characters[cid]
+        if progress >= near_tie:
+            for wid in winners:
+                rel = state.relationship(cid, wid)
+                rel.friendship = max(-100.0, rel.friendship - 10.0)
+                rel.history.append(f"near-tie on {p.name} ({state.date.year})")
+            state.add_log(f"{c.name} was close behind on “{p.name}”.", kind="near_tie", character_ids=[cid, *winners])
+        if cid == player_id and c.current_problem_id == p.id:
+            pct = min(99, int(100 * progress / p.difficulty))
+            _notice(state, f"{_names(state, f)} published “{p.name}” before you could finish. "
+                           f"You were {pct}% of the way there; that work is lost.")
+    for c in state.living_characters():
+        if c.current_problem_id == p.id:
+            c.current_problem_id = None
+    p.progress_true.clear()
+    p.progress_rumor.clear()
+
+
+def _check_milestones(state: GameState, content: Content, program_id: str) -> None:
+    prog = content.programs[program_id]
+    ps = state.programs[program_id]
+    published = [f for f in state.findings.values() if f.program_id == program_id and f.published]
+    while ps.milestones_reached < len(prog.milestones) and len(published) >= prog.milestones[ps.milestones_reached].n_findings:
+        m = prog.milestones[ps.milestones_reached]
+        ps.milestones_reached += 1
+        credit: dict[str, float] = {}
+        for f in published:
+            for a in f.authors:
+                credit[a.character_id] = credit.get(a.character_id, 0.0) + a.credit_share * f.importance_estimate
+        total = sum(credit.values()) or 1.0
+        for cid in sorted(credit):
+            state.characters[cid].prestige += m.reward * credit[cid] / total
+        state.add_log(
+            f"{prog.name} reaches a milestone: {m.n_findings} published findings.",
+            kind="milestone",
+            character_ids=sorted(credit),
+        )
+
+
+# --- decisions -----------------------------------------------------------------
+
+
+def _notice(state: GameState, text: str) -> None:
+    open_decision(state, NOTICE, text, [DecisionOption(id="ok", label="Noted")], character_id=state.player_character_id)
+
+
+@register_resolver(NOTICE)
+def _resolve_notice(state: GameState, content: Content, d: Decision, option_id: str) -> None:
+    pass
+
+
+def problem_label(state: GameState, content: Content, c: Character, p: Problem) -> str:
+    rate = expected_progress_per_month(state, content, c, p)
+    off = "" if p.discipline_id == c.discipline_id else f", {content.disciplines[p.discipline_id].name}"
+    remaining = p.difficulty - p.progress_true.get(c.id, 0.0)
+    months = remaining / rate if rate > 0 else float("inf")
+    return f"{p.name} (importance ≈ {p.importance_estimate:.1f}, ~{months:.0f} research-months{off})"
+
+
+def open_choose_problem(state: GameState, content: Content) -> None:
+    c = state.player
+    if any(d.kind == CHOOSE_PROBLEM for d in state.pending_decisions):
+        return
+    n = content.balance.problems.choice_options
+    # Own discipline first, then by apparent importance; the full list is always in the UI.
+    candidates = sorted(
+        attemptable_by(state, c.id),
+        key=lambda p: (p.discipline_id != c.discipline_id, -p.importance_estimate, p.id),
+    )[:n]
+    options = [DecisionOption(id=p.id, label=problem_label(state, content, c, p)) for p in candidates]
+    options.append(DecisionOption(id=READ_OPTION, label="Nothing for now: read widely (Erudition only)"))
+    open_decision(
+        state, CHOOSE_PROBLEM, f"{c.name} needs a problem to work on.", options, character_id=c.id,
+        payload={"problem_ids": [p.id for p in candidates]},
+    )
+
+
+@register_resolver(CHOOSE_PROBLEM)
+def _resolve_choose_problem(state: GameState, content: Content, d: Decision, option_id: str) -> None:
+    set_current_problem(state, state.player, None if option_id == READ_OPTION else option_id)
+
+
+def reading_flag(character_id: str) -> str:
+    """Set while a character has deliberately chosen to read instead of taking a problem."""
+    return f"reading:{character_id}"
+
+
+def set_current_problem(state: GameState, c: Character, problem_id: str | None) -> None:
+    flag = reading_flag(c.id)
+    if problem_id is None:
+        state.add_flag(flag)
+    elif flag in state.event_flags:
+        state.event_flags.remove(flag)
+    if problem_id is not None:
+        p = state.problems.get(problem_id)
+        if p is None or not is_open(state, p):
+            raise ValueError(f"problem {problem_id} cannot be attempted now")
+        if problem_id not in {x.id for x in attemptable_by(state, c.id)}:
+            raise ValueError(f"{c.name} already holds a result on {p.name}")
+    c.current_problem_id = problem_id
+    # Choosing a problem by command also satisfies a pending choose-problem prompt.
+    if c.id == state.player_character_id:
+        state.pending_decisions = [d for d in state.pending_decisions if d.kind != CHOOSE_PROBLEM]
+
+
+def open_publish_or_hold(state: GameState, content: Content, f: Finding) -> None:
+    p = state.problems[f.problem_id]
+    rivals = sorted(cid for cid in p.progress_rumor if cid != state.player_character_id)
+    rival_txt = (
+        " Known to be working on it: "
+        + ", ".join(f"{state.characters[r].name} (~{p.progress_rumor[r]:.0%})" for r in rivals)
+        + "."
+        if rivals
+        else " Nobody else is known to be working on it."
+    )
+    growth = content.balance.research.hold_importance_growth
+    open_decision(
+        state,
+        PUBLISH_OR_HOLD,
+        f"A result on “{p.name}” is ready (importance ≈ {f.importance_estimate:.1f}).{rival_txt}",
+        [
+            DecisionOption(id="publish", label="Publish now and claim priority"),
+            DecisionOption(id="hold", label=f"Hold it and keep polishing (+{growth - 1:.0%} value per term, risk of being scooped)"),
+        ],
+        character_id=state.player_character_id,
+        payload={"finding_id": f.id},
+    )
+
+
+@register_resolver(PUBLISH_OR_HOLD)
+def _resolve_publish_or_hold(state: GameState, content: Content, d: Decision, option_id: str) -> None:
+    f = state.findings[d.payload["finding_id"]]
+    if option_id == "publish" and f.held:
+        publish(state, content, f)
+
+
+def rush(state: GameState, content: Content, c: Character) -> Finding:
+    """Publish early (at >= rush_threshold progress) with a Rigor penalty on soundness."""
+    r = content.balance.research
+    p = state.problems.get(c.current_problem_id or "")
+    if p is None or not is_open(state, p):
+        raise ValueError("no open problem to rush")
+    progress = p.progress_true.get(c.id, 0.0)
+    if progress < r.rush_threshold * p.difficulty:
+        raise ValueError(f"rushing needs {r.rush_threshold:.0%} progress; at {progress / p.difficulty:.0%}")
+    f = create_finding(state, content, c, p, rigor_penalty=r.rush_rigor_penalty, rushed=True)
+    publish(state, content, f)
+    return f
+
+
+# --- NPC planning --------------------------------------------------------------
+
+
+def choose_problem_for_npc(state: GameState, content: Content, c: Character, research_months: float) -> None:
+    candidates = attemptable_by(state, c.id)
+    if not candidates or research_months <= 0:
+        return
+    weights = []
+    for p in candidates:
+        rate = expected_progress_per_month(state, content, c, p) * research_months  # per term
+        terms = (p.difficulty - p.progress_true.get(c.id, 0.0)) / max(rate, 1e-6)
+        w = max(p.importance_estimate, 0.05) / (1.0 + terms / 6.0)
+        if p.discipline_id != c.discipline_id:
+            w *= F.off_discipline_multiplier(c.stats_true.breadth, content.balance) ** 2 * 0.5
+        weights.append(w)
+    c.current_problem_id = state.rng.weighted_choice(candidates, weights).id
+
+
+# --- the research phase ------------------------------------------------------------
+
+
+def tick_held_findings(state: GameState, content: Content) -> None:
+    growth = content.balance.research.hold_importance_growth
+    for fid in sorted(state.findings):
+        f = state.findings[fid]
+        if not f.held:
+            continue
+        if f.hold_until_term is not None and state.date.index >= f.hold_until_term:
+            publish(state, content, f)
+            continue
+        f.importance_true *= growth
+        f.importance_estimate *= growth
+
+
+def run_research(state: GameState, content: Content, research_months: dict[str, float]) -> None:
+    """Progress for every researching character, in a shuffled order."""
+    r = content.balance.research
+    nb = content.balance.npc
+    player_id = state.player_character_id
+    completed_this_term: set[str] = set()
+    new_findings: list[Finding] = []
+
+    for cid in state.rng.shuffled(sorted(research_months)):
+        c = state.characters[cid]
+        months = research_months[cid]
+        if months <= 0 or not c.alive:
+            continue
+        c.stats_true.set("erudition", c.stats_true.erudition + r.erudition_per_month * months)
+        p = state.problems.get(c.current_problem_id or "")
+        if p is None:
+            continue
+        if not is_open(state, p):
+            c.current_problem_id = None
+            continue
+        gain = months * expected_progress_per_month(state, content, c, p) * state.rng.lognormal_noise(r.noise_sd)
+        progress = p.progress_true.get(c.id, 0.0) + gain
+        if p.id in completed_this_term:
+            progress = min(progress, p.difficulty * 0.999)
+        p.progress_true[c.id] = progress
+        if progress >= p.difficulty:
+            completed_this_term.add(p.id)
+            new_findings.append(create_finding(state, content, c, p))
+
+    update_rumors(state, content)
+
+    for f in new_findings:
+        author = state.characters[f.authors[0].character_id]
+        if author.id == player_id:
+            open_publish_or_hold(state, content, f)
+        elif "perfectionist" in author.traits or "perfectionist" in author.hidden_traits:
+            f.hold_until_term = state.date.index + state.rng.randint(nb.perfectionist_hold_min, nb.perfectionist_hold_max)
+        else:
+            publish(state, content, f)
+
+
+def update_rumors(state: GameState, content: Content) -> None:
+    """What the player hears about who is working on what, and how far along they are."""
+    sd = content.balance.problems.rumor_noise_sd
+    for pid in sorted(state.problems):
+        p = state.problems[pid]
+        if p.closed:
+            continue
+        p.progress_rumor = {}
+        for cid in sorted(p.progress_true):
+            c = state.characters[cid]
+            if not c.alive or c.current_problem_id != p.id:
+                continue
+            frac = p.progress_true[cid] / p.difficulty
+            p.progress_rumor[cid] = round(min(0.99, frac * state.rng.lognormal_noise(sd)), 3)
+
+
+def is_researcher(c: Character) -> bool:
+    return c.alive and c.position != Position.NONE

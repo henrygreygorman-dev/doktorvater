@@ -26,6 +26,7 @@ Requires [uv](https://docs.astral.sh/uv/) (it supplies Python 3.12).
 
 ```powershell
 uv sync                                    # install dependencies
+uv run python -m doktorvater.ui            # play (n: next term, a: auto-advance, s/l: save/load)
 uv run pytest                              # tests, including determinism
 uv run python -m doktorvater.sim --games 100 --policy max_research --out runs.csv
 uv run python -m doktorvater.sim --games 100 --set balance.research.noise_sd=0.4
@@ -35,4 +36,6 @@ Layout: `doktorvater/engine/` is the simulation (a pure library), `doktorvater/c
 
 ## Status
 
-Milestone M0 (skeleton) is done: data model, YAML content, seeded RNG, JSON saves, a headless term loop, and determinism tests. Design stage otherwise. Documents 01–07 describe the full game as currently imagined. Document 08 cuts that down to a minimum viable version: one country, a handful of universities, four disciplines, 1810–1914, minimal UI. Most numbers in 08 are first guesses meant to be tuned by simulation.
+- **M0 (skeleton):** done. Data model, YAML content, seeded RNG, JSON saves, a headless term loop, determinism tests.
+- **M1 (one scholar):** done. Time budget, research on shared problems with publish/hold/rush and scooping, money, prestige, aging and death, and a terminal UI.
+- **Next:** M2 (students and succession). Documents 01–07 describe the full game as currently imagined. Document 08 cuts that down to a minimum viable version: one country, a handful of universities, four disciplines, 1810–1914, minimal UI. Most numbers in 08 are first guesses meant to be tuned by simulation.
