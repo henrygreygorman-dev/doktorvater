@@ -5,7 +5,7 @@ import pytest
 from doktorvater.engine import new_game
 from doktorvater.engine.calendar import Term
 from doktorvater.engine.model import ActionType, Position
-from doktorvater.engine.systems import economy, lifecycle
+from doktorvater.engine.systems import economy, lifecycle, students
 from doktorvater.engine.systems.budget import compute_budget
 
 from .helpers import play, resolve_all
@@ -79,7 +79,7 @@ def test_death_vacates_and_refills_the_chair(content):
     idx = next(i for i, ch in enumerate(uni.chairs) if ch.holder_id == npc.id)
     lifecycle.die(state, content, npc)
     assert not npc.alive and uni.chairs[idx].holder_id is None
-    lifecycle.fill_empty_chairs(state, content)
+    students.fill_empty_chairs(state, content)
     successor = state.characters[uni.chairs[idx].holder_id]
     assert successor.alive and successor.position == Position.ORDINARIUS
     assert successor.discipline_id == uni.chairs[idx].discipline_id
@@ -93,7 +93,7 @@ def test_very_old_characters_die(content):
     assert not npc.alive
 
 
-def test_player_death_ends_the_game_until_succession_exists(content):
+def test_player_death_without_heirs_ends_the_game(content):
     state = new_game(content, 1)
     resolve_all(state, content)
     state.player.birth_year = 1600

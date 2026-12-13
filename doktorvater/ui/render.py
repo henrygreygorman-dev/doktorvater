@@ -127,3 +127,29 @@ def budget_text(view: PlayerView) -> Text:
         t.append(f"  {label:<16}{b.months.get(a, 0.0):6.2f}\n")
     t.append(f"\nIncome {b.income_per_term:,.0f} ℳ vs. household need {b.household_need_per_term:,.0f} ℳ per term.")
     return t
+
+
+def students_header(view: PlayerView) -> Text:
+    t = Text()
+    t.append(f"Doctoral students: {len(view.students)} of {view.student_capacity} places. ", style="bold")
+    if view.student_capacity == 0:
+        t.append("Your position doesn't allow you to take students. ")
+    t.append(
+        "Insight and Rigor are estimates: they sharpen as you advise. Breadth and Charm you can see, and teach. "
+        "Affinity below 40 means they won't carry on your work; it grows with advising and falls if a student gets under "
+        "a quarter-month of your time in a term. Raise Advise in the Allocation tab; Attention splits it between students. "
+        "New candidates come each summer vacation; stipends are paid from your money."
+    )
+    return t
+
+
+def lineage_header(view: PlayerView) -> Text:
+    t = Text()
+    t.append(f"Estimated lineage score: {view.lineage_estimated_score:.1f}", style="bold")
+    t.append(
+        "  (own contributions in full, students ½, grandstudents ¼, deeper ⅛; estimates only)\n"
+        "▶ you  ◆ played before  dim: dead.  "
+    )
+    if view.can_retire:
+        t.append("Press r to retire and hand on the work.", style="cyan")
+    return t

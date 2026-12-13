@@ -18,15 +18,18 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, DataTable, Footer, Header, Input, Label, RichLog, Static, TabbedContent, TabPane
 
 from doktorvater.engine import (
+    AssignStudentProblem,
     ChooseProblem,
     CommandError,
     PublishFinding,
     ResolveDecision,
     RushPublication,
+    Retire,
     Session,
+    SetAdvisingWeight,
     SetAllocation,
 )
-from doktorvater.engine.model import ActionType, Decision
+from doktorvater.engine.model import ActionType, Decision, DecisionOption
 from doktorvater.engine.view import PlayerView
 
 from . import render
@@ -34,31 +37,44 @@ from . import render
 DEFAULT_SAVE = Path("saves") / "quicksave.json"
 
 
-class DecisionScreen(ModalScreen[str]):
-    """Shows one pending decision; dismisses with the chosen option id."""
+class ChoiceScreen(ModalScreen[str | None]):
+    """A prompt and a list of options; dismisses with the chosen option id (None on Esc, if cancellable)."""
 
     DEFAULT_CSS = """
-    DecisionScreen { align: center middle; }
-    #decision-box { width: 90; height: auto; max-height: 90%; border: thick $accent; background: $surface; padding: 1 2; }
+    ChoiceScreen { align: center middle; }
+    #decision-box { width: 120; max-width: 95%; height: auto; max-height: 90%; border: thick $accent; background: $surface; padding: 1 2; }
     #decision-prompt { margin-bottom: 1; }
-    .option { width: 100%; margin-bottom: 0; }
-    .locked { color: $text-muted; }
+    .option { width: 100%; height: auto; min-height: 3; margin-bottom: 0; content-align: left middle; text-align: left; }
     """
 
-    def __init__(self, decision: Decision) -> None:
+    def __init__(self, prompt: str, options: list[DecisionOption], cancellable: bool = False) -> None:
         super().__init__()
-        self.decision = decision
+        self.prompt = prompt
+        self.options = options
+        self.cancellable = cancellable
 
     def compose(self) -> ComposeResult:
         with VerticalScroll(id="decision-box"):
-            yield Static(Text(self.decision.prompt), id="decision-prompt")
-            for i, o in enumerate(self.decision.options):
+            yield Static(Text(self.prompt), id="decision-prompt")
+            for i, o in enumerate(self.options):
                 label = o.label if o.enabled else f"{o.label}  [{o.locked_reason}]"
                 yield Button(label, id=f"opt-{i}", classes="option", disabled=not o.enabled)
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         idx = int((event.button.id or "opt-0").split("-")[1])
-        self.dismiss(self.decision.options[idx].id)
+        self.dismiss(self.options[idx].id)
+
+    def key_escape(self) -> None:
+        if self.cancellable:
+            self.dismiss(None)
+
+
+class DecisionScreen(ChoiceScreen):
+    """Shows one pending decision; dismisses with the chosen option id."""
+
+    def __init__(self, decision: Decision) -> None:
+        super().__init__(decision.prompt, decision.options)
+        self.decision = decision
 
 
 class DoktorvaterApp(App):
@@ -76,6 +92,10 @@ class DoktorvaterApp(App):
     .alloc-row Label { width: 18; padding-top: 1; }
     .alloc-row Input { width: 12; }
     #budget { padding: 1 0; }
+    #student-buttons { height: auto; }
+    #student-buttons Button { margin-right: 1; }
+    #students { height: 1fr; }
+    #lineage { height: 1fr; }
     """
 
     BINDINGS = [
@@ -84,6 +104,7 @@ class DoktorvaterApp(App):
         Binding("escape", "stop", "Stop", show=False),
         Binding("s", "save", "Save"),
         Binding("l", "load", "Load"),
+        Binding("r", "retire", "Retire"),
         Binding("q", "quit", "Quit"),
     ]
 
@@ -120,6 +141,16 @@ class DoktorvaterApp(App):
                                 yield Input(id=f"alloc-{a.value}", restrict=r"[0-9.]*")
                     yield Button("Apply allocation", id="apply-alloc", variant="primary")
                     yield Static(id="budget")
+                with TabPane("Students", id="tab-students"):
+                    yield Static(id="students-header")
+                    with Horizontal(id="student-buttons"):
+                        yield Button("Assign problem…", id="assign", variant="primary")
+                        yield Button("More attention", id="more-attention")
+                        yield Button("Less attention", id="less-attention")
+                    yield DataTable(id="students", cursor_type="row", zebra_stripes=True)
+                with TabPane("Lineage", id="tab-lineage"):
+                    yield Static(id="lineage-header")
+                    yield DataTable(id="lineage", cursor_type="row", zebra_stripes=True)
                 with TabPane("Colleagues", id="tab-colleagues"):
                     yield DataTable(id="colleagues", cursor_type="row", zebra_stripes=True)
                 with TabPane("Log", id="tab-log"):
@@ -131,7 +162,14 @@ class DoktorvaterApp(App):
             "Problem", "Importance≈", "Months left", "Yours", "Others", "Discipline", "Program", "Difficulty"
         )
         self.query_one("#findings", DataTable).add_columns(
-            "Status", "Problem", "Type", "Importance≈", "Confidence", "Completed", "Published"
+            "Status", "Problem", "Rivals (as heard)", "Importance≈", "Confidence", "Type", "Completed", "Published"
+        )
+        self.query_one("#students", DataTable).add_columns(
+            "Name", "Age", "Insight≈", "Rigor≈", "Breadth", "Charm", "Affinity", "Advised", "Attention",
+            "Doctorate", "Funding", "Progress", "Problem"
+        )
+        self.query_one("#lineage", DataTable).add_columns(
+            "Scholar", "Lived", "Position", "University", "Discipline", "Affinity", "Prestige", "Contribution≈"
         )
         self.query_one("#colleagues", DataTable).add_columns(
             "Name", "Age", "Position", "University", "Discipline", "Prestige", "Insight≈", "Rigor≈", "Traits"
@@ -157,6 +195,8 @@ class DoktorvaterApp(App):
         if full:
             self._fill_problems(v)
             self._fill_findings(v)
+            self._fill_students(v)
+            self._fill_lineage(v)
             self._fill_colleagues(v)
 
     def _can_rush(self, v: PlayerView) -> bool:
@@ -200,16 +240,106 @@ class DoktorvaterApp(App):
             status = "HELD" if f.held else "scooped" if f.scooped else "published"
             if f.rushed:
                 status += " (rushed)"
+            rivals = ""
+            if f.held:
+                pv = v.problems.get(f.problem_id)
+                heard = pv.rumors if pv else {}
+                rivals = ", ".join(
+                    f"{v.characters[c].name.split()[-1]} ~{frac:.0%}"
+                    for c, frac in sorted(heard.items(), key=lambda kv: -kv[1])
+                ) or "none known"
             table.add_row(
-                status,
+                Text(status, style="bold yellow") if f.held else status,
                 f.problem_name,
-                f.type,
+                Text(rivals, style="red") if f.held and any(
+                    frac >= 0.8 for frac in (v.problems[f.problem_id].rumors.values() if f.problem_id in v.problems else [])
+                ) else rivals,
                 f"{f.importance_estimate:.2f}",
                 f"{f.confidence:.0%}",
+                f.type,
                 render.term_label(f.completed_term),
                 render.term_label(f.published_term) if f.published_term is not None else "",
                 key=f.id,
             )
+
+    def _fill_students(self, v: PlayerView) -> None:
+        self.query_one("#students-header", Static).update(render.students_header(v))
+        table = self.query_one("#students", DataTable)
+        row = table.cursor_row
+        table.clear()
+        for s in v.students:
+            ins, rig = s.estimates.get("insight"), s.estimates.get("rigor")
+            if s.terms_until_eligible > 0:
+                n = s.terms_until_eligible
+                doctorate = f"in {n} term{'s' if n != 1 else ''}" + ("" if s.has_publication else ", needs a result")
+            else:
+                doctorate = "ready" if s.has_publication else f"needs a result ({s.terms_until_gives_up} terms left)"
+            table.add_row(
+                s.name,
+                str(s.age),
+                f"{ins.mean:.0f} ± {ins.sd:.0f}" if ins else "?",
+                f"{rig.mean:.0f} ± {rig.sd:.0f}" if rig else "?",
+                f"{s.stats_visible['breadth']:.1f}",
+                f"{s.stats_visible['charm']:.1f}",
+                Text(f"{s.affinity:.0f}", style="red" if s.affinity < 40 else "green"),
+                f"{s.advised_months_last_term:.2f} mo",
+                f"×{s.advising_weight:g}",
+                doctorate,
+                "own means" if s.self_funded else "stipend",
+                f"{s.progress:.0%}" if s.current_problem_id else "",
+                s.current_problem_name or "—",
+                key=s.id,
+            )
+        if v.students:
+            table.move_cursor(row=min(row, len(v.students) - 1))
+
+    def _fill_lineage(self, v: PlayerView) -> None:
+        self.query_one("#lineage-header", Static).update(render.lineage_header(v))
+        table = self.query_one("#lineage", DataTable)
+        table.clear()
+        for n in v.lineage:
+            marker = "▶ " if n.is_player else "◆ " if n.was_player else ""
+            style = "bold" if n.is_player else "dim" if not n.alive else ""
+            lived = f"{n.birth_year}–{n.death_year}" if n.death_year else f"b. {n.birth_year}"
+            table.add_row(
+                Text("  " * n.depth + marker + n.name, style=style),
+                lived,
+                n.position.value if n.alive else "†",
+                n.university or "—",
+                n.discipline_id,
+                "" if n.depth == 0 else f"{n.affinity_to_advisor:.0f}",
+                f"{n.prestige:.0f}",
+                f"{n.estimated_contribution:.1f}" if n.estimated_contribution else "",
+                key=n.id,
+            )
+
+    def _selected_student(self) -> str | None:
+        table = self.query_one("#students", DataTable)
+        if table.row_count == 0:
+            self.notify("You have no students.", severity="warning")
+            return None
+        return table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value
+
+    def _assign_problem(self, student_id: str) -> None:
+        v = self.view_
+        s = next(s for s in v.students if s.id == student_id)
+        disc = v.characters[student_id].discipline_id
+        open_ = [p for p in v.problems.values() if not p.closed and p.id != s.current_problem_id]
+        open_.sort(key=lambda p: (p.discipline_id != disc, -p.importance_estimate))
+        options = []
+        for p in open_[:15]:
+            others = ", ".join(f"{v.characters[c].name.split()[-1]} {f:.0%}" for c, f in p.rumors.items() if c != student_id)
+            options.append(DecisionOption(
+                id=p.id,
+                label=f"{p.name} · {p.program_name} · importance ≈ {p.importance_estimate:.1f}, difficulty {p.difficulty:.1f}"
+                + (f" · also on it: {others}" if others else ""),
+            ))
+
+        def done(pid: str | None) -> None:
+            if pid is not None:
+                self._command(AssignStudentProblem(student_id=student_id, problem_id=pid))
+
+        self.push_screen(ChoiceScreen(f"Set {s.name} to work on (Esc to cancel):", options, cancellable=True), done)
 
     def _fill_colleagues(self, v: PlayerView) -> None:
         table = self.query_one("#colleagues", DataTable)
@@ -332,7 +462,24 @@ class DoktorvaterApp(App):
             if f is not None and f.held:
                 self._command(PublishFinding(finding_id=key))
 
+    def action_retire(self) -> None:
+        if self._auto or self._showing_decision:
+            return
+        if self._command(Retire()):
+            self.handle_pending()
+
     def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id in ("assign", "more-attention", "less-attention"):
+            sid = self._selected_student()
+            if sid is None:
+                return
+            if event.button.id == "assign":
+                self._assign_problem(sid)
+            else:
+                s = next(s for s in self.view_.students if s.id == sid)
+                w = s.advising_weight * (2 if event.button.id == "more-attention" else 0.5)
+                self._command(SetAdvisingWeight(student_id=sid, weight=min(8.0, max(0.125, w))))
+            return
         if event.button.id == "rush":
             self._command(RushPublication())
         elif event.button.id == "read":

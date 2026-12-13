@@ -115,6 +115,14 @@ def publish(state: GameState, content: Content, f: Finding) -> None:
                 uni.prestige_by_discipline.get(p.discipline_id, 0.0)
                 + f.importance_estimate * a.credit_share * pb.publish_university_multiplier
             )
+        # A student's work reflects on the teacher.
+        if author.position == Position.STUDENT:
+            for aid in author.advisor_ids:
+                teacher = state.characters[aid]
+                if teacher.alive:
+                    teacher.prestige += (
+                        f.importance_estimate * a.credit_share * pb.publish_author_multiplier * pb.teacher_share
+                    )
     author_ids = [a.character_id for a in f.authors]
     state.add_log(
         f"{_names(state, f)} published “{p.name}”.",
@@ -309,8 +317,11 @@ def rush(state: GameState, content: Content, c: Character) -> Finding:
 # --- NPC planning --------------------------------------------------------------
 
 
-def choose_problem_for_npc(state: GameState, content: Content, c: Character, research_months: float) -> None:
-    candidates = attemptable_by(state, c.id)
+def choose_problem_for_npc(
+    state: GameState, content: Content, c: Character, research_months: float, candidates: list[Problem] | None = None
+) -> None:
+    if candidates is None:
+        candidates = attemptable_by(state, c.id)
     if not candidates or research_months <= 0:
         return
     weights = []

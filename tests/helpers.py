@@ -20,9 +20,9 @@ def resolve_all(state, content, publish=True):
 def play(state, content, terms, publish=True):
     """Advance up to ``terms`` terms, resolving decisions in between."""
     for _ in range(terms):
-        resolve_all(state, content, publish)
         if state.game_over is not None:
             return state
+        resolve_all(state, content, publish)
         advance_term(state, content)
     return state
 

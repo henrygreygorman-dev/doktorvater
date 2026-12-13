@@ -8,8 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .content import Content
 from .decisions import resolver_for
-from .model import ActionType, GameState
-from .systems import research
+from .model import ActionType, GameState, Position
+from .systems import research, succession
+from .systems.lineage import current_students
 
 
 class CommandError(ValueError):
@@ -51,8 +52,31 @@ class RushPublication(_Cmd):
     type: Literal["rush_publication"] = "rush_publication"
 
 
+class AssignStudentProblem(_Cmd):
+    """Set one of your doctoral students to work on a problem (their progress on the old one is kept)."""
+
+    type: Literal["assign_student_problem"] = "assign_student_problem"
+    student_id: str
+    problem_id: str
+
+
+class SetAdvisingWeight(_Cmd):
+    """How much of your advising time this student gets, relative to the others (default 1)."""
+
+    type: Literal["set_advising_weight"] = "set_advising_weight"
+    student_id: str
+    weight: float
+
+
+class Retire(_Cmd):
+    """Retire as emeritus and hand the game to an heir (opens the succession choice)."""
+
+    type: Literal["retire"] = "retire"
+
+
 Command = Annotated[
-    SetAllocation | ResolveDecision | ChooseProblem | PublishFinding | RushPublication,
+    SetAllocation | ResolveDecision | ChooseProblem | PublishFinding | RushPublication
+    | AssignStudentProblem | SetAdvisingWeight | Retire,
     Field(discriminator="type"),
 ]
 
@@ -111,6 +135,33 @@ def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # 
             research.rush(state, content, player)
         except ValueError as e:
             raise CommandError(str(e)) from None
+        return
+
+    if isinstance(cmd, (AssignStudentProblem, SetAdvisingWeight)):
+        student = state.characters.get(cmd.student_id)
+        if student is None or student not in current_students(state, player.id):
+            raise CommandError("that is not one of your current students")
+        if isinstance(cmd, SetAdvisingWeight):
+            if cmd.weight < 0:
+                raise CommandError("advising weight must be non-negative")
+            player.advising_weights[student.id] = float(cmd.weight)
+            return
+        try:
+            research.set_current_problem(state, student, cmd.problem_id)
+        except ValueError as e:
+            raise CommandError(str(e)) from None
+        return
+
+    if isinstance(cmd, Retire):
+        sb = content.balance.succession
+        if player.position in (Position.EMERITUS, Position.STUDENT):
+            raise CommandError("only a working scholar can retire")
+        if player.age(state.date.year) < sb.retire_min_age:
+            raise CommandError(f"too young to retire (minimum age {sb.retire_min_age})")
+        if any(d.kind == succession.SUCCESSION for d in state.pending_decisions):
+            raise CommandError("a succession is already being decided")
+        if not succession.open_succession(state, content, retiring=True):
+            raise CommandError("no one in the lineage is willing and able to carry on")
         return
 
     raise CommandError(f"unknown command {cmd!r}")

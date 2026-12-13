@@ -9,10 +9,11 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
-from doktorvater.engine import Content, ResolveDecision, SetAllocation
+from doktorvater.engine import CommandError, Content, ResolveDecision, SetAllocation
 from doktorvater.engine.model import GameState
 from doktorvater.engine.session import Session
 from doktorvater.engine.setup import new_game
+from doktorvater.engine.systems.lineage import descendants
 
 from .policies import Policy
 
@@ -28,6 +29,14 @@ class GameSummary:
     end_year: int
     player_death_year: int | None
     lineage_size: int
+    generations: int  # characters the player played
+    last_player_death_year: int | None
+    lineage_alive_at_end: int
+    founder_students: int
+    founder_doctorates: int
+    lineage_doctorates: int
+    lineage_chairs_at_end: int
+    lineage_score_true: float  # true importance x soundness, weighted by depth (designer's view)
     player_prestige: float
     player_money: float
     player_findings: int
@@ -57,7 +66,10 @@ def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None
             break
         view = session.view(log_tail=0)
         for cmd in policy.commands(view):
-            session.command(cmd)
+            try:
+                session.command(cmd)
+            except CommandError:
+                pass  # e.g. retiring with nobody willing to carry on: the policy just keeps working
         alloc = policy.choose_allocation(view)
         if alloc is not None:
             session.command(SetAllocation(allocation=alloc))
@@ -71,7 +83,18 @@ def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None
 def summarize(state: GameState, policy: Policy) -> GameSummary:
     player_id = state.lineage_root_id
     root = state.characters[player_id]
-    lineage = [c for c in state.characters.values() if c.id == player_id or c.advisor_ids]
+    tree = descendants(state, player_id)
+    lineage = [state.characters[e.character_id] for e in tree]
+    depth = {e.character_id: e.depth for e in tree}
+    true_contrib: dict[str, float] = {}
+    for f in state.findings.values():
+        if f.published and f.sound_true:
+            for a in f.authors:
+                true_contrib[a.character_id] = true_contrib.get(a.character_id, 0.0) + f.importance_true * a.credit_share
+    weights = (1.0, 0.5, 0.25)
+    lineage_score = sum(v * (weights[depth[cid]] if depth[cid] < 3 else 0.125) for cid, v in true_contrib.items() if cid in depth)
+    founder_students = [c for c in state.characters.values() if player_id in c.advisor_ids]
+    last = state.characters[state.player_history[-1]] if state.player_history else root
     mine = [f for f in state.findings.values() if any(a.character_id == player_id for a in f.authors)]
     published = [f for f in mine if f.published]
     return GameSummary(
@@ -81,6 +104,14 @@ def summarize(state: GameState, policy: Policy) -> GameSummary:
         end_year=state.date.year,
         player_death_year=root.death_year,
         lineage_size=len(lineage),
+        generations=len(state.player_history),
+        last_player_death_year=last.death_year,
+        lineage_alive_at_end=sum(1 for c in lineage if c.alive),
+        founder_students=len(founder_students),
+        founder_doctorates=sum(1 for c in founder_students if c.doctorate_term is not None),
+        lineage_doctorates=sum(1 for c in lineage if c.doctorate_term is not None),
+        lineage_chairs_at_end=sum(1 for c in lineage if c.alive and c.position.value == "ordinarius"),
+        lineage_score_true=round(lineage_score, 2),
         player_prestige=round(root.prestige, 1),
         player_money=round(root.money, 0),
         player_findings=len(mine),

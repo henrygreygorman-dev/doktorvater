@@ -7,9 +7,11 @@ explore the balance space (docs/08, "Balance testing").
 
 from __future__ import annotations
 
-from doktorvater.engine.commands import Command, PublishFinding
+from doktorvater.engine.commands import Command, PublishFinding, Retire, SetAdvisingWeight
 from doktorvater.engine.model import ActionType, Decision
 from doktorvater.engine.systems.research import CHOOSE_PROBLEM, PUBLISH_OR_HOLD, READ_OPTION
+from doktorvater.engine.systems.students import DONE_OPTION, RECRUIT
+from doktorvater.engine.systems.succession import NOT_YET, SUCCESSION
 from doktorvater.engine.view import PlayerView
 
 A = ActionType
@@ -31,6 +33,9 @@ class Policy:
         A.ADMINISTRATION: 0.05,
     }
     hold_terms = 0  # how long to hold a finished result before publishing
+    max_students = 3  # recruit up to this many current students
+    min_signal = 0.0  # only take candidates whose average signalled Insight+Rigor is at least this
+    retire_age: int | None = 70  # retire (if an heir is willing) at this age
 
     def choose_allocation(self, view: PlayerView) -> dict[ActionType, float] | None:
         """Return a new standing allocation, or None to keep the current one."""
@@ -45,7 +50,37 @@ class Policy:
             return self.choose_problem(view, decision)
         if decision.kind == PUBLISH_OR_HOLD:
             return "hold" if self.hold_terms > 0 else "publish"
+        if decision.kind == RECRUIT:
+            return self.recruit(view, decision)
+        if decision.kind == SUCCESSION:
+            return self.choose_heir(view, decision)
         return next(o.id for o in decision.options if o.enabled)
+
+    @staticmethod
+    def signal(view: PlayerView, candidate_id: str) -> float:
+        c = next(c for c in view.candidates if c.id == candidate_id)
+        return (c.exam["insight"] + c.letter["insight"] + c.exam["rigor"] + c.letter["rigor"]) / 4
+
+    def recruit(self, view: PlayerView, decision: Decision) -> str:
+        if len(view.students) >= self.max_students:
+            return DONE_OPTION
+        ids = [o.id for o in decision.options if o.enabled and o.id != DONE_OPTION]
+        if not ids:
+            return DONE_OPTION
+        best = max(ids, key=lambda cid: self.signal(view, cid))
+        return best if self.signal(view, best) >= self.min_signal else DONE_OPTION
+
+    def choose_heir(self, view: PlayerView, decision: Decision) -> str:
+        """The eligible heir with the best estimated Insight + Rigor."""
+        ids = [o.id for o in decision.options if o.enabled and o.id != NOT_YET]
+        if not ids:
+            return NOT_YET
+
+        def score(cid: str) -> float:
+            est = view.characters[cid].estimates
+            return sum(est[s].mean for s in ("insight", "rigor") if s in est) + view.characters[cid].prestige / 20
+
+        return max(ids, key=score)
 
     def choose_problem(self, view: PlayerView, decision: Decision) -> str:
         """Best importance per research-month, preferring problems nobody else is known to be on."""
@@ -68,11 +103,15 @@ class Policy:
             for f in view.findings.values():
                 if f.held and view.player.id in f.authors and now - f.completed_term >= self.hold_terms:
                     out.append(PublishFinding(finding_id=f.id))
+        if self.retire_age is not None and view.can_retire and view.player.age >= self.retire_age and view.date.term == 2:
+            out.append(Retire())
         return out
 
 
 class NullPolicy(Policy):
     name = "null"
+    max_students = 0
+    retire_age = None
 
     def choose_allocation(self, view: PlayerView) -> dict[ActionType, float] | None:
         return None
@@ -81,22 +120,38 @@ class NullPolicy(Policy):
 class MaxResearch(Policy):
     name = "max_research"
     allocation = {A.RESEARCH: 1.0}
+    max_students = 1
 
 
 class SchoolBuilder(Policy):
     name = "school_builder"
     allocation = {A.RESEARCH: 0.3, A.ADVISE: 0.45, A.LECTURE: 0.1, A.CULTIVATE: 0.15}
+    max_students = 8
 
 
 class Cautious(Policy):
     name = "cautious"
     allocation = {A.RESEARCH: 0.55, A.ADVISE: 0.2, A.LECTURE: 0.1, A.CULTIVATE: 0.1, A.ADMINISTRATION: 0.05}
     hold_terms = 2
+    max_students = 2
 
 
 class ProdigyHunter(Policy):
     name = "prodigy_hunter"
     allocation = {A.RESEARCH: 0.45, A.ADVISE: 0.3, A.FUNDRAISE: 0.15, A.CULTIVATE: 0.1}
+    max_students = 3
+    min_signal = 12.0
+
+    def commands(self, view: PlayerView) -> list[Command]:  # type: ignore[valid-type]
+        """Focus advising on the student who looks most gifted."""
+        out = super().commands(view)
+        if view.students:
+            best = max(view.students, key=lambda s: s.estimates["insight"].mean)
+            for s in view.students:
+                want = 3.0 if s.id == best.id else 1.0
+                if s.advising_weight != want:
+                    out.append(SetAdvisingWeight(student_id=s.id, weight=want))
+        return out
 
 
 POLICIES: dict[str, type[Policy]] = {

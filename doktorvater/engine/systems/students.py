@@ -1,0 +1,325 @@
+"""Students: recruitment pools with noisy signals, enrollment, stipends, graduation, careers.
+
+Recruitment (docs/08): each vacation term every university gets a pool of
+candidates per discipline. Candidates show an exam signal and a colleague's
+letter for Insight and Rigor; the letter is sometimes inflated by someone who
+wants to be rid of the student. The player picks first at their own
+university; NPC professors pick from what is left at the start of the next
+term, and untaken candidates go elsewhere (they leave the game).
+"""
+
+from __future__ import annotations
+
+from ..characters import generate_character
+from ..content import Content
+from ..decisions import open_decision, register_resolver
+from ..model import ActionType, Character, DecisionOption, GameState, Position
+from .lineage import current_students
+
+RECRUIT = "recruit"
+DONE_OPTION = "__done__"
+
+
+def pool_key(university_id: str, discipline_id: str) -> str:
+    return f"{university_id}|{discipline_id}"
+
+
+def capacity(c: Character, content: Content) -> int:
+    return content.balance.students.capacity.get(c.position, 0)
+
+
+def can_take_student(state: GameState, content: Content, c: Character) -> bool:
+    return c.alive and len(current_students(state, c.id)) < capacity(c, content)
+
+
+# --- pools -----------------------------------------------------------------------
+
+
+def _make_candidate(state: GameState, content: Content, uni_id: str, disc_id: str) -> Character:
+    rng = state.rng
+    sb = content.balance.students
+    age = rng.randint(sb.age_min, sb.age_max)
+    c = generate_character(
+        state, content,
+        university=content.universities[uni_id],
+        discipline_id=disc_id,
+        position=Position.NONE,
+        birth_year=state.date.year - age,
+    )
+    for stat, off in sorted(sb.stat_offsets.items()):
+        c.stats_true.set(stat, c.stats_true.get(stat) + off)
+    sig = content.balance.estimates.signal_sd
+    c.exam = {s: round(c.stats_true.get(s) + rng.normal(0.0, sig), 1) for s in ("insight", "rigor")}
+    inflated = rng.bernoulli(sb.letter_inflation_chance)
+    c.letter = {
+        s: round(c.stats_true.get(s) + rng.normal(0.0, sb.letter_sd) + (sb.letter_inflation if inflated else 0.0), 1)
+        for s in ("insight", "rigor")
+    }
+    writers = [
+        x.id for x in state.living_characters()
+        if x.university_id == uni_id and x.position in (Position.ORDINARIUS, Position.EXTRAORDINARIUS)
+    ]
+    c.letter_writer_id = rng.choice(writers) if writers else None
+    for s in ("insight", "rigor"):
+        c.stats_estimate[s].mean = c.exam[s]
+        c.stats_estimate[s].sd = sig
+    c.self_funded = c.private_income >= sb.self_funded_income
+    c.money = 0.0
+    return c
+
+
+def generate_pools(state: GameState, content: Content) -> None:
+    sb = content.balance.students
+    rng = state.rng
+    for uid in sorted(state.universities):
+        uni = state.universities[uid]
+        for disc in sorted(content.disciplines):
+            prestige = uni.prestige_by_discipline.get(disc, 0.0)
+            n = sb.pool_min + prestige / sb.pool_prestige_divisor + rng.normal(0.0, 1.0)
+            n = int(max(sb.pool_min, min(sb.pool_max, round(n))))
+            ids = []
+            for _ in range(n):
+                cand = _make_candidate(state, content, uid, disc)
+                state.characters[cand.id] = cand
+                ids.append(cand.id)
+            state.recruitment_pools[pool_key(uid, disc)] = ids
+
+
+def dispose_pools(state: GameState) -> None:
+    """Candidates nobody took go elsewhere; they leave the game."""
+    for key in sorted(state.recruitment_pools):
+        for cid in state.recruitment_pools[key]:
+            c = state.characters.get(cid)
+            if c is not None and c.position == Position.NONE and not c.advisor_ids:
+                del state.characters[cid]
+    state.recruitment_pools = {}
+
+
+def enroll(state: GameState, content: Content, student: Character, advisor: Character) -> None:
+    sb = content.balance.students
+    student.position = Position.STUDENT
+    student.advisor_ids = [advisor.id]
+    student.university_id = advisor.university_id
+    student.enrolled_term = state.date.index
+    student.affinity_to_advisor = round(state.rng.uniform(sb.initial_affinity_min, sb.initial_affinity_max), 1)
+    student.allocation = dict(content.balance.student_allocation)
+    for key in sorted(state.recruitment_pools):
+        if student.id in state.recruitment_pools[key]:
+            state.recruitment_pools[key].remove(student.id)
+    state.add_log(
+        f"{student.name} becomes a doctoral student of {advisor.name}.",
+        kind="student",
+        character_ids=[student.id, advisor.id],
+    )
+
+
+# --- player recruitment decision -------------------------------------------------------
+
+
+def candidate_label(state: GameState, content: Content, c: Character) -> str:
+    writer = state.characters.get(c.letter_writer_id or "")
+    funding = "own means" if c.self_funded else f"needs a stipend ({content.economy.student_stipend:,.0f} ℳ/yr)"
+    origin = c.origin.replace("_", " ")
+    return (
+        f"{c.name}, {c.age(state.date.year)} · {c.background.replace('_', ' ')}, {c.registered_religion}, {origin} · "
+        f"exam: Insight {c.exam['insight']:.0f}, Rigor {c.exam['rigor']:.0f} · "
+        f"letter{' from ' + writer.name if writer else ''}: Insight {c.letter['insight']:.0f}, Rigor {c.letter['rigor']:.0f} · "
+        f"{funding}"
+    )
+
+
+def open_recruitment(state: GameState, content: Content) -> None:
+    p = state.player
+    if not p.alive or p.university_id is None or not can_take_student(state, content, p):
+        return
+    ids = [cid for cid in state.recruitment_pools.get(pool_key(p.university_id, p.discipline_id), [])
+           if state.characters[cid].position == Position.NONE]
+    if not ids:
+        return
+    have, cap = len(current_students(state, p.id)), capacity(p, content)
+    stipend = content.economy.student_stipend
+    options = []
+    for cid in ids:
+        cand = state.characters[cid]
+        affordable = cand.self_funded or p.money >= stipend
+        options.append(DecisionOption(
+            id=cid,
+            label=candidate_label(state, content, cand),
+            enabled=affordable,
+            locked_reason=None if affordable else f"you can't afford a stipend (need {stipend:,.0f} ℳ in hand)",
+        ))
+    options.append(DecisionOption(id=DONE_OPTION, label="Take no (more) students this year"))
+    uni = state.universities[p.university_id].name
+    open_decision(
+        state, RECRUIT,
+        f"Candidates for doctoral work in {content.disciplines[p.discipline_id].name} at {uni} "
+        f"(you have {have} of {cap} places filled). Exam and letter are both noisy; letters are sometimes inflated.",
+        options, character_id=p.id, payload={"candidate_ids": ids},
+    )
+
+
+@register_resolver(RECRUIT)
+def _resolve_recruit(state: GameState, content: Content, d, option_id: str) -> None:
+    if option_id == DONE_OPTION:
+        return
+    cand = state.characters[option_id]
+    if cand.position != Position.NONE or cand.advisor_ids:
+        return  # already taken
+    enroll(state, content, cand, state.player)
+    open_recruitment(state, content)  # take another?
+
+
+# --- NPC recruitment -------------------------------------------------------------------
+
+
+def npc_recruitment(state: GameState, content: Content) -> None:
+    sb = content.balance.students
+    rng = state.rng
+    for prof in state.living_characters():
+        if prof.id == state.player_character_id or prof.university_id is None:
+            continue
+        # NPC Privatdozenten don't recruit (it was rare, and it keeps the population sane);
+        # the player's own Privatdozent can.
+        if prof.position not in (Position.ORDINARIUS, Position.EXTRAORDINARIUS):
+            continue
+        if not can_take_student(state, content, prof) or len(current_students(state, prof.id)) >= sb.npc_max_students:
+            continue
+        chance = sb.npc_yearly_chance
+        traits = set(prof.traits) | set(prof.hidden_traits)
+        if "gregarious" in traits:
+            chance += sb.npc_gregarious_bonus
+        if "solitary" in traits:
+            chance -= sb.npc_solitary_penalty
+        if not rng.bernoulli(max(0.0, chance)):
+            continue
+        pool = [state.characters[c] for c in state.recruitment_pools.get(pool_key(prof.university_id, prof.discipline_id), [])]
+        stipend = content.economy.student_stipend
+        pool = [c for c in pool if c.position == Position.NONE and (c.self_funded or prof.money >= stipend)]
+        if not pool:
+            continue
+        # NPCs read the same noisy signals the player does (exam, and the letter at face value).
+        best = max(pool, key=lambda c: (c.exam["insight"] + c.exam["rigor"] + c.letter["insight"] + c.letter["rigor"], c.id))
+        enroll(state, content, best, prof)
+
+
+# --- stipends, graduation and careers ----------------------------------------------------
+
+
+def pay_stipends(state: GameState, content: Content) -> None:
+    per_term = content.economy.student_stipend / 3.0
+    for s in state.living_characters():
+        if s.position != Position.STUDENT or s.self_funded:
+            continue
+        payer = next((state.characters[a] for a in s.advisor_ids if state.characters[a].alive), None)
+        if payer is not None:
+            payer.money = round(payer.money - per_term, 2)
+
+
+def _inherit_relationships(state: GameState, content: Content, graduate: Character) -> None:
+    share = content.balance.careers.relationship_inheritance
+    for aid in graduate.advisor_ids:
+        for key in sorted(state.relationships):
+            a, b = key.split("|")
+            if aid not in (a, b):
+                continue
+            other = b if a == aid else a
+            if other == graduate.id:
+                continue
+            rel = state.relationship(graduate.id, other)
+            rel.friendship = max(-100.0, min(100.0, rel.friendship + share * state.relationships[key].friendship))
+
+
+def graduation(state: GameState, content: Content) -> None:
+    sb = content.balance.students
+    now = state.date.index
+    published_authors = {
+        a.character_id for f in state.findings.values() if f.published for a in f.authors
+    }
+    for s in state.living_characters():
+        if s.position != Position.STUDENT or s.enrolled_term is None:
+            continue
+        terms = now - s.enrolled_term
+        if terms >= sb.min_terms and s.id in published_authors:
+            s.position = Position.PRIVATDOZENT
+            s.doctorate_term = now
+            if s.id != state.player_character_id:
+                s.allocation = dict(content.balance.default_allocation)
+            _inherit_relationships(state, content, s)
+            adv = state.characters[s.advisor_ids[0]] if s.advisor_ids else None
+            state.add_log(
+                f"{s.name} takes the doctorate{' under ' + adv.name if adv else ''} and becomes a Privatdozent.",
+                kind="graduation",
+                character_ids=[s.id, *s.advisor_ids],
+            )
+        elif terms >= sb.max_terms:
+            leave_academia(state, s, "gives up the doctorate and leaves the university")
+
+
+def leave_academia(state: GameState, c: Character, how: str) -> None:
+    c.position = Position.NONE
+    c.left_academia_term = state.date.index
+    c.current_problem_id = None
+    for uid in sorted(state.universities):
+        for chair in state.universities[uid].chairs:
+            if chair.holder_id == c.id:
+                chair.holder_id = None
+    state.add_log(f"{c.name} {how}.", kind="career", character_ids=[c.id])
+
+
+def privatdozent_attrition(state: GameState, content: Content) -> None:
+    """At year end, long-waiting Privatdozenten drift out of academia (Gymnasium, industry, the church)."""
+    cb = content.balance.careers
+    for c in state.living_characters():
+        if c.position != Position.PRIVATDOZENT or c.id == state.player_character_id or c.doctorate_term is None:
+            continue
+        years = (state.date.index - c.doctorate_term) / 3
+        if years >= cb.pd_attrition_after_years and state.rng.bernoulli(cb.pd_attrition_chance):
+            leave_academia(state, c, "gives up waiting for a chair and leaves for a Gymnasium post")
+
+
+def fill_empty_chairs(state: GameState, content: Content) -> None:
+    """Placeholder appointments until M4: the best-regarded Privatdozent in the field, or an outsider."""
+    cb = content.balance.careers
+    nb = content.balance.npc
+    rng = state.rng
+    for uid in sorted(state.universities):
+        uni = state.universities[uid]
+        for chair in uni.chairs:
+            if chair.holder_id is not None:
+                continue
+            pool = [
+                c for c in state.living_characters()
+                if c.position in (Position.PRIVATDOZENT, Position.EXTRAORDINARIUS) and c.discipline_id == chair.discipline_id
+            ]
+            appointee: Character | None = None
+            if pool and not rng.bernoulli(cb.outsider_chance):
+                appointee = max(
+                    pool,
+                    key=lambda c: c.prestige + 0.5 * c.stats_true.respectability + rng.normal(0.0, cb.chair_score_noise),
+                )
+                appointee.position = Position.ORDINARIUS
+                if appointee.university_id != uid:
+                    appointee.university_id = uid
+            if appointee is None:
+                age = rng.randint(nb.replacement_age_min, nb.replacement_age_max)
+                appointee = generate_character(
+                    state, content,
+                    university=content.universities[uid],
+                    discipline_id=chair.discipline_id,
+                    position=Position.ORDINARIUS,
+                    birth_year=state.date.year - age,
+                )
+                appointee.prestige = round(rng.uniform(5.0, 20.0), 1)
+                state.characters[appointee.id] = appointee
+            appointee.allocation = appointee.allocation or dict(content.balance.default_allocation)
+            chair.holder_id = appointee.id
+            state.add_log(
+                f"{appointee.name} is appointed to the chair of {content.disciplines[chair.discipline_id].name} at {uni.name}.",
+                kind="appointment",
+                character_ids=[appointee.id],
+            )
+
+
+def npc_student_allocation(content: Content) -> dict[ActionType, float]:
+    total = sum(content.balance.student_allocation.values())
+    return {a: content.balance.student_allocation.get(a, 0.0) / total for a in ActionType}

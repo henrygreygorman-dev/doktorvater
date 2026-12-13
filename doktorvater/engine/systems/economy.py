@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .. import formulas as F
 from ..content import Content
-from ..model import ActionType, Character, GameState
+from ..model import ActionType, Character, GameState, Position
 from .budget import TermBudget
 
 A = ActionType
@@ -42,8 +42,9 @@ def apply_actions_and_money(state: GameState, content: Content, budgets: dict[st
             continue
         b = budgets[cid]
         s = c.stats_true
-        income, need = term_income_and_need(state, content, c, b)
-        c.money = round(c.money + income - need, 2)
+        if c.position != Position.STUDENT:  # students live on family money or the advisor's stipend
+            income, need = term_income_and_need(state, content, c, b)
+            c.money = round(c.money + income - need, 2)
 
         lecture = b.months.get(A.LECTURE, 0.0)
         if lecture > 0:

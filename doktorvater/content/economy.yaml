@@ -31,7 +31,7 @@ salary:
   extraordinarius: 1800
   ordinarius: 4000
   emeritus: 3500        # German emeriti largely kept their salaries
-  none: 0
+  none: 1200            # outside the universities: a Gymnasium post or similar
 
 lecture_fee_per_month: 150   # Kolleggeld per month of lecturing, before Inspiration and prestige
 student_stipend: 600         # yearly support for a student without means

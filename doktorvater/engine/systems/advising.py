@@ -1,0 +1,71 @@
+"""Advising: how you learn who your students are, and how you shape them (docs/08)."""
+
+from __future__ import annotations
+
+import math
+
+from .. import formulas as F
+from ..content import Content
+from ..model import ActionType, Character, GameState
+from .budget import TermBudget
+
+TRAINABLE = (("rigor", "rigor_per_month"), ("breadth", "breadth_per_month"), ("charm", "charm_per_month"))
+
+
+def advise_student(state: GameState, content: Content, advisor: Character, student: Character, months: float) -> None:
+    ab = content.balance.advising
+    eb = content.balance.estimates
+    student.advised_months_last_term = round(months, 3)
+    if months <= 0:
+        return
+
+    # Learning who they are: only the player's own advising sharpens the player's estimates.
+    if advisor.id == state.player_character_id:
+        obs_sd = eb.observation_sd / math.sqrt(months)
+        for stat in ("insight", "rigor"):
+            est = student.stats_estimate[stat]
+            obs = student.stats_true.get(stat) + state.rng.normal(0.0, obs_sd)
+            mean, sd = F.bayes_update(est.mean, est.sd, obs, obs_sd, eb.sd_floor)
+            est.mean, est.sd = round(mean, 3), round(sd, 3)
+
+    # You can only teach what you're better at.
+    for stat, rate_name in TRAINABLE:
+        gap = advisor.stats_true.get(stat) - student.stats_true.get(stat)
+        scale = min(1.0, max(0.0, gap / ab.teach_gap_scale))
+        student.stats_true.set(stat, student.stats_true.get(stat) + getattr(ab, rate_name) * months * scale)
+
+    traits = set(advisor.traits) | set(advisor.hidden_traits)
+    mult = 1.0 + (ab.generous_bonus if "generous" in traits else 0.0) - (ab.possessive_penalty if "possessive" in traits else 0.0)
+    gain = months * ab.affinity_per_month * mult
+    if advisor.ideology != student.ideology:
+        gain -= months * ab.ideology_mismatch_penalty
+    student.affinity_to_advisor = round(min(ab.affinity_max, max(0.0, student.affinity_to_advisor + gain)), 3)
+
+
+def run_advising(state: GameState, content: Content, budgets: dict[str, TermBudget]) -> None:
+    ab = content.balance.advising
+    advised: dict[str, float] = {}
+    index = state.students_index()
+    for aid in sorted(budgets):
+        advisor = state.characters[aid]
+        students = index.get(aid, [])
+        if not students:
+            continue
+        months = budgets[aid].months.get(ActionType.ADVISE, 0.0)
+        weights = [max(0.0, advisor.advising_weights.get(s.id, 1.0)) for s in students]
+        total = sum(weights) or 1.0
+        for s, w in zip(students, weights):
+            m = months * w / total
+            advise_student(state, content, advisor, s, m)
+            advised[s.id] = advised.get(s.id, 0.0) + m
+
+    # Neglect: students with a living advisor who got too little attention this term.
+    for s in state.living_characters():
+        if s.position.value != "student":
+            continue
+        if not any(state.characters[a].alive for a in s.advisor_ids):
+            continue
+        if advised.get(s.id, 0.0) < ab.neglect_threshold:
+            s.affinity_to_advisor = round(max(0.0, s.affinity_to_advisor - ab.neglect_penalty), 3)
+        if s.id not in advised:
+            s.advised_months_last_term = 0.0

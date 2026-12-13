@@ -169,7 +169,8 @@ Problems are shared objects in one discovery tree that everyone (player lineage 
 - **One completion per problem per term.** Characters' research is resolved in a shuffled order each term. The first to complete a problem that term gets it; anyone else who would also have finished is held just short (99.9%). So the player always decides publish-or-hold before a rival can act, but a rival who finished first and holds can still publish ahead of you next term.
 - Problems have `requires` (problems that must be closed by a published finding first) and an optional `earliest_year` (instruments, the zeitgeist). Problems that aren't yet conceivable are hidden from the player.
 - When a finding is published on a problem, the problem is closed. Other characters' progress on it is lost; anyone at ≥ 80% of the difficulty is in a **near-tie** and can trigger a priority dispute (event, M5).
-- The player sees who else is known to be working on a problem, with a noisy estimate of how far along they are (correspondence and rumor), never the true value.
+- The player sees who else is known to be working on a problem, with a noisy estimate of how far along they are (correspondence and rumor), never the true value. This includes problems on which the player holds a finding, so holding is an informed bet.
+- **Planned (M4, with friendships): correspondence drives what you hear.** Today every rival is heard about, with fixed noise. Instead, the months spent on correspondence (part of Cultivate, or its own action; see 09) should set (1) the chance each rival on a problem is known at all and (2) the noise on their estimated progress. Friends at other universities add information; rivals reduce it. Unknown rivals are exactly the ones who scoop you by surprise.
 
 **Rushing:** a character can publish at 80% progress with a −1.5 Rigor penalty on the soundness roll.
 
@@ -193,10 +194,17 @@ Problems are shared objects in one discovery tree that everyone (player lineage 
 - **Favor and influence are mana.** They have no historical unit; their values are set by balance testing.
 - **In debt** (money below zero), worry costs a fraction of work-months (`balance.money.debt_work_penalty`). NPCs in debt shift time to lecturing and fundraising. (M1 choice; see 09.)
 
-### M1 placeholders
-- Empty chairs are filled at once by a generated NPC ordinarius, until M4 brings faculty scoring and lobbying.
-- The player character's death ends the game (extinction) until M2 brings succession.
+### Placeholders until M4
+- Empty chairs are filled at once: usually by the best-regarded Privatdozent or Extraordinarius in the discipline (prestige + ½ Respectability + noise, from anywhere), sometimes (`careers.outsider_chance`) by a generated outsider. M4 replaces this with faculty scoring and lobbying.
 - NPC ordinarii past `npc.retirement_age` retire with some chance each year and become emeriti.
+- Privatdozenten (not the player) who wait more than `careers.pd_attrition_after_years` for a chair leave academia with some chance each year.
+
+### M2 as built
+- **Pools:** every vacation term, each university gets 2–6 candidates per discipline (more with university prestige in that discipline). Candidates are 18–23 with lower Rigor, Erudition, Breadth, Inspiration and Respectability than adults. Each shows an exam signal and a letter from a professor there; letters are inflated by +4 a third of the time. The player's estimate starts at the exam.
+- **Taking students:** the player picks one at a time (the prompt reopens) up to a capacity by position: Privatdozent 2, Extraordinarius 4, Ordinarius 8. A candidate without family means needs a stipend (600 ℳ/yr, paid by the advisor); you need a year's stipend in hand to take one. NPC ordinarii and extraordinarii pick from what is left next term (15% a year, ±traits, at most 2 students); the rest go elsewhere.
+- **Advising:** advise months are split among students by the player's attention weights. Each month: a Bayes update of the player's Insight and Rigor estimates (the player's own students only); Rigor and Breadth +0.15, Charm +0.05, scaled by how much better the advisor is (full at a gap of 5); affinity +2 (±25% for Generous/Possessive, −0.5 if ideologies differ). Under half a month in a term costs −3 affinity.
+- **Students** spend 90% of their time on research and choose their own problems unless assigned one. A student's publication also gives the advisor 25% of the author's prestige. Students take the doctorate after 9 terms with a published finding, and give up after 21 terms without one. Graduates inherit 30% of their advisor's friendships.
+- **Succession:** on death, or on retirement (age ≥ 60) if an heir is eligible. The old character becomes emeritus or is dead; the heir becomes the player character.
 
 ## Prestige and contribution
 

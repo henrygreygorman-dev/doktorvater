@@ -17,8 +17,8 @@ from . import formulas as F
 from .calendar import GameDate
 from .content import Content
 from .model import HIDDEN_STATS, STAT_NAMES, ActionType, Decision, GameState, LogEntry, Position
-from .systems import economy, problems, research
-from .systems.budget import compute_budget, students_of
+from .systems import economy, lineage, problems, research, students
+from .systems.budget import compute_budget
 
 
 class V(BaseModel):
@@ -132,17 +132,83 @@ class ProblemView(V):
     rumors: dict[str, float]  # other character id -> fraction of the way, as heard
 
 
+class StudentView(V):
+    """One of the player character's current doctoral students, as their advisor knows them."""
+
+    id: str
+    name: str
+    age: int
+    background: str
+    registered_religion: str
+    origin: str
+    traits: list[str]
+    terms_enrolled: int
+    terms_until_eligible: int  # 0 once the minimum time has passed
+    has_publication: bool
+    terms_until_gives_up: int
+    estimates: dict[str, EstimateView]
+    exam: dict[str, float]
+    letter: dict[str, float]
+    stats_visible: dict[str, float]
+    affinity: float
+    self_funded: bool
+    current_problem_id: str | None
+    current_problem_name: str | None
+    progress: float  # the advisor knows how far along their own student is
+    advising_weight: float
+    advised_months_last_term: float
+
+
+class CandidateView(V):
+    id: str
+    name: str
+    age: int
+    sex: str
+    background: str
+    registered_religion: str
+    origin: str
+    traits: list[str]
+    exam: dict[str, float]
+    letter: dict[str, float]
+    letter_writer: str | None
+    self_funded: bool
+
+
+class LineageNodeView(V):
+    id: str
+    name: str
+    depth: int
+    parent_id: str | None
+    birth_year: int
+    death_year: int | None
+    alive: bool
+    position: Position
+    university: str | None
+    discipline_id: str
+    affinity_to_advisor: float
+    prestige: float
+    estimated_contribution: float  # from published findings: importance estimate x confidence x credit
+    is_player: bool
+    was_player: bool
+
+
 class PlayerView(V):
     date: GameDate
     date_label: str
     game_over: str | None
     currency: str
     player: PlayerCharacterView
-    characters: dict[str, CharacterView]
+    characters: dict[str, CharacterView]  # academics, lineage members and current candidates
     universities: dict[str, UniversityView]
     problems: dict[str, ProblemView]
     findings: dict[str, FindingView]
     friendships: dict[str, float]  # relationship key -> friendship
+    students: list[StudentView]
+    student_capacity: int
+    candidates: list[CandidateView]  # the player's recruitment pool, while open
+    lineage: list[LineageNodeView]  # depth-first from the founder
+    lineage_estimated_score: float  # own + 0.5 students + 0.25 grandstudents + 0.125 deeper
+    can_retire: bool
     log: list[LogEntry]
     pending_decisions: list[Decision]
 
@@ -178,7 +244,7 @@ def _budget_view(state: GameState, content: Content) -> BudgetView | None:
     p = state.player
     if not p.alive or p.position == Position.NONE:
         return None
-    b = compute_budget(p, content, state.date, has_students=bool(students_of(state, p.id)))
+    b = compute_budget(p, content, state.date, has_students=bool(state.students_index().get(p.id)))
     income, need = economy.term_income_and_need(state, content, p, b)
     return BudgetView(
         work_months=round(b.total_months, 3),
@@ -208,7 +274,114 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
         reading=state.has_flag(research.reading_flag(p.id)),
         budget=budget,
     )
-    characters = {cid: CharacterView(**_character_view(state, cid)) for cid in sorted(state.characters)}
+    sb = content.balance.students
+    now = state.date.index
+
+    # --- the lineage --------------------------------------------------------------
+    contribution: dict[str, float] = {}
+    published_authors: set[str] = set()
+    for f in state.findings.values():
+        if f.published:
+            for a in f.authors:
+                published_authors.add(a.character_id)
+                contribution[a.character_id] = contribution.get(a.character_id, 0.0) + (
+                    f.importance_estimate * F.sigmoid(f.confidence_logodds) * a.credit_share
+                )
+    tree = lineage.descendants(state, state.lineage_root_id)
+    depth_weight = (1.0, 0.5, 0.25)
+    lineage_nodes = []
+    score = 0.0
+    for e in tree:
+        c = state.characters[e.character_id]
+        est = contribution.get(c.id, 0.0)
+        score += est * (depth_weight[e.depth] if e.depth < len(depth_weight) else 0.125)
+        lineage_nodes.append(
+            LineageNodeView(
+                id=c.id,
+                name=c.name,
+                depth=e.depth,
+                parent_id=e.parent_id,
+                birth_year=c.birth_year,
+                death_year=c.death_year,
+                alive=c.alive,
+                position=c.position,
+                university=state.universities[c.university_id].name if c.university_id else None,
+                discipline_id=c.discipline_id,
+                affinity_to_advisor=round(c.affinity_to_advisor, 1),
+                prestige=round(c.prestige, 1),
+                estimated_contribution=round(est, 2),
+                is_player=c.id == p.id,
+                was_player=c.id in state.player_history,
+            )
+        )
+
+    # --- students and candidates ------------------------------------------------------------
+    student_views = []
+    for s in state.students_index().get(p.id, []):
+        pr = state.problems.get(s.current_problem_id or "")
+        terms = now - (s.enrolled_term or now)
+        student_views.append(
+            StudentView(
+                id=s.id,
+                name=s.name,
+                age=s.age(state.date.year),
+                background=s.background,
+                registered_religion=s.registered_religion,
+                origin=s.origin,
+                traits=list(s.traits),
+                terms_enrolled=terms,
+                terms_until_eligible=max(0, sb.min_terms - terms),
+                has_publication=s.id in published_authors,
+                terms_until_gives_up=max(0, sb.max_terms - terms),
+                estimates={k: EstimateView(mean=round(e.mean, 2), sd=round(e.sd, 2)) for k, e in sorted(s.stats_estimate.items())},
+                exam=dict(s.exam),
+                letter=dict(s.letter),
+                stats_visible={k: round(s.stats_true.get(k), 2) for k in STAT_NAMES if k not in HIDDEN_STATS},
+                affinity=round(s.affinity_to_advisor, 1),
+                self_funded=s.self_funded,
+                current_problem_id=s.current_problem_id,
+                current_problem_name=pr.name if pr else None,
+                progress=round(pr.progress_true.get(s.id, 0.0) / pr.difficulty, 4) if pr else 0.0,
+                advising_weight=p.advising_weights.get(s.id, 1.0),
+                advised_months_last_term=s.advised_months_last_term,
+            )
+        )
+    # The candidates on offer: those in a pending recruitment prompt (the player may have moved since it opened),
+    # otherwise the player's own pool.
+    candidate_ids: list[str] = []
+    for d in state.pending_decisions:
+        if d.kind == students.RECRUIT:
+            candidate_ids += [cid for cid in d.payload.get("candidate_ids", []) if cid not in candidate_ids]
+    if not candidate_ids and p.university_id is not None:
+        candidate_ids = list(state.recruitment_pools.get(students.pool_key(p.university_id, p.discipline_id), []))
+    candidate_ids = [
+        cid for cid in candidate_ids
+        if cid in state.characters and state.characters[cid].position == Position.NONE
+        and not state.characters[cid].advisor_ids
+    ]
+    candidates = []
+    for cid in candidate_ids:
+        c = state.characters[cid]
+        writer = state.characters.get(c.letter_writer_id or "")
+        candidates.append(
+            CandidateView(
+                id=c.id, name=c.name, age=c.age(state.date.year), sex=c.sex, background=c.background,
+                registered_religion=c.registered_religion, origin=c.origin, traits=list(c.traits),
+                exam=dict(c.exam), letter=dict(c.letter), letter_writer=writer.name if writer else None,
+                self_funded=c.self_funded,
+            )
+        )
+
+    # Characters worth knowing about: academics, the whole lineage, and current candidates.
+    in_lineage = {e.character_id for e in tree}
+    pool_members = {cid for ids in state.recruitment_pools.values() for cid in ids}
+    characters = {
+        cid: CharacterView(**_character_view(state, cid))
+        for cid in sorted(state.characters)
+        if cid in in_lineage
+        or cid in pool_members
+        or (state.characters[cid].alive and state.characters[cid].position != Position.NONE)
+    }
     universities = {
         uid: UniversityView(
             id=u.id,
@@ -225,10 +398,13 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
     scale = content.balance.research.difficulty_scale
     attemptable = {x.id for x in problems.attemptable_by(state, p.id)} if p.alive else set()
     problem_views = {}
+    own_problems = {f.problem_id for f in state.findings.values() if any(a.character_id == p.id for a in f.authors)}
     for pid in sorted(state.problems):
         pr = state.problems[pid]
         if not (pr.closed or problems.is_open(state, pr)):
             continue  # not yet conceivable: unknown to the world
+        if pr.closed and pr.minor and pid not in own_problems:
+            continue  # closed minor problems are history nobody needs on screen
         own = pr.progress_true.get(p.id, 0.0)
         months_left = None
         if not pr.closed and p.alive:
@@ -286,6 +462,17 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
         problems=problem_views,
         findings=findings,
         friendships={k: round(r.friendship, 1) for k, r in sorted(state.relationships.items())},
+        students=student_views,
+        student_capacity=students.capacity(p, content),
+        candidates=candidates,
+        lineage=lineage_nodes,
+        lineage_estimated_score=round(score, 2),
+        can_retire=(
+            p.alive
+            and state.game_over is None
+            and p.age(state.date.year) >= content.balance.succession.retire_min_age
+            and p.position not in (Position.EMERITUS, Position.STUDENT)
+        ),
         log=[e.model_copy() for e in log],
         pending_decisions=[d.model_copy(deep=True) for d in state.pending_decisions],
     )

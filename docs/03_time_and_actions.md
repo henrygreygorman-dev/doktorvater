@@ -55,6 +55,7 @@
 - **Administration** (dean, rector; scutwork; power).
 - **Fundraise** (ministry petitions, industrial sponsors, donors; Respectability and Charm).
 - **Cultivation:** salons, conferences, visits to ministers, long walks with promising students. Builds favor to call on later. Charm sets the return, Forbearance sets the cost when the company is dull. Works best in person and in your own language.
+- **Correspondence:** letters to colleagues near and far. Correspondence is how you learn what others are working on and how far along they are. With little of it, rivals on your problem may be invisible or badly misjudged; with a lot, you hear early and accurately (and you leak a little in return). Friends write more and more honestly; rivals write less, or mislead. This is what makes holding a result a judgment call instead of a guess.
 
 ### High-prestige offices (offered when prestige is high)
 These change what kind of power you have: you become a gatekeeper.

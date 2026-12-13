@@ -50,6 +50,9 @@ def test_play_a_few_terms(tmp_path, content):
             problems = app.query_one("#problems", DataTable)
             assert problems.row_count > 0
 
+            while isinstance(app.screen, DecisionScreen):
+                await pilot.click("#opt-0")
+                await pilot.pause()
             await pilot.press("s")
             await pilot.pause()
             assert (tmp_path / "save.json").exists()

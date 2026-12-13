@@ -115,6 +115,16 @@ class Character(Model):
 
     advisor_ids: list[str] = Field(default_factory=list)
     affinity_to_advisor: float = 0.0
+    enrolled_term: int | None = None  # when they became a doctoral student
+    doctorate_term: int | None = None
+    left_academia_term: int | None = None
+    # Recruitment signals, as shown to whoever saw the candidate (visible, but noisy and possibly inflated).
+    exam: dict[str, float] = Field(default_factory=dict)  # insight, rigor
+    letter: dict[str, float] = Field(default_factory=dict)  # insight, rigor
+    letter_writer_id: str | None = None
+    self_funded: bool = False  # family can pay; no stipend needed
+    advising_weights: dict[str, float] = Field(default_factory=dict)  # student id -> relative share
+    advised_months_last_term: float = 0.0
     prestige: float = 0.0
     allocation: dict[ActionType, float] = Field(default_factory=dict)
     money: float = 0.0
@@ -271,6 +281,9 @@ class GameState(Model):
     problems: dict[str, Problem] = Field(default_factory=dict)
     findings: dict[str, Finding] = Field(default_factory=dict)
     relationships: dict[str, Relationship] = Field(default_factory=dict)
+    # Open recruitment pools: "university|discipline" -> candidate character ids (vacation term until next term).
+    recruitment_pools: dict[str, list[str]] = Field(default_factory=dict)
+    player_history: list[str] = Field(default_factory=list)  # every character the player has played, in order
     event_flags: list[str] = Field(default_factory=list)  # kept sorted; see add_flag
     log: list[LogEntry] = Field(default_factory=list)
     pending_decisions: list[Decision] = Field(default_factory=list)
@@ -317,6 +330,16 @@ class GameState(Model):
     def living_characters(self) -> list[Character]:
         """Living characters in id order (deterministic)."""
         return [self.characters[k] for k in sorted(self.characters) if self.characters[k].alive]
+
+    def students_index(self) -> dict[str, list[Character]]:
+        """Advisor id -> current (living) doctoral students, in id order. One pass over everyone."""
+        index: dict[str, list[Character]] = {}
+        for k in sorted(self.characters):
+            c = self.characters[k]
+            if c.alive and c.position == Position.STUDENT:
+                for a in c.advisor_ids:
+                    index.setdefault(a, []).append(c)
+        return index
 
     def relationship(self, a: str, b: str) -> Relationship:
         key = relationship_key(a, b)

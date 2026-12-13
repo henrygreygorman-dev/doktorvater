@@ -39,10 +39,7 @@ def _drive_to_finding(state, content, max_terms=60):
         d = next((d for d in state.pending_decisions if d.kind == R.PUBLISH_OR_HOLD), None)
         if d:
             return d
-        others = [d for d in state.pending_decisions if d.kind != R.PUBLISH_OR_HOLD]
-        for d in others:
-            option = d.options[0].id
-            apply_command(state, content, ResolveDecision(decision_id=d.id, option_id=option))
+        resolve_all(state, content)
         advance_term(state, content)
     raise AssertionError("no finding produced")
 
@@ -117,9 +114,11 @@ def test_a_rival_publishing_scoops_a_held_result(content):
     advance_term(state, content)
 
     assert f.scooped and not f.held and not f.published
-    assert p.closed and state.findings[p.finding_id].authors[0].character_id == rival.id
+    # The rival (or someone else who got there the same term) published first.
+    assert p.closed and state.findings[p.finding_id].authors[0].character_id != state.player_character_id
     assert any(d.kind == R.NOTICE and "scooped" in d.prompt for d in state.pending_decisions)
-    assert state.relationship(rival.id, state.player_character_id).friendship < 0
+    winner = state.findings[p.finding_id].authors[0].character_id
+    assert state.relationship(winner, state.player_character_id).friendship < 0
 
 
 def test_only_one_completion_per_problem_per_term(content):

@@ -12,12 +12,15 @@ Public API:
 """
 
 from .commands import (
+    AssignStudentProblem,
     ChooseProblem,
     Command,
     CommandError,
     PublishFinding,
     ResolveDecision,
+    Retire,
     RushPublication,
+    SetAdvisingWeight,
     SetAllocation,
     apply_command,
 )
@@ -31,6 +34,7 @@ from .view import PlayerView, player_view
 
 __all__ = [
     "AdvanceResult",
+    "AssignStudentProblem",
     "ChooseProblem",
     "Command",
     "CommandError",
@@ -39,8 +43,10 @@ __all__ = [
     "PlayerView",
     "PublishFinding",
     "ResolveDecision",
+    "Retire",
     "RushPublication",
     "Session",
+    "SetAdvisingWeight",
     "SetAllocation",
     "TurnError",
     "advance_term",

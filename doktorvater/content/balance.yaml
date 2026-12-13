@@ -72,6 +72,7 @@ estimates:
 prestige:
   publish_author_multiplier: 10
   publish_university_multiplier: 2
+  teacher_share: 0.25             # a student's publication also earns the advisor this share
   individual_decay: 0.99           # per term
   university_decay: 0.995
 
@@ -107,9 +108,60 @@ npc:
   replacement_age_min: 34
   replacement_age_max: 50
 
-default_allocation:
-  research: 0.6
-  advise: 0.1
+students:
+  pool_min: 2
+  pool_max: 6
+  pool_prestige_divisor: 15        # candidates per discipline ~ pool_min + prestige / divisor
+  age_min: 18
+  age_max: 23
+  stat_offsets: {rigor: -2, erudition: -6, breadth: -2, inspiration: -2, respectability: -2}
+  letter_sd: 3.0
+  letter_inflation_chance: 0.35    # the writer wants to get rid of the student
+  letter_inflation: 4.0
+  self_funded_income: 1000         # private income (marks/yr) that makes a stipend unnecessary
+  initial_affinity_min: 20
+  initial_affinity_max: 40
+  min_terms: 9
+  max_terms: 21
+  capacity: {privatdozent: 2, extraordinarius: 4, ordinarius: 8}
+  npc_yearly_chance: 0.15         # NPC professors took doctoral students rarely in 1810...
+  npc_max_students: 2
+  npc_gregarious_bonus: 0.3
+  npc_solitary_penalty: 0.25
+
+advising:                          # per month of advising one student
+  rigor_per_month: 0.15
+  breadth_per_month: 0.15
+  charm_per_month: 0.05
+  teach_gap_scale: 5               # gains x clip((advisor - student) / scale, 0, 1)
+  affinity_per_month: 2.0
+  generous_bonus: 0.25
+  possessive_penalty: 0.25
+  ideology_mismatch_penalty: 0.5
+  neglect_threshold: 0.25          # months per term
+  neglect_penalty: 2
+  affinity_max: 100
+
+succession:
+  heir_affinity: 40
+  lost_student_affinity: 20
+  heir_min_age: 20
+  retire_min_age: 60
+
+careers:
+  pd_attrition_after_years: 6      # Privatdozenten without a chair start leaving academia
+  pd_attrition_chance: 0.15        # per year, after that
+  outsider_chance: 0.3             # placeholder appointments (until M4)
+  chair_score_noise: 5
+  relationship_inheritance: 0.3
+
+student_allocation:
+  research: 0.9
+  cultivate: 0.1
+
+default_allocation:               # advising time goes to research while you have no students
+  research: 0.55
+  advise: 0.15
   lecture: 0.1
   fundraise: 0.05
   cultivate: 0.1

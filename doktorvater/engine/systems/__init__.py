@@ -1,3 +1,3 @@
-"""Game systems called by the term loop. Importing this package registers decision resolvers."""
+﻿"""Game systems called by the term loop. Importing this package registers decision resolvers."""
 
-from . import budget, economy, lifecycle, problems, research  # noqa: F401
+from . import advising, budget, economy, lifecycle, lineage, problems, research, students, succession  # noqa: F401

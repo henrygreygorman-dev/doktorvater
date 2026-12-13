@@ -97,6 +97,7 @@ class EstimateBalance(C):
 class PrestigeBalance(C):
     publish_author_multiplier: float
     publish_university_multiplier: float
+    teacher_share: float  # share of a student's publication prestige that goes to the advisor
     individual_decay: float
     university_decay: float
 
@@ -137,6 +138,57 @@ class NpcBalance(C):
     replacement_age_max: int
 
 
+class StudentsBalance(C):
+    pool_min: int
+    pool_max: int
+    pool_prestige_divisor: float  # pool size ~ pool_min + prestige / divisor (+ noise)
+    age_min: int
+    age_max: int
+    stat_offsets: dict[str, float]  # young people haven't read or trained yet
+    letter_sd: float
+    letter_inflation_chance: float  # a colleague who wants to get rid of the student
+    letter_inflation: float
+    self_funded_income: float  # private income at or above this needs no stipend
+    initial_affinity_min: float
+    initial_affinity_max: float
+    min_terms: int  # earliest graduation, with at least one published finding
+    max_terms: int  # without a finding by then, the student gives up
+    capacity: dict[Position, int]  # max students by position (missing = cannot advise)
+    npc_yearly_chance: float  # chance an NPC professor takes a student in a given year
+    npc_max_students: int  # NPCs stop recruiting at this many current students
+    npc_gregarious_bonus: float
+    npc_solitary_penalty: float
+
+
+class AdvisingBalance(C):
+    rigor_per_month: float
+    breadth_per_month: float
+    charm_per_month: float
+    teach_gap_scale: float  # gains scale with (advisor - student) / this, clipped to 0..1
+    affinity_per_month: float
+    generous_bonus: float
+    possessive_penalty: float
+    ideology_mismatch_penalty: float
+    neglect_threshold: float  # months per term below which a student feels neglected
+    neglect_penalty: float
+    affinity_max: float
+
+
+class SuccessionBalance(C):
+    heir_affinity: float
+    lost_student_affinity: float
+    heir_min_age: int
+    retire_min_age: int
+
+
+class CareersBalance(C):
+    pd_attrition_after_years: int
+    pd_attrition_chance: float  # per year, after that
+    outsider_chance: float  # chance an empty chair goes to a generated outsider despite candidates
+    chair_score_noise: float
+    relationship_inheritance: float  # share of the advisor's friendships a graduate inherits
+
+
 class Balance(C):
     stats: StatGenBalance
     aging: AgingBalance
@@ -149,7 +201,12 @@ class Balance(C):
     money: MoneyBalance
     problems: ProblemsBalance
     npc: NpcBalance
+    students: StudentsBalance
+    advising: AdvisingBalance
+    succession: SuccessionBalance
+    careers: CareersBalance
     default_allocation: dict[ActionType, float]
+    student_allocation: dict[ActionType, float]
 
 
 # --- economy ---------------------------------------------------------------

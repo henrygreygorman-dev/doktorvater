@@ -68,6 +68,7 @@ def new_game(content: Content, seed: int) -> GameState:
     founder = _make_founder(state, content)
     state.characters[founder.id] = founder
     state.player_character_id = founder.id
+    state.player_history = [founder.id]
     state.lineage_root_id = founder.id
 
     # Seat the founder, then fill every other chair with an NPC ordinarius.

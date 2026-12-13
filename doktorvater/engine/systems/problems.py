@@ -67,6 +67,16 @@ def open_problems(state: GameState, discipline_id: str | None = None) -> list[Pr
     ]
 
 
+def held_problems_by_character(state: GameState) -> dict[str, set[str]]:
+    """Character id -> problems on which they hold an unpublished finding."""
+    out: dict[str, set[str]] = {}
+    for f in state.findings.values():
+        if f.held:
+            for a in f.authors:
+                out.setdefault(a.character_id, set()).add(f.problem_id)
+    return out
+
+
 def attemptable_by(state: GameState, character_id: str) -> list[Problem]:
     held = {
         f.problem_id

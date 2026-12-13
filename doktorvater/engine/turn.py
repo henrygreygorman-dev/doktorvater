@@ -18,8 +18,9 @@ from dataclasses import dataclass, field
 
 from .content import Content
 from .model import ActionType, GameOver, GameState, Position
-from .systems import economy, lifecycle, problems, research
-from .systems.budget import TermBudget, compute_budget, npc_allocation, students_of
+from .calendar import Term
+from .systems import advising, economy, lifecycle, problems, research, students, succession
+from .systems.budget import TermBudget, compute_budget, npc_allocation
 
 
 class TurnError(RuntimeError):
@@ -37,19 +38,24 @@ Phase = Callable[[TermContext], None]
 
 
 def _active(state: GameState) -> list:
-    return [c for c in state.living_characters() if c.position != Position.NONE]
+    return [c for c in state.living_characters() if c.position != Position.NONE or c.id == state.player_character_id]
 
 
 def phase_allocation(ctx: TermContext) -> None:
     """Standing allocation (player) or trait-driven allocation (NPCs), obligations and slippage."""
     state, content = ctx.state, ctx.content
+    index = state.students_index()
+    open_now = problems.open_problems(state)
+    held = problems.held_problems_by_character(state)
+    student_alloc = students.npc_student_allocation(content)
     for c in _active(state):
         if c.id != state.player_character_id:
-            c.allocation = npc_allocation(c, content)
-        b = compute_budget(c, content, state.date, has_students=bool(students_of(state, c.id)))
+            c.allocation = student_alloc if c.position == Position.STUDENT else npc_allocation(c, content)
+        b = compute_budget(c, content, state.date, has_students=bool(index.get(c.id)))
         ctx.budgets[c.id] = b
         if c.id != state.player_character_id and c.current_problem_id is None:
-            research.choose_problem_for_npc(state, content, c, b.months[ActionType.RESEARCH])
+            candidates = [p for p in open_now if p.id not in held.get(c.id, ())]
+            research.choose_problem_for_npc(state, content, c, b.months[ActionType.RESEARCH], candidates)
 
 
 def phase_research(ctx: TermContext) -> None:
@@ -60,7 +66,8 @@ def phase_research(ctx: TermContext) -> None:
 
 
 def phase_advising(ctx: TermContext) -> None:
-    """Estimates, trainable stats, affinity, drift. (M2)"""
+    """Estimates, trainable stats, affinity. (Ideology and Romantic drift arrive in M5.)"""
+    advising.run_advising(ctx.state, ctx.content, ctx.budgets)
 
 
 def phase_testing(ctx: TermContext) -> None:
@@ -69,21 +76,33 @@ def phase_testing(ctx: TermContext) -> None:
 
 def phase_prestige_and_money(ctx: TermContext) -> None:
     economy.apply_actions_and_money(ctx.state, ctx.content, ctx.budgets)
+    students.pay_stipends(ctx.state, ctx.content)
     economy.decay_prestige(ctx.state, ctx.content)
 
 
 def phase_institutions(ctx: TermContext) -> None:
-    """Graduation, recruitment pools (vacation term), appointments to open chairs. (M2/M4)"""
+    """Graduation; NPCs recruit from last vacation's pools; new pools each vacation."""
+    state, content = ctx.state, ctx.content
+    students.graduation(state, content)
+    if state.recruitment_pools:
+        students.npc_recruitment(state, content)
+        students.dispose_pools(state)
+    if state.date.term == Term.VACATION:
+        students.generate_pools(state, content)
+        students.open_recruitment(state, content)
 
 
 def phase_aging_and_mortality(ctx: TermContext) -> None:
     lifecycle.mortality(ctx.state, ctx.content)
     lifecycle.year_end(ctx.state, ctx.content)
-    lifecycle.fill_empty_chairs(ctx.state, ctx.content)
+    if ctx.state.date.is_year_end:
+        students.privatdozent_attrition(ctx.state, ctx.content)
+    students.fill_empty_chairs(ctx.state, ctx.content)
 
 
 def phase_succession(ctx: TermContext) -> None:
-    """If the player character died or retired: heir selection or game over. (M2)"""
+    """If the player character died: heir selection, or game over if nobody can carry on."""
+    succession.check_player_death(ctx.state, ctx.content)
 
 
 def phase_events(ctx: TermContext) -> None:

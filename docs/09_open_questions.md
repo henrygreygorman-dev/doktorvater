@@ -17,6 +17,8 @@ Add to this list as decisions come up during implementation. When something is d
 - **Paradigm shift resolution.** Fully systemic, or some hand-authored historical shifts (e.g. atomism, energy conservation, quantum theory) with systemic timing?
 - **Discipline splitting.** When and how does a program become a new discipline with its own chairs?
 
+- **Correspondence as its own action?** Correspondence should drive what you know about rivals' work (see 03 and 08). Is it part of Cultivate (one social action) or a separate action with its own allocation slider? Leaning separate: it trades against research directly and is easy to read.
+
 ## Calibration (to settle with the headless simulator)
 - **Importance scale and difficulty.** How big is `importance_true` (prestige on publish is `importance_estimate × 10`, and an audit petition costs 15 prestige)? How much difficulty makes a dissertation take ~9–15 terms? Both are in `balance.yaml`; sweep them.
 - **Hidden-stat estimates.** 08 only says advising shrinks the sd. Current choice: each advising month is a noisy observation (`true + normal(0, obs_sd)`) folded in with a standard Bayesian (Kalman) update, so the mean moves as the sd shrinks. `obs_sd` is a balance value.
@@ -35,3 +37,13 @@ Add to this list as decisions come up during implementation. When something is d
 
 ## Content sensitivity
 - How to present 1933 and after so it is serious, playable and not gamified in bad taste. Needs its own design pass before implementation.
+
+## M2 decisions (provisional)
+
+- **Women and minorities in recruitment.** M2 candidates are all generated male, with religion and background drawn from each university's catchment. Women's exclusion and admission (and the bigotry traits) arrive with M5's events, where they can be handled with the care that 01 asks for.
+- **The lost-student rule is lenient.** 08 says "any living lineage member with affinity ≥ 20", and affinity is measured toward that member's own advisor, who may be an NPC descendant. So a lineage can survive through grand-students who never knew the player. In the simulator, `max_research` (no advising at all) still reaches 1914 in 10 of 20 games this way. Should lost-student affinity be measured along the chain to the player instead?
+- **Heirs outside academia.** A lost student who left academia can become the player character, with position "none" (1200 ℳ/yr, a Gymnasium post) and full research time. They can be appointed to a chair like any Privatdozent. Simplest for now; M4 may want a way back in.
+- **NPC Privatdozenten don't take students**, and NPC professors take at most two at a time. Without these limits about 11 doctorates a year appeared against 23 chairs, and games slowed badly.
+- **Teacher share.** A student's publication gives the advisor 25% of the author's prestige. Co-authorship between advisor and student is not modelled yet.
+- **Student problem choice.** Students choose with the NPC chooser (importance, staleness, off-discipline penalty) unless the player assigns a problem. Assigned problems are kept until solved or scooped.
+- **First M2 balance read** (20 games per policy, medians). Reaching 1914: school_builder 19/20, prodigy_hunter 19/20, cautious 17/20, max_research 10/20, null 0/20. True lineage score (importance of sound published work, weighted by depth): max_research 120, school_builder 112, prodigy_hunter 103, cautious 96, null 60. So pure research still scores as well as building a school; only survival rewards students. Levers to try: a larger teacher share, co-authorship, a stricter lost-student rule, or weighting students' work more in the score.
