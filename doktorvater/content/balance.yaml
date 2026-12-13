@@ -1,0 +1,83 @@
+# Balance constants. All numbers are first guesses from docs/08_mvp_spec.md,
+# meant to be tuned with the headless simulator:
+#   uv run python -m doktorvater.sim --set balance.research.noise_sd=0.4
+
+stats:
+  mean: 10        # generated adults: normal(mean, sd), clipped, plus background mods
+  sd: 3
+  min: 0
+  max: 20
+
+aging:            # per year
+  insight_growth: 0.2
+  insight_growth_until: 30
+  insight_decline: 0.15
+  insight_decline_after: 40
+  rigor_growth: 0.2
+  rigor_growth_until: 45
+  sitzfleisch_decline: 0.2
+  sitzfleisch_decline_after: 55
+  forbearance_decline: 0.1
+  forbearance_decline_after: 35
+
+mortality:        # yearly hazard = base_hazard * 2 ** ((age - base_age) / doubling_years)
+  base_hazard: 0.01
+  base_age: 40
+  doubling_years: 8
+  min_age: 20
+
+budget:
+  base_months: 2.0                 # work_months_per_term = base + per_sitzfleisch * sitzfleisch
+  months_per_sitzfleisch: 0.2
+  scutwork_base: 1.5               # scutwork cost multiplier = base - per_forbearance * forbearance
+  scutwork_per_forbearance: 0.05
+  slippage_forbearance_pivot: 10   # slip = max(0, (pivot - forbearance) * rate) of scutwork months
+  slippage_rate: 0.03
+  teaching_months:                 # obligatory teaching per teaching term (scutwork)
+    student: 0.0
+    privatdozent: 0.5
+    extraordinarius: 0.5
+    ordinarius: 1.0
+    emeritus: 0.0
+    none: 0.0
+
+research:
+  difficulty_scale: 30             # content difficulty (1..~12) is multiplied by this
+  noise_sd: 0.3                    # lognormal noise on progress
+  breadth_base: 0.5                # off-discipline multiplier = base + per_point * breadth
+  breadth_per_point: 0.025
+  equipment_per_level: 0.05        # experimental disciplines only
+  inspiration_per_point: 0.02      # advisor's Inspiration, if alive and at the same university
+  erudition_per_month: 0.05
+  soundness_rigor_pivot: 8         # P(sound) = sigmoid((rigor - pivot) / scale)
+  soundness_rigor_scale: 2.5
+  importance_insight_base: 0.5     # importance = problem importance * (base + insight / divisor) * noise
+  importance_insight_divisor: 20
+  importance_noise_sd: 0.4
+  importance_estimate_noise_sd: 0.6
+  confidence_prestige_weight: 0.1
+  hold_importance_growth: 1.03     # per term held
+  rush_threshold: 0.8
+  rush_rigor_penalty: 1.5
+  near_tie_threshold: 0.8          # rivals at this fraction of difficulty when a problem closes
+
+estimates:
+  signal_sd: 4.0                   # recruitment signal noise on Insight and Rigor
+  observation_sd: 4.0              # per advising month, folded in with a Bayesian update;
+                                   # with signal_sd 4 the sd reaches the floor after ~15 months,
+                                   # close to 08's "shrinks 10% a month" (~13 months)
+  sd_floor: 1.0
+
+prestige:
+  publish_author_multiplier: 10
+  publish_university_multiplier: 2
+  individual_decay: 0.99           # per term
+  university_decay: 0.995
+
+default_allocation:
+  research: 0.6
+  advise: 0.1
+  lecture: 0.1
+  fundraise: 0.05
+  cultivate: 0.1
+  administration: 0.05

@@ -1,0 +1,22 @@
+# Disciplines for the MVP. stat_weights decide which stats drive research
+# progress: mathematics leans on Insight, philology on Erudition.
+
+- id: mathematics
+  name: Mathematics
+  stat_weights: {insight: 0.6, erudition: 0.1, rigor: 0.3}
+  experimental: false
+
+- id: physics
+  name: Physics
+  stat_weights: {insight: 0.45, erudition: 0.15, rigor: 0.4}
+  experimental: true
+
+- id: chemistry
+  name: Chemistry
+  stat_weights: {insight: 0.3, erudition: 0.25, rigor: 0.45}
+  experimental: true
+
+- id: philology
+  name: Philology
+  stat_weights: {insight: 0.2, erudition: 0.6, rigor: 0.2}
+  experimental: false

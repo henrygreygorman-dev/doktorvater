@@ -1,0 +1,41 @@
+# Money, in marks (ℳ), at one constant price level for 1810-1914.
+#
+# The mark only arrived in 1873; earlier sums are converted (1 Taler = 3 ℳ,
+# 1 Gulden ~ 1.71 ℳ). Figures are approximate and historically informed:
+#   - Gauss's 1807 Göttingen appointment: about 1,000 Taler (~3,000 ℳ) a year.
+#   - Prussian ordinarius salaries around 1900: roughly 4,000-7,000 ℳ base,
+#     plus lecture fees (Kolleggeld), which made a few stars rich.
+#   - Extraordinarius salaries: roughly a third to a half of an ordinarius'.
+#   - Privatdozenten: no salary; lecture fees and family money.
+#   - Student living costs late in the century: ~800-1,200 ℳ a year; less early on.
+# All amounts are per YEAR; the engine divides by three per term.
+
+currency: marks
+
+household_need:         # what a character must spend to live at their station
+  student: 750
+  privatdozent: 1200
+  extraordinarius: 2200
+  ordinarius: 3200
+  emeritus: 2800
+  none: 900
+
+family_need:            # added for non-students as a family forms, ramping linearly
+  start_age: 28
+  full_age: 40
+  amount: 1500
+
+salary:
+  student: 0
+  privatdozent: 0
+  extraordinarius: 1800
+  ordinarius: 4000
+  emeritus: 3500        # German emeriti largely kept their salaries
+  none: 0
+
+lecture_fee_per_month: 150   # Kolleggeld per month of lecturing, before Inspiration and prestige
+student_stipend: 600         # yearly support for a student without means
+
+equipment_level_cost: 2000         # cost of the first equipment level in a discipline
+equipment_level_cost_growth: 0.25  # each existing level makes the next 25% dearer
+equipment_upkeep_per_level: 100    # per year

@@ -1,0 +1,57 @@
+# Period-appropriate name lists. Each group is also an origin; religions
+# lists the confessions a character from this group may be registered under.
+# Surnames of famous real scholars are left out on purpose.
+
+- id: german
+  religions: [protestant, catholic]
+  male: [Johann, Friedrich, Carl, Wilhelm, Heinrich, August, Christian, Georg, Ludwig, Ernst,
+         Gottlieb, Hermann, Otto, Adolph, Franz, Julius, Theodor, Rudolph, Gustav, Albrecht,
+         Eduard, Moritz, Paul, Hugo, Karl, Anton, Joseph, Philipp, Konrad, Bernhard]
+  female: [Caroline, Wilhelmine, Johanna, Sophie, Luise, Friederike, Charlotte, Auguste,
+           Dorothea, Henriette, Emilie, Marie, Amalie, Elise, Ottilie, Agnes, Clara, Therese,
+           Helene, Anna]
+  surnames: [Ahrens, Bauer, Becker, Brandt, Dietrich, Engel, Fischer, Frank, Fuchs, Graf,
+             Haase, Hartmann, Henning, Hoffmann, Jäger, Kästner, Keller, Klein, Köhler, Krämer,
+             Krause, Lange, Lorenz, Ludwig, Marx, Meier, Möller, Neumann, Otto, Peters,
+             Pohl, Reinhold, Richter, Ritter, Roth, Sauer, Schäfer, Schmitt, Schneider,
+             Schröder, Schulze, Seidel, Sommer, Stahl, Thiele, Vogel, Wagner, Walther,
+             Wendt, Werner, Winkler, Wolff, Zeller, Ziegler, Brenner, Lessner, Haberland,
+             Osterloh, Tannhäuser, Ebersbach]
+
+- id: german_jewish
+  religions: [jewish]
+  male: [Moritz, Salomon, Isaak, Abraham, Jakob, Samuel, Moses, Hermann, Ludwig, Leopold,
+         Julius, Max, Joseph, Benjamin, Eduard, Nathan, Simon, Meyer, David, Heymann]
+  female: [Rahel, Sara, Fanny, Henriette, Lea, Esther, Bertha, Jenny, Rebekka, Minna,
+           Johanna, Caroline, Rosalie, Dorothea, Hanna]
+  surnames: [Cohn, Levi, Hirsch, Oppenheim, Rosenthal, Bernays, Fränkel, Mendel, Stern,
+             Goldschmidt, Lipschitz, Kronheim, Ascher, Heymann, Lewald, Mosse, Wertheim,
+             Friedländer, Herz, Liebermann, Rothstein, Ballin, Seligmann, Mayer, Sachs]
+
+- id: polish
+  religions: [catholic]
+  male: [Jan, Józef, Stanisław, Tadeusz, Antoni, Franciszek, Wojciech, Kazimierz, Ignacy, Michał]
+  female: [Maria, Anna, Zofia, Józefa, Katarzyna, Helena, Teresa, Barbara]
+  surnames: [Nowak, Kowalski, Wiśniewski, Zieliński, Lewandowski, Dąbrowski, Kamiński,
+             Sobieski, Wróblewski, Jabłoński, Krasicki, Ostrowski]
+
+- id: scandinavian
+  religions: [protestant]
+  male: [Niels, Anders, Lars, Hans, Erik, Peder, Olof, Carl, Christian, Johan]
+  female: [Karen, Anna, Ingrid, Kirsten, Maren, Sofie, Elisabeth, Birgitta]
+  surnames: [Hansen, Nielsen, Lindqvist, Berggren, Holm, Dahl, Lund, Sørensen, Ekström,
+             Thorsen, Strand, Wallin]
+
+- id: dutch
+  religions: [protestant, catholic]
+  male: [Jan, Pieter, Willem, Hendrik, Cornelis, Johannes, Jacob, Dirk, Gerrit, Adriaan]
+  female: [Maria, Johanna, Cornelia, Geertruida, Anna, Elisabeth, Hendrika, Aaltje]
+  surnames: [de Vries, van Dijk, Bakker, Visser, Smit, de Graaf, van der Berg, Mulder,
+             de Haan, Brouwer, van Leeuwen, Kuipers]
+
+- id: swiss
+  religions: [protestant, catholic]
+  male: [Jakob, Rudolf, Ulrich, Heinrich, Johannes, Kaspar, Hans, Konrad, Emil, Felix]
+  female: [Verena, Anna, Elisabeth, Barbara, Regula, Margaretha, Susanna, Katharina]
+  surnames: [Bühler, Keller, Meier, Huber, Gerber, Brunner, Frei, Steiner, Zürcher,
+             Baumgartner, Wyss, Hess]

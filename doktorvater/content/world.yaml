@@ -1,0 +1,73 @@
+# Places, confessions and political camps for the MVP (German states, 1810-1914).
+
+polities:
+  - {id: hanover, name: Kingdom of Hanover}
+  - {id: prussia, name: Kingdom of Prussia}
+  - {id: baden, name: Grand Duchy of Baden}
+  - {id: saxony, name: Kingdom of Saxony}
+  - {id: hesse_kassel, name: Electorate of Hesse}
+
+# Registered confession, i.e. what the state sees.
+religions: [protestant, catholic, jewish]
+
+ideologies:
+  - {id: liberal, name: Liberal, weight: 3}
+  - {id: conservative, name: Conservative, weight: 4}
+  - {id: state_reformer, name: State Reformer, weight: 2}
+  - {id: political_catholic, name: Political Catholic, weight: 3, religions: [catholic]}
+
+# prestige_by_discipline is on a 0-100 scale. funding is marks per year for
+# the faculty's discretionary use. equipment is in levels (experimental
+# disciplines only matter). chairs lists one discipline per chair.
+# catchment_* weight who turns up in each university's recruitment pool.
+universities:
+  - id: goettingen
+    name: Göttingen
+    state: hanover
+    prestige_by_discipline: {mathematics: 30, physics: 15, chemistry: 10, philology: 25}
+    funding: 30000
+    equipment_by_discipline: {physics: 3, chemistry: 2}
+    chairs: [mathematics, physics, chemistry, philology, philology]
+    catchment_religion: {protestant: 8, catholic: 1}
+    catchment_origin: {german: 80, german_jewish: 4, scandinavian: 6, dutch: 4, swiss: 4, polish: 2}
+
+  - id: berlin
+    name: Berlin
+    state: prussia
+    prestige_by_discipline: {mathematics: 15, physics: 15, chemistry: 15, philology: 25}
+    funding: 45000
+    equipment_by_discipline: {physics: 2, chemistry: 3}
+    chairs: [mathematics, physics, chemistry, philology, philology]
+    catchment_religion: {protestant: 8, catholic: 1}
+    catchment_origin: {german: 84, german_jewish: 8, polish: 4, scandinavian: 2, swiss: 2}
+
+  - id: heidelberg
+    name: Heidelberg
+    state: baden
+    prestige_by_discipline: {mathematics: 10, physics: 10, chemistry: 15, philology: 20}
+    funding: 25000
+    equipment_by_discipline: {physics: 2, chemistry: 2}
+    chairs: [mathematics, physics, chemistry, philology]
+    catchment_religion: {protestant: 5, catholic: 4}
+    catchment_origin: {german: 84, german_jewish: 5, swiss: 6, dutch: 3, polish: 2}
+
+  - id: leipzig
+    name: Leipzig
+    state: saxony
+    prestige_by_discipline: {mathematics: 12, physics: 12, chemistry: 12, philology: 30}
+    funding: 30000
+    equipment_by_discipline: {physics: 2, chemistry: 2}
+    chairs: [mathematics, physics, chemistry, philology, philology]
+    catchment_religion: {protestant: 9, catholic: 1}
+    catchment_origin: {german: 86, german_jewish: 5, polish: 5, scandinavian: 2, swiss: 2}
+
+  - id: marburg
+    name: Marburg
+    state: hesse_kassel
+    prestige_by_discipline: {mathematics: 6, physics: 6, chemistry: 6, philology: 8}
+    funding: 12000
+    equipment_by_discipline: {physics: 1, chemistry: 1}
+    chairs: [mathematics, physics, chemistry, philology]
+    catchment_religion: {protestant: 8, catholic: 2}
+    catchment_origin: {german: 92, german_jewish: 5, dutch: 3}
+    catchment_background: {peasant: 2.0, pastors_son: 1.5, aristocrat: 0.5}

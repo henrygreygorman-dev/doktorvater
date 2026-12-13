@@ -1,0 +1,27 @@
+# Personality traits (docs/02). Opposed pairs must name each other.
+# hidden_chance: probability the trait starts hidden until a crisis reveals it.
+# Bigotry traits are deliberately absent until M5, where they arrive together
+# with the exclusion rules and the content-sensitivity review.
+
+- {id: generous, name: Generous, opposite: possessive, description: "Shares ideas and credit."}
+- {id: possessive, name: Possessive, opposite: generous, description: "Guards ideas and credit."}
+- {id: courageous, name: Courageous, opposite: cautious, hidden_chance: 0.7, description: "Stands up when it costs something."}
+- {id: cautious, name: Cautious, opposite: courageous, hidden_chance: 0.3, description: "Avoids risk in petitions and paradigms."}
+- {id: combative, name: Combative, opposite: conciliatory, description: "Wins priority disputes."}
+- {id: conciliatory, name: Conciliatory, opposite: combative, description: "Holds institutes together."}
+- {id: perfectionist, name: Perfectionist, opposite: prolific, description: "Holds results to raise their value."}
+- {id: prolific, name: Prolific, opposite: perfectionist, description: "Publishes more, with more errors."}
+- {id: stubborn, name: Stubborn, opposite: flexible, description: "Carries an idea for decades, good or bad."}
+- {id: flexible, name: Flexible, opposite: stubborn, description: "Changes course readily."}
+- {id: ambitious, name: Ambitious, opposite: contented, description: "Chases chairs and titles."}
+- {id: contented, name: Contented, opposite: ambitious, description: "Happy to stay where they are."}
+- {id: honest, name: Honest, opposite: vain, hidden_chance: 0.4, description: "Admits errors."}
+- {id: vain, name: Vain, opposite: honest, hidden_chance: 0.4, description: "Defends and embellishes."}
+- {id: gregarious, name: Gregarious, opposite: solitary, description: "Builds schools and networks."}
+- {id: solitary, name: Solitary, opposite: gregarious, description: "Protects research time."}
+
+- {id: melancholic, name: Melancholic, rare: true, hidden_chance: 0.5}
+- {id: eccentric, name: Eccentric, rare: true}
+- {id: jealous, name: Jealous, rare: true, hidden_chance: 0.5}
+- {id: drinker, name: Drinker, rare: true, hidden_chance: 0.6}
+- {id: devoted, name: Devoted, rare: true}

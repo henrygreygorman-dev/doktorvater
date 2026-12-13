@@ -1,0 +1,38 @@
+# Doktorvater
+
+A dynastic simulation of academic lineages, from the early German research university (c. 1810) to the mid-twentieth century. Think *Crusader Kings*, except the dynasty is a chain of advisors and students, the realm is a research program, and the wars are priority disputes, paradigm shifts, and the actual wars that come for the department anyway.
+
+You play one scholar at a time. You divide their limited working life among research, teaching, advising, fundraising and politics. You choose which students to take on and how to shape them. When your character retires or dies, you continue as one of the students who still considers themselves yours.
+
+## How these docs are organized
+
+| File | What it covers |
+|---|---|
+| `docs/01_vision.md` | Pitch, design pillars, tone, how to handle the darker history |
+| `docs/02_characters.md` | Stats, backgrounds, social identity, ideology, personality traits, aging, conditions |
+| `docs/03_time_and_actions.md` | The term calendar, the action budget, the list of actions |
+| `docs/04_research.md` | Disciplines, paradigms, research programs, problems, findings, soundness, paradigm shifts |
+| `docs/05_lineage_and_relationships.md` | Prestige vs. contribution, succession, friends, rivals, co-advising |
+| `docs/06_world.md` | Universities, states, countries, politics, war, emigration |
+| `docs/07_events.md` | Catalog of historical and generic events |
+| `docs/08_mvp_spec.md` | **Start here if you're building.** Concrete scope, data model, formulas, turn loop, milestones |
+| `docs/09_open_questions.md` | Things not yet decided |
+
+`CLAUDE.md` is a short brief for a coding agent working in this folder.
+
+## Development
+
+Requires [uv](https://docs.astral.sh/uv/) (it supplies Python 3.12).
+
+```powershell
+uv sync                                    # install dependencies
+uv run pytest                              # tests, including determinism
+uv run python -m doktorvater.sim --games 100 --policy max_research --out runs.csv
+uv run python -m doktorvater.sim --games 100 --set balance.research.noise_sd=0.4
+```
+
+Layout: `doktorvater/engine/` is the simulation (a pure library), `doktorvater/content/` holds the YAML content and balance numbers, and `doktorvater/sim/` holds the headless runner and policies. UIs only read `engine.view.player_view(...)` and act through `engine.commands`.
+
+## Status
+
+Milestone M0 (skeleton) is done: data model, YAML content, seeded RNG, JSON saves, a headless term loop, and determinism tests. Design stage otherwise. Documents 01–07 describe the full game as currently imagined. Document 08 cuts that down to a minimum viable version: one country, a handful of universities, four disciplines, 1810–1914, minimal UI. Most numbers in 08 are first guesses meant to be tuned by simulation.

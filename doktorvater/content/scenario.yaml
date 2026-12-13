@@ -1,0 +1,36 @@
+# The MVP's starting scenario.
+
+start_year: 1810
+end_year: 1914   # the game ends after the vacation term of this year
+
+# The founder: a math-physics generalist at Göttingen, mostly Gauss but not
+# exactly Gauss. High Insight and Rigor, low Forbearance, Perfectionist, Solitary.
+founder:
+  name: Johann Tobias Lessner
+  birth_year: 1775
+  sex: male
+  registered_religion: protestant
+  background: craftsman
+  origin: german
+  university_id: goettingen
+  position: ordinarius
+  discipline_id: mathematics
+  stats:
+    insight: 17
+    rigor: 16
+    breadth: 13
+    erudition: 12
+    sitzfleisch: 14
+    forbearance: 5
+    charm: 8
+    inspiration: 9
+    respectability: 10
+  traits: [perfectionist, solitary, cautious]
+  ideology: conservative
+  conviction: 0.3
+  romantic_axis: -0.6
+  money: 1500
+  prestige: 40
+
+# Age range of the generated NPC professors who hold the other chairs at the start.
+npc_ordinarius_age: [38, 66]

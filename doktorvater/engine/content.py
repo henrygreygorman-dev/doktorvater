@@ -1,0 +1,370 @@
+"""Static, data-driven content loaded from YAML.
+
+Everything a designer might want to change without touching engine code lives
+in ``doktorvater/content/*.yaml``: disciplines, universities, backgrounds,
+traits, names, the economy, the starting scenario and the balance constants.
+Content is validated on load, cross-checked, and fingerprinted so that a save
+can tell whether it was made with different content.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .model import STAT_NAMES, ActionType, Position
+
+DEFAULT_CONTENT_DIR = Path(__file__).resolve().parent.parent / "content"
+
+
+class C(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+# --- balance -------------------------------------------------------------
+
+
+class StatGenBalance(C):
+    mean: float
+    sd: float
+    min: float
+    max: float
+
+
+class AgingBalance(C):
+    insight_growth: float
+    insight_growth_until: int
+    insight_decline: float
+    insight_decline_after: int
+    rigor_growth: float
+    rigor_growth_until: int
+    sitzfleisch_decline: float
+    sitzfleisch_decline_after: int
+    forbearance_decline: float
+    forbearance_decline_after: int
+
+
+class MortalityBalance(C):
+    base_hazard: float  # yearly probability of death at base_age
+    base_age: int
+    doubling_years: float
+    min_age: int  # no age-based deaths before this
+
+
+class BudgetBalance(C):
+    base_months: float
+    months_per_sitzfleisch: float
+    scutwork_base: float
+    scutwork_per_forbearance: float
+    slippage_forbearance_pivot: float
+    slippage_rate: float
+    teaching_months: dict[Position, float]
+
+
+class ResearchBalance(C):
+    difficulty_scale: float
+    noise_sd: float
+    breadth_base: float
+    breadth_per_point: float
+    equipment_per_level: float
+    inspiration_per_point: float
+    erudition_per_month: float
+    soundness_rigor_pivot: float
+    soundness_rigor_scale: float
+    importance_insight_base: float
+    importance_insight_divisor: float
+    importance_noise_sd: float
+    importance_estimate_noise_sd: float
+    confidence_prestige_weight: float
+    hold_importance_growth: float
+    rush_threshold: float
+    rush_rigor_penalty: float
+    near_tie_threshold: float
+
+
+class EstimateBalance(C):
+    signal_sd: float
+    observation_sd: float
+    sd_floor: float
+
+
+class PrestigeBalance(C):
+    publish_author_multiplier: float
+    publish_university_multiplier: float
+    individual_decay: float
+    university_decay: float
+
+
+class Balance(C):
+    stats: StatGenBalance
+    aging: AgingBalance
+    mortality: MortalityBalance
+    budget: BudgetBalance
+    research: ResearchBalance
+    estimates: EstimateBalance
+    prestige: PrestigeBalance
+    default_allocation: dict[ActionType, float]
+
+
+# --- economy ---------------------------------------------------------------
+
+
+class FamilyNeed(C):
+    start_age: int
+    full_age: int
+    amount: float
+
+
+class Economy(C):
+    currency: str
+    household_need: dict[Position, float]  # marks per year
+    family_need: FamilyNeed
+    salary: dict[Position, float]  # marks per year
+    lecture_fee_per_month: float
+    student_stipend: float  # marks per year for a student without means
+    equipment_level_cost: float
+    equipment_level_cost_growth: float
+    equipment_upkeep_per_level: float  # marks per year
+
+
+# --- world content -----------------------------------------------------------
+
+
+class StatWeights(C):
+    insight: float
+    erudition: float
+    rigor: float
+
+
+class Discipline(C):
+    id: str
+    name: str
+    stat_weights: StatWeights
+    experimental: bool
+
+
+class Polity(C):
+    id: str
+    name: str
+
+
+class UniversityDef(C):
+    id: str
+    name: str
+    state: str
+    prestige_by_discipline: dict[str, float]
+    funding: float
+    equipment_by_discipline: dict[str, float]
+    chairs: list[str]  # discipline ids, one entry per chair
+    catchment_religion: dict[str, float]
+    catchment_origin: dict[str, float]
+    catchment_background: dict[str, float] = Field(default_factory=dict)  # multipliers
+
+
+class Background(C):
+    id: str
+    name: str
+    stat_mods: dict[str, float] = Field(default_factory=dict)
+    romantic_drift: float = 0.0
+    capital: float = 0.0
+    private_income: float = 0.0  # marks per year
+    weight: float = 1.0
+    religions: list[str] | None = None  # restricts registered religion if set
+    sexes: list[str] | None = None
+
+    @model_validator(mode="after")
+    def _check_stats(self) -> Background:
+        bad = set(self.stat_mods) - set(STAT_NAMES)
+        if bad:
+            raise ValueError(f"background {self.id}: unknown stats {sorted(bad)}")
+        return self
+
+
+class Trait(C):
+    id: str
+    name: str
+    opposite: str | None = None
+    rare: bool = False
+    hidden_chance: float = 0.0  # chance the trait starts hidden
+    description: str = ""
+
+
+class NameGroup(C):
+    id: str
+    religions: list[str]
+    male: list[str]
+    female: list[str]
+    surnames: list[str]
+
+
+class Ideology(C):
+    id: str
+    name: str
+    weight: float = 1.0
+    religions: list[str] | None = None
+
+
+class FounderDef(C):
+    name: str
+    birth_year: int
+    sex: str
+    registered_religion: str
+    background: str
+    origin: str
+    university_id: str
+    position: Position
+    discipline_id: str
+    stats: dict[str, float]
+    traits: list[str]
+    ideology: str
+    conviction: float
+    romantic_axis: float
+    money: float
+    prestige: float
+
+
+class Scenario(C):
+    start_year: int
+    end_year: int  # the game ends after the vacation term of this year
+    founder: FounderDef
+    npc_ordinarius_age: tuple[int, int]
+
+
+class Content(C):
+    balance: Balance
+    economy: Economy
+    scenario: Scenario
+    disciplines: dict[str, Discipline]
+    polities: dict[str, Polity]
+    universities: dict[str, UniversityDef]
+    backgrounds: dict[str, Background]
+    traits: dict[str, Trait]
+    name_groups: dict[str, NameGroup]
+    religions: list[str]
+    ideologies: dict[str, Ideology]
+    fingerprint: str = ""
+
+    @model_validator(mode="after")
+    def _cross_check(self) -> Content:
+        errors: list[str] = []
+        discs = set(self.disciplines)
+        for u in self.universities.values():
+            if u.state not in self.polities:
+                errors.append(f"university {u.id}: unknown state {u.state}")
+            for d in [*u.chairs, *u.prestige_by_discipline, *u.equipment_by_discipline]:
+                if d not in discs:
+                    errors.append(f"university {u.id}: unknown discipline {d}")
+            for r in u.catchment_religion:
+                if r not in self.religions:
+                    errors.append(f"university {u.id}: unknown religion {r}")
+            for o in u.catchment_origin:
+                if o not in self.name_groups:
+                    errors.append(f"university {u.id}: unknown origin {o}")
+            for b in u.catchment_background:
+                if b not in self.backgrounds:
+                    errors.append(f"university {u.id}: unknown background {b}")
+        for t in self.traits.values():
+            if t.opposite is not None:
+                other = self.traits.get(t.opposite)
+                if other is None or other.opposite != t.id:
+                    errors.append(f"trait {t.id}: opposite {t.opposite} is not mutual")
+        for g in self.name_groups.values():
+            for r in g.religions:
+                if r not in self.religions:
+                    errors.append(f"name group {g.id}: unknown religion {r}")
+        for b in self.backgrounds.values():
+            for r in b.religions or []:
+                if r not in self.religions:
+                    errors.append(f"background {b.id}: unknown religion {r}")
+        alloc = self.balance.default_allocation
+        if abs(sum(alloc.values()) - 1.0) > 1e-9:
+            errors.append("balance.default_allocation must sum to 1")
+        f = self.scenario.founder
+        if f.university_id not in self.universities:
+            errors.append(f"founder: unknown university {f.university_id}")
+        if f.discipline_id not in discs:
+            errors.append(f"founder: unknown discipline {f.discipline_id}")
+        if f.background not in self.backgrounds:
+            errors.append(f"founder: unknown background {f.background}")
+        if set(f.stats) != set(STAT_NAMES):
+            errors.append("founder: stats must list exactly the nine core stats")
+        for t in f.traits:
+            if t not in self.traits:
+                errors.append(f"founder: unknown trait {t}")
+        if f.ideology not in self.ideologies:
+            errors.append(f"founder: unknown ideology {f.ideology}")
+        if errors:
+            raise ValueError("content errors:\n  " + "\n  ".join(errors))
+        return self
+
+
+# --- loading -----------------------------------------------------------------
+
+
+def _read_yaml(path: Path) -> Any:
+    with path.open(encoding="utf-8") as fh:
+        return yaml.safe_load(fh)
+
+
+def _index(items: list[dict[str, Any]], what: str) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for item in items:
+        if item["id"] in out:
+            raise ValueError(f"duplicate {what} id: {item['id']}")
+        out[item["id"]] = item
+    return out
+
+
+def apply_overrides(raw: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
+    """Set dotted paths (e.g. ``balance.research.noise_sd``) in raw content."""
+    raw = copy.deepcopy(raw)
+    for dotted, value in sorted(overrides.items()):
+        node: Any = raw
+        parts = dotted.split(".")
+        for p in parts[:-1]:
+            if not isinstance(node, dict) or p not in node:
+                raise KeyError(f"override path not found: {dotted}")
+            node = node[p]
+        if not isinstance(node, dict) or parts[-1] not in node:
+            raise KeyError(f"override path not found: {dotted}")
+        node[parts[-1]] = value
+    return raw
+
+
+def load_raw_content(content_dir: Path = DEFAULT_CONTENT_DIR) -> dict[str, Any]:
+    d = Path(content_dir)
+    world = _read_yaml(d / "world.yaml")
+    return {
+        "balance": _read_yaml(d / "balance.yaml"),
+        "economy": _read_yaml(d / "economy.yaml"),
+        "scenario": _read_yaml(d / "scenario.yaml"),
+        "disciplines": _index(_read_yaml(d / "disciplines.yaml"), "discipline"),
+        "polities": _index(world["polities"], "polity"),
+        "universities": _index(world["universities"], "university"),
+        "religions": world["religions"],
+        "ideologies": _index(world["ideologies"], "ideology"),
+        "backgrounds": _index(_read_yaml(d / "backgrounds.yaml"), "background"),
+        "traits": _index(_read_yaml(d / "traits.yaml"), "trait"),
+        "name_groups": _index(_read_yaml(d / "names.yaml"), "name group"),
+    }
+
+
+def fingerprint(raw: dict[str, Any]) -> str:
+    blob = json.dumps(raw, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
+
+
+def load_content(
+    content_dir: Path = DEFAULT_CONTENT_DIR, overrides: dict[str, Any] | None = None
+) -> Content:
+    raw = load_raw_content(content_dir)
+    if overrides:
+        raw = apply_overrides(raw, overrides)
+    raw["fingerprint"] = fingerprint(raw)
+    return Content.model_validate(raw)

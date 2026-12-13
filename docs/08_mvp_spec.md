@@ -1,0 +1,333 @@
+# 08 — MVP specification
+
+The goal of the MVP is to find out whether the core loop is fun: **allocate a scholar's limited time, produce findings of uncertain worth, take on and shape students with hidden talents, and hand the dynasty to an heir.** Everything else is secondary. All numbers here are first guesses; tune them with the headless simulator.
+
+## Scope
+
+### In
+- **Time:** 1810 to 1914 (~312 terms), or until the lineage goes extinct.
+- **Place:** German states only. Five universities: Göttingen (start), Berlin, Heidelberg, Leipzig, one small provincial university (e.g. Marburg or Giessen).
+- **Disciplines:** Mathematics, Physics, Chemistry, Philology. (Philosophy optional.)
+- **Characters:** core stats, backgrounds (a subset), registered religion, sex, ideology + conviction, Rationalist–Romantic slider, 2–3 personality traits, aging.
+- **Research:** problems, findings with hidden soundness and importance, dependencies, programs, confidence estimates, testing via building-on and replication.
+- **Lineage:** advising, affinity, heir selection, chairs, prestige vs. contribution, end-of-game genealogy reveal.
+- **Relationships:** friend/rival scores between characters, formed through events and outcomes.
+- **Events:** ~15 hand-authored events (Göttingen Seven, 1848, 1866, Mensur, ministry-imposed candidate, priority dispute, etc.).
+- **UI:** minimal. Text panels and lists; no art.
+
+### Out (later milestones)
+- Other countries, America, emigration and cadet lines.
+- WWI service, war research, 1933 and after.
+- Paradigm shifts (stubbed: anomaly counters accumulate but no shift mechanic until M6).
+- Journals, conferences, grant committees as offices.
+- Conditions (illness, neurotype), sexuality exposure.
+- Commercialization and industry.
+- Discipline splitting.
+
+## Recommended tech
+
+- **Python 3.12**, managed with `uv` (`uv sync`, `uv run pytest`). Engine as a pure library (`doktorvater/engine/`), content as YAML (`doktorvater/content/`), UI as a separate package.
+- **UI:** start with **Textual** (terminal UI) for speed; keep the UI layer thin so it can be swapped for a web front end later.
+- **RNG:** one `random.Random(seed)` stored in game state; never use the global RNG.
+- **Saves:** JSON via dataclasses or pydantic.
+- **Tests:** pytest. Determinism test: same seed + same choices = identical state after N terms.
+- **Headless runner:** `python -m doktorvater.sim --games 1000 --policy <name>` outputs CSV of per-game summary stats.
+
+## Data model (sketch)
+
+```text
+GameState
+  date: (year, term)            # term in {0: winter teaching, 1: summer teaching, 2: vacation}
+  rng_state
+  player_character_id
+  lineage_root_id
+  characters: {id: Character}
+  universities: {id: University}
+  disciplines: {id: Discipline}
+  programs: {id: ResearchProgram}
+  problems: {id: Problem}
+  findings: {id: Finding}
+  relationships: {(id_a, id_b): Relationship}
+  event_flags: set[str]
+  log: list[LogEntry]           # narrative history, used for the end screen
+
+Character
+  id, name, birth_year, death_year?, sex, registered_religion, background
+  university_id?, position: student | privatdozent | extraordinarius | ordinarius | emeritus | none
+  discipline_id, current_problem_id?
+  stats_true: {insight, rigor, breadth, erudition, sitzfleisch, forbearance, charm, inspiration, respectability}
+  stats_estimate: {insight: (mean, sd), rigor: (mean, sd)}   # what the player sees for hidden stats
+  traits: [trait_id], hidden_traits: [trait_id]
+  ideology, conviction, romantic_axis  # romantic_axis in [-1 rationalist, +1 romantic]
+  advisor_ids: [id]              # 1 or 2 (co-advising)
+  affinity_to_advisor: float     # 0..100
+  prestige: float
+  allocation: {action_type: fraction}   # standing budget
+  money: float                   # personal funds (aristocrats have a lot)
+
+University
+  id, name, state, prestige_by_discipline: {disc: float}
+  funding: float, equipment_by_discipline: {disc: float}
+  chairs: [{discipline, holder_id?}]
+  catchment: {religion/background weights}
+
+Discipline
+  id, name, stat_weights: {insight, erudition, rigor}   # e.g. math 0.6/0.1/0.3, philology 0.2/0.6/0.2
+  experimental: bool
+
+ResearchProgram
+  id, name, discipline_ids, paradigm_id, originator_ids
+  milestones: [{n_findings, reward}]
+  anomaly_pressure: float        # hidden; stub in MVP
+
+Problem
+  id, program_id, discipline_id, difficulty, importance_true, importance_estimate
+  depends_on: [finding_id]       # findings that must exist before this can be attempted
+  progress: {character_id: float}
+  is_anomaly: bool
+
+Finding
+  id, problem_id, program_id, type: result | method | instrument | corpus
+  authors: [{character_id, credit_share}]
+  published_term, held: bool
+  sound_true: bool
+  importance_true: float
+  confidence_logodds: float      # player-visible confidence = sigmoid(this)
+  importance_estimate: float
+  depends_on: [finding_id]
+
+Relationship
+  friendship: float (-100..100)  # negative = rivalry
+  history: [str]
+```
+
+## Stats
+
+- Scale 0–20; generated adults mostly 6–14; `normal(10, 3)` clipped, plus background modifiers.
+- Insight and Rigor are hidden for everyone except the current player character; the player sees `(mean, sd)` estimates.
+
+### Aging (per year)
+- Insight: +0.2/yr until 30, flat to 40, −0.15/yr after 40.
+- Rigor: +0.2/yr until 45, flat after.
+- Erudition: grows from work (below), no decay except paradigm shifts.
+- Sitzfleisch: flat until 55, −0.2/yr after.
+- Forbearance: −0.1/yr after 35.
+- Mortality: simple age-based hazard (e.g. 1% per year at 40, doubling every ~8 years), plus events.
+
+## Action budget
+
+```text
+work_months_per_term = 2 + 0.2 * sitzfleisch          # 0 -> 2, 10 -> 4, 20 -> 6
+scutwork_cost_multiplier = 1.5 - 0.05 * forbearance   # 0 -> 1.5x, 10 -> 1.0x, 20 -> 0.5x
+```
+
+Obligations are deducted first:
+- Ordinarius: 1.0 month teaching per teaching term (scutwork).
+- Extraordinarius / Privatdozent: 0.5 month.
+- Vacation term: no teaching.
+
+The remainder is split by the character's standing **allocation** across:
+
+| Action | Kind | Notes |
+|---|---|---|
+| Research | interesting | Progress on current problem |
+| Advise | interesting | Split among students |
+| Lecture (extra) | scutwork | Raises university and personal prestige; Inspiration matters |
+| Fundraise | scutwork | Money for equipment / student support |
+| Cultivate | scutwork (Charm-boosted) | Builds favor with ministry and colleagues |
+| Administration | scutwork | Raises influence over appointments |
+
+**Slippage:** each term, a character with low Forbearance moves some of their scutwork allocation into research: `slip = max(0, (10 - forbearance) * 0.03)` fraction of scutwork months.
+
+## Research resolution
+
+Each term, for each character researching:
+
+```text
+effective_skill = sum(stat_weights[disc][s] * stat[s] for s in insight, erudition, rigor)
+if problem.discipline != character.discipline:
+    effective_skill *= 0.5 + 0.025 * breadth          # breadth 20 -> no penalty
+equipment_mult = 1 + 0.05 * university.equipment[disc] if discipline.experimental else 1
+inspiration_mult = 1 + 0.02 * advisor.inspiration (if advisor alive and same university)
+progress += months_on_research * effective_skill * equipment_mult * inspiration_mult * noise(lognormal, sd=0.3)
+erudition += 0.05 * months_on_research
+```
+
+When `progress >= difficulty`:
+
+```text
+sound_true ~ Bernoulli(sigmoid((rigor - 8) / 2.5))           # rigor 8 -> 50%, 13 -> ~88%
+importance_true = problem.importance_true * (0.5 + insight / 20) * lognormal(sd=0.4)
+confidence_logodds initial = (apparent_rigor - 8) / 2.5 + 0.1 * log(1 + author_prestige)
+importance_estimate = importance_true * lognormal(sd=0.6)    # noisy at first
+```
+
+The player chooses: **publish now** or **hold** (each term held: `importance_true *= 1.03`, at the risk of being scooped; see below).
+
+### Shared problems and scooping
+Problems are shared objects in one discovery tree that everyone (player lineage and NPCs alike) works within. `Problem.progress` holds every character's progress on it. Scooping is not a dice roll: whoever reaches the problem's difficulty and **publishes** first takes priority. Someone who started earlier or works faster can simply beat you, and a held finding is lost if another character publishes on the same problem first.
+- When a finding is published on a problem, the problem is closed. Other characters' progress on it is lost; anyone at ≥ 80% of the difficulty is in a **near-tie** and can trigger a priority dispute (event, M5).
+- The player sees who else is known to be working on a problem, with a noisy estimate of how far along they are (correspondence and rumor), never the true value.
+
+**Rushing:** a character can publish at 80% progress with a −1.5 Rigor penalty on the soundness roll.
+
+### Problem generation
+- Each program has a template list of problems (hand-authored for the MVP: ~6 programs × ~8–12 problems), with difficulty, importance and dependencies.
+- Plus procedurally generated minor problems so there is always work.
+- A problem can't be attempted until its `depends_on` findings exist.
+
+### Testing and confidence
+- **Building on:** when a new finding depends on finding F, update F's confidence: if F is sound, `+0.5` log-odds. If F is unsound, the new finding fails with probability 0.6 (it's wasted work and the failure is "unexplained"): subtract `0.4` log-odds from **every** finding in its dependency set, not just F.
+- **Replication action:** costs 2–4 months; if F is sound, `+1.5`; if unsound, `−2.5` (with probability tied to replicator's Rigor; a sloppy replicator can get it wrong).
+- **Importance estimate** drifts toward true value as more findings depend on it: `estimate += 0.2 * (true − estimate)` per dependent finding, plus a slow posterity drift each decade.
+- **Unsound findings** below 10% confidence are considered refuted: authors lose prestige; dependent findings drop.
+
+## Economy
+
+- **Currency:** marks (ℳ), used for the whole period at one constant price level. This is an abstraction: the mark only arrived in 1873 (1 Taler = 3 ℳ, 1 Gulden ≈ 1.71 ℳ).
+- **Figures are historically informed and approximate**, kept in `content/economy.yaml` with sources noted there. Anchors: an 1807 Göttingen chair of about 1,000 Taler (≈ 3,000 ℳ); Prussian ordinarius salaries of about 4,000–7,000 ℳ around 1900, plus lecture fees (*Kolleggeld*); student living costs of about 800–1,200 ℳ a year; Privatdozenten living on fees and family money.
+- **Household need rises with life stage.** Each character must cover a yearly need set by position (student < Privatdozent < Extraordinarius < Ordinarius) plus a family component that ramps in from the late 20s to 40. Income comes from salary, lecture fees, private means (backgrounds) and fundraising. What happens when money runs short is decided in M1.
+- **Costs:** stipends for students without means, equipment levels (rising cost per level, plus upkeep), university budgets.
+- **Favor and influence are mana.** They have no historical unit; their values are set by balance testing.
+
+## Prestige and contribution
+
+```text
+on publish:   author.prestige += importance_estimate * credit_share * 10
+              university.prestige[disc] += importance_estimate * 2
+each term:    prestige *= 0.99   (individual), 0.995 (university)
+contribution (true, revealed at end) =
+    sum over findings: credit_share * importance_true * (1 if sound else -0.5)
+lineage_score = own + 0.5 * students + 0.25 * grandstudents + 0.125 * deeper
+```
+
+During play the player sees **estimated contribution**, computed from `importance_estimate` and confidence, never true values.
+
+## Students and advising
+
+### Recruitment
+- Each vacation term, each university generates a pool of 2–6 candidates per discipline, weighted by university prestige in that discipline and its catchment.
+- A candidate shows: name, origin, religion, sex, background, a **signal** for Insight and Rigor (`true + normal(0, 4)`) and a recommendation letter (another noisy signal, biased upward with some probability).
+- Taking a student costs funding per term if they lack means (most do; aristocrats and Großbürger don't).
+- **Exclusion rules (MVP-level):**
+  - Women cannot enroll; the player can spend 15 prestige plus a petition (Respectability check) to let one audit. Placement for women is nearly impossible until late in the period, except by special petition.
+  - Jewish students can enroll; Jewish candidates face a penalty to placement for chairs (larger at ordinarius level) unless they convert (a decision the *student* makes, influenced by affinity and conviction, with an affinity cost to family relationships, modeled as −Respectability with some networks).
+  - These rules are content (YAML), not engine code, so they can vary by state and time.
+
+### Advising
+Per month of advising a given student:
+- `stat_estimate.sd` for Insight and Rigor shrinks by 10% (to a floor of 1.0).
+- Trainable stats increase: Rigor +0.15, Breadth +0.15, Charm +0.05, scaled by `(advisor_stat − student_stat)` clipped at 0, i.e. you can only teach what you're better at.
+- Affinity +2, modified by trait compatibility (Generous advisor +, Possessive −) and ideology distance.
+- Romantic axis and ideology drift 5% toward advisor's.
+
+Neglect: each term a student gets less than 0.5 months of advising, affinity −3.
+
+### Students progress
+- Students work on a problem (chosen by advisor or self, depending on Contented/Ambitious and affinity).
+- After ~9–15 terms and at least one finding, the student **graduates** (doctorate) and becomes a Privatdozent at their university or elsewhere. Then they need a chair.
+
+### Chairs and appointments
+- When a chair opens (death, retirement, move), the university's faculty scores candidates:
+  `score = prestige + 0.5 * respectability + favor_with_faculty + ministry_favor + noise − exclusion penalties`
+- The player can lobby (spend prestige or favor) for their candidates.
+- Ministry can intervene (event) to impose a candidate.
+
+## Succession
+
+- When the player character dies or chooses to retire (age ≥ 60), the player picks an heir from the lineage.
+- **Eligible:** living descendants (students, students' students) with `affinity_to_advisor >= 40` along the chain to the current character, and age ≥ 20.
+- If none: check for any living lineage member with affinity ≥ 20 (the "lost student" rule). If still none: **game over**, show the end screen.
+- Retired characters become emeritus and continue as NPCs who can meddle (event triggers).
+
+## NPC behavior (simple)
+
+- Allocation by traits and stats: high Charm → more cultivation; high Forbearance → more admin/fundraising; Ambitious → lobby for chairs; Gregarious → more students.
+- Choose problems in their discipline weighted by importance estimate and difficulty relative to their skill.
+- Publish immediately unless Perfectionist (hold 1–3 terms).
+- Take students at a rate depending on position and traits.
+
+## Relationships (MVP)
+
+- Pairwise `friendship` in [−100, 100].
+- Changes from: shared university (+small drift for similar ideology, −for opposed), co-authorship (+), priority loss (−20 toward winner), refutation (−30 toward refuter; −5 more if hatchet job), events.
+- Effects:
+  - Friends at another university: recommendation bonus for your students' appointments; +collaboration progress.
+  - Rivals: −score for your candidates on committees they sit on; +10% research progress for each active rival in the same program (they keep you sharp).
+- Students inherit 30% of advisor's relationships at graduation.
+
+## Turn loop
+
+```text
+advance_term(state, player_choices):
+    1. fire scheduled and conditional events → may require player decisions (interrupt)
+    2. apply player allocation for player character; compute NPC allocations
+    3. apply slippage
+    4. resolve research progress; produce findings; handle publish/hold decisions (interrupt for player)
+    5. resolve advising; update estimates, stats, affinity
+    6. resolve testing: building-on updates, replications, refutations
+    7. update prestige (gain, decay), university resources, funding
+    8. student graduation; recruitment pool (vacation term only); appointments to open chairs
+    9. aging (at year end), mortality, retirements
+   10. if player character died/retired → succession (interrupt)
+   11. append log entries
+```
+
+**Interrupts** stop auto-advance: an event needing a choice, a finding to publish or hold, a recruitment pool, a chair opening in your lineage's interest, a death in the lineage, succession.
+
+**Implementation note: decisions between terms.** `advance_term` always runs a whole term. Anything that needs a player choice is stored in `GameState.pending_decisions`, and every pending decision must be resolved (by the UI or a headless policy, through the same command interface) before the next term can advance. Its effects apply when it is resolved. Firing events "at the start of term T+1" is therefore the same as firing them at the end of term T. This keeps the engine free of half-finished terms and makes saves trivial.
+
+**Balance constants** live in `content/balance.yaml`, not in code. The headless runner can override any of them (`--set research.difficulty_scale=40`) so parameters can be swept.
+
+## Minimal UI
+
+Screens (text panels are fine):
+1. **Character panel:** current character's stats (true for player character), traits, age, position, prestige, estimated contribution, money.
+2. **Allocation panel:** sliders or numeric inputs for the standing budget; shows months available and scutwork cost.
+3. **Research panel:** current problem with progress bar; program view listing findings with confidence (%) and importance estimate; dependency list per finding.
+4. **Students panel:** each student's estimates (mean ± sd), trainable stats, affinity, problem, terms to graduation.
+5. **Recruitment dialog:** candidates with signals; accept/decline.
+6. **Event dialog:** text, options (greyed-out options show why they're locked).
+7. **Log:** scrolling narrative history.
+8. **Lineage tree:** text tree (indentation is fine).
+9. **End screen:** lineage tree with estimated vs. true contribution, refuted findings marked, and "credit went to the wrong person" cases highlighted.
+
+Controls: next term, auto-advance until interrupt, save, load.
+
+## Seed content for the MVP
+
+- **Founder:** a math-physics generalist at Göttingen, age ~35 in 1810: high Insight and Rigor, low Forbearance, Perfectionist, Solitary. Mostly Gauss, not exactly Gauss. Fictional name.
+- **Programs (~6):** e.g. number theory, celestial mechanics/geodesy, terrestrial magnetism/electromagnetism, analytic chemistry, comparative philology, textual criticism. One of them (electromagnetism) is the hand-authored test cluster from 04.
+- **Events (~15):** Göttingen Seven (1837), 1848, Hanover annexation (1866), unification (1871), Mensur (recurring), ministry-imposed candidate, priority dispute, failed replication cascade, rival's student defects, a neglected finding vindicated, industrial sponsor (chemistry only), crisis of faith, prodigy hits a wall, death of a great rival, emeritus meddling.
+- **Names:** generated from period-appropriate German (and some Jewish, Polish, Scandinavian, Dutch, Swiss) name lists.
+
+## Milestones
+
+| # | Milestone | Done when |
+|---|---|---|
+| **M0** | Skeleton | Data model, YAML loading, seeded RNG, JSON save/load, `advance_term` running headless with nothing happening; determinism test passes. |
+| **M1** | One scholar | Founder allocates time; research produces findings; publish/hold; prestige; aging and death. Minimal UI shows character, allocation, research, log. |
+| **M2** | Students and succession | Recruitment pools with signals; advising; affinity; graduation; heir selection; game over on extinction; lineage tree. |
+| **M3** | Truth and posterity | Hidden soundness, confidence log-odds, building-on and replication updates, cascades, estimated vs. true contribution, end screen. |
+| **M4** | The institution | Five universities, chairs, appointments, faculty scoring, lobbying, university prestige commons, NPC professors and their lineages, friend/rival scores. |
+| **M5** | History | Event system and the ~15 events; ideology, conviction, Rationalist–Romantic drift; exclusion rules as content. |
+| **M6** | Paradigm shifts | Anomaly pressure, crank/too-late timing, adoption campaign across chairs, Erudition discount, winners and losers. |
+
+After M6: other countries, America and cadet lines, offices (journals/conferences/grants), conditions, commercialization, WWI, and the 1933 endgame.
+
+## Balance testing
+
+The headless runner should support simple policies and report, over many seeds:
+- Lineage survival rate to 1914; median generations.
+- Distribution of lineage contribution and prestige.
+- Correlation between each starting stat and lineage score. **Red flag** if one stat (especially Sitzfleisch or Insight) dominates.
+- How often prestige and true contribution disagree (we want meaningful disagreement, not noise).
+- Rate of refuted findings; size of cascades.
+
+Example policies:
+- `max_research`: all time on research, take no students until forced.
+- `school_builder`: heavy advising, many students.
+- `cautious`: always publish late, prefer high-Rigor students.
+- `prodigy_hunter`: always pick highest Insight signal regardless of cost.
+
+Design targets (initial guesses): no single policy wins more than ~40% of matchups; `max_research` lineages usually die out; `school_builder` produces high prestige and middling contribution; the best runs mix strategies over a career (research early, advising later).

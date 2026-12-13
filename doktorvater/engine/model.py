@@ -1,0 +1,312 @@
+"""Mutable game state.
+
+Naming rule for hidden information: any field holding a value the player must
+not see ends in ``_true`` (or is named ``hidden_*``). The player-visible
+counterpart is an ``*_estimate`` field. Only ``engine.view`` turns state into
+something a UI or policy may read, and it never copies ``_true``/``hidden_``
+fields for anyone but the player character's own stats.
+
+Static content (disciplines, backgrounds, traits, balance numbers) lives in
+``engine.content`` and is referenced here by id.
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_serializer
+
+from .calendar import GameDate
+from .rng import GameRng, RngState
+
+SAVE_SCHEMA_VERSION = 1
+
+STAT_NAMES: tuple[str, ...] = (
+    "insight",
+    "rigor",
+    "breadth",
+    "erudition",
+    "sitzfleisch",
+    "forbearance",
+    "charm",
+    "inspiration",
+    "respectability",
+)
+HIDDEN_STATS: tuple[str, ...] = ("insight", "rigor")
+STAT_MIN, STAT_MAX = 0.0, 20.0
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", validate_assignment=False)
+
+
+class Position(StrEnum):
+    STUDENT = "student"
+    PRIVATDOZENT = "privatdozent"
+    EXTRAORDINARIUS = "extraordinarius"
+    ORDINARIUS = "ordinarius"
+    EMERITUS = "emeritus"
+    NONE = "none"
+
+
+class ActionType(StrEnum):
+    RESEARCH = "research"
+    ADVISE = "advise"
+    LECTURE = "lecture"
+    FUNDRAISE = "fundraise"
+    CULTIVATE = "cultivate"
+    ADMINISTRATION = "administration"
+
+
+INTERESTING_ACTIONS = frozenset({ActionType.RESEARCH, ActionType.ADVISE})
+SCUTWORK_ACTIONS = frozenset(set(ActionType) - INTERESTING_ACTIONS)
+
+
+class Stats(Model):
+    insight: float
+    rigor: float
+    breadth: float
+    erudition: float
+    sitzfleisch: float
+    forbearance: float
+    charm: float
+    inspiration: float
+    respectability: float
+
+    def get(self, name: str) -> float:
+        return getattr(self, name)
+
+    def set(self, name: str, value: float) -> None:
+        setattr(self, name, min(STAT_MAX, max(STAT_MIN, value)))
+
+
+class Estimate(Model):
+    """What the player believes about a hidden value: a mean and an uncertainty."""
+
+    mean: float
+    sd: float
+
+
+class Character(Model):
+    id: str
+    name: str
+    birth_year: int
+    death_year: int | None = None
+    sex: Literal["male", "female"]
+    registered_religion: str
+    background: str
+    origin: str  # name group / place of origin, e.g. "german", "polish"
+
+    university_id: str | None = None
+    position: Position = Position.NONE
+    discipline_id: str
+    current_problem_id: str | None = None
+
+    stats_true: Stats
+    stats_estimate: dict[str, Estimate] = Field(default_factory=dict)  # keys in HIDDEN_STATS
+
+    traits: list[str] = Field(default_factory=list)
+    hidden_traits: list[str] = Field(default_factory=list)
+
+    ideology: str
+    conviction: float  # 0 lukewarm .. 1 fervent
+    romantic_axis: float  # -1 rationalist .. +1 romantic
+
+    advisor_ids: list[str] = Field(default_factory=list)
+    affinity_to_advisor: float = 0.0
+    prestige: float = 0.0
+    allocation: dict[ActionType, float] = Field(default_factory=dict)
+    money: float = 0.0
+    private_income: float = 0.0  # marks per year from family means
+    favor: float = 0.0  # mana: goodwill with ministry and colleagues
+    influence: float = 0.0  # mana: weight in appointments
+
+    @property
+    def alive(self) -> bool:
+        return self.death_year is None
+
+    def age(self, year: int) -> int:
+        return year - self.birth_year
+
+
+class Chair(Model):
+    discipline_id: str
+    holder_id: str | None = None
+
+
+class University(Model):
+    id: str
+    name: str
+    state: str  # polity id, e.g. "hanover"
+    prestige_by_discipline: dict[str, float]
+    funding: float  # marks per year available to the faculty
+    equipment_by_discipline: dict[str, float]
+    chairs: list[Chair]
+
+
+class Milestone(Model):
+    n_findings: int
+    reward: float
+
+
+class ResearchProgram(Model):
+    id: str
+    name: str
+    discipline_ids: list[str]
+    paradigm_id: str
+    originator_ids: list[str] = Field(default_factory=list)
+    milestones: list[Milestone] = Field(default_factory=list)
+    anomaly_pressure_true: float = 0.0  # hidden; stubbed in the MVP
+
+
+class Problem(Model):
+    id: str
+    program_id: str
+    discipline_id: str
+    name: str
+    difficulty: float
+    importance_true: float
+    importance_estimate: float
+    depends_on: list[str] = Field(default_factory=list)  # finding ids
+    progress_true: dict[str, float] = Field(default_factory=dict)  # character id -> progress
+    is_anomaly: bool = False
+    closed: bool = False
+
+
+FindingType = Literal["result", "method", "instrument", "corpus"]
+
+
+class Authorship(Model):
+    character_id: str
+    credit_share: float
+
+
+class Finding(Model):
+    id: str
+    problem_id: str
+    program_id: str
+    type: FindingType
+    authors: list[Authorship]
+    published_term: int | None = None  # GameDate.index; None while held
+    held: bool = False
+    sound_true: bool
+    importance_true: float
+    confidence_logodds: float
+    importance_estimate: float
+    depends_on: list[str] = Field(default_factory=list)
+
+
+class Relationship(Model):
+    friendship: float = 0.0  # -100..100; negative is rivalry
+    history: list[str] = Field(default_factory=list)
+
+
+def relationship_key(a: str, b: str) -> str:
+    """Stable, order-independent key for a pair of characters."""
+    if a == b:
+        raise ValueError("a character has no relationship with themself")
+    lo, hi = sorted((a, b))
+    return f"{lo}|{hi}"
+
+
+class LogEntry(Model):
+    term_index: int
+    text: str
+    kind: str = "info"
+    character_ids: list[str] = Field(default_factory=list)
+
+
+class DecisionOption(Model):
+    id: str
+    label: str
+    enabled: bool = True
+    locked_reason: str | None = None
+
+
+class Decision(Model):
+    """A choice the player must make before the next term can be advanced."""
+
+    id: str
+    kind: str
+    character_id: str | None = None
+    created_term: int
+    prompt: str
+    options: list[DecisionOption]
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class GameOver(Model):
+    reason: Literal["time", "extinction"]
+    term_index: int
+
+
+class GameState(Model):
+    schema_version: int = SAVE_SCHEMA_VERSION
+    content_fingerprint: str
+    seed: int
+    date: GameDate
+    rng_state: RngState | None = None
+
+    next_ids: dict[str, int] = Field(default_factory=dict)
+    player_character_id: str
+    lineage_root_id: str
+
+    characters: dict[str, Character] = Field(default_factory=dict)
+    universities: dict[str, University] = Field(default_factory=dict)
+    programs: dict[str, ResearchProgram] = Field(default_factory=dict)
+    problems: dict[str, Problem] = Field(default_factory=dict)
+    findings: dict[str, Finding] = Field(default_factory=dict)
+    relationships: dict[str, Relationship] = Field(default_factory=dict)
+    event_flags: list[str] = Field(default_factory=list)  # kept sorted; see add_flag
+    log: list[LogEntry] = Field(default_factory=list)
+    pending_decisions: list[Decision] = Field(default_factory=list)
+    game_over: GameOver | None = None
+
+    _rng: GameRng = PrivateAttr()
+
+    def model_post_init(self, __context: Any) -> None:
+        self._rng = GameRng(seed=self.seed, state=self.rng_state)
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler: Any) -> dict[str, Any]:
+        # Always capture the live RNG position, so every dump can be resumed exactly.
+        self.rng_state = self._rng.get_state()
+        return handler(self)
+
+    # --- helpers ---------------------------------------------------------
+    @property
+    def rng(self) -> GameRng:
+        return self._rng
+
+    def new_id(self, prefix: str) -> str:
+        n = self.next_ids.get(prefix, 0) + 1
+        self.next_ids[prefix] = n
+        return f"{prefix}{n:05d}"
+
+    def has_flag(self, flag: str) -> bool:
+        return flag in self.event_flags
+
+    def add_flag(self, flag: str) -> None:
+        if flag not in self.event_flags:
+            self.event_flags.append(flag)
+            self.event_flags.sort()
+
+    def add_log(self, text: str, kind: str = "info", character_ids: list[str] | None = None) -> None:
+        self.log.append(
+            LogEntry(term_index=self.date.index, text=text, kind=kind, character_ids=character_ids or [])
+        )
+
+    @property
+    def player(self) -> Character:
+        return self.characters[self.player_character_id]
+
+    def living_characters(self) -> list[Character]:
+        """Living characters in id order (deterministic)."""
+        return [self.characters[k] for k in sorted(self.characters) if self.characters[k].alive]
+
+    def relationship(self, a: str, b: str) -> Relationship:
+        key = relationship_key(a, b)
+        if key not in self.relationships:
+            self.relationships[key] = Relationship()
+        return self.relationships[key]

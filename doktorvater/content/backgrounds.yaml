@@ -1,0 +1,94 @@
+# Backgrounds (a subset of docs/02 for the MVP). stat_mods are added to
+# generated stats. romantic_drift nudges the Rationalist (-) / Romantic (+)
+# axis at generation. capital and private_income are in marks (income per
+# year). weight is the base frequency in recruitment pools.
+
+- id: prodigy
+  name: Prodigy
+  stat_mods: {insight: 4, inspiration: 2, forbearance: -3, rigor: -1}
+  romantic_drift: 0.3
+  weight: 0.3
+
+- id: officer
+  name: Officer's family
+  stat_mods: {respectability: 2, sitzfleisch: 1, rigor: 1}
+  romantic_drift: -0.2
+  capital: 1500
+  private_income: 200
+  weight: 0.8
+  religions: [protestant, catholic]
+
+- id: aristocrat
+  name: Aristocrat
+  stat_mods: {charm: 3, respectability: 4, sitzfleisch: -1, rigor: -1, forbearance: -1}
+  romantic_drift: 0.2
+  capital: 20000
+  private_income: 3000
+  weight: 0.5
+  religions: [protestant, catholic]
+
+- id: artist
+  name: Artist's family
+  stat_mods: {inspiration: 3, charm: 2, breadth: 2, respectability: -3}
+  romantic_drift: 0.3
+  weight: 0.4
+
+- id: clerk
+  name: Clerk's family
+  stat_mods: {rigor: 2, sitzfleisch: 2, forbearance: 2, charm: -2, respectability: -1}
+  romantic_drift: -0.3
+  capital: 300
+  weight: 1.2
+
+- id: pastors_son
+  name: Pastor's son
+  stat_mods: {erudition: 2, sitzfleisch: 1, respectability: 2}
+  romantic_drift: 0.0
+  weight: 1.5
+  religions: [protestant]
+  sexes: [male]
+
+- id: grossbuerger
+  name: Großbürger
+  stat_mods: {respectability: 1, charm: 1}
+  romantic_drift: -0.1
+  capital: 10000
+  private_income: 1500
+  weight: 0.8
+
+- id: journalist
+  name: Journalist
+  stat_mods: {charm: 2, breadth: 2, rigor: -2, respectability: -2}
+  romantic_drift: 0.0
+  weight: 0.3
+
+- id: craftsman
+  name: Craftsman's family
+  stat_mods: {rigor: 1, sitzfleisch: 1, respectability: -2}
+  romantic_drift: -0.2
+  capital: 100
+  weight: 1.2
+
+- id: peasant
+  name: Peasant family
+  stat_mods: {sitzfleisch: 3, respectability: -4}
+  romantic_drift: 0.0
+  weight: 0.7
+  religions: [protestant, catholic]
+
+- id: jewish_village
+  name: Village Jewish family
+  stat_mods: {erudition: 2, sitzfleisch: 2, respectability: -3}
+  romantic_drift: 0.0
+  capital: 200
+  weight: 1.0
+  religions: [jewish]
+
+- id: jewish_bourgeois
+  name: Jewish merchant family
+  stat_mods: {erudition: 1, charm: 1, respectability: -1}
+  romantic_drift: -0.1
+  capital: 8000
+  private_income: 1200
+  weight: 1.0
+  religions: [jewish]
