@@ -210,7 +210,27 @@ def test_a_students_publication_reflects_on_the_teacher(content):
     before = p.prestige
     research.publish(state, content, f)
     pb = content.balance.prestige
-    assert p.prestige == pytest.approx(before + f.importance_estimate * pb.publish_author_multiplier * pb.teacher_share)
+    full = f.importance_estimate * pb.publish_author_multiplier
+    assert p.prestige == pytest.approx(before + full * pb.teacher_share_student)
+
+
+def test_alumni_credit_travels_up_the_lineage(content):
+    state = new_game(content, 1)
+    p = state.player
+    s = _new_student(state, content, p)
+    s.position = Position.PRIVATDOZENT  # graduated
+    g = _new_student(state, content, s)  # a grand-student, still studying
+    pb = content.balance.prestige
+    f, _ = _publish_for(state, s)
+    before = p.prestige
+    research.publish(state, content, f)
+    assert p.prestige == pytest.approx(before + f.importance_estimate * pb.publish_author_multiplier * pb.teacher_share_alumnus)
+    f2, _ = _publish_for(state, g)
+    before_p, before_s = p.prestige, s.prestige
+    research.publish(state, content, f2)
+    full = f2.importance_estimate * pb.publish_author_multiplier
+    assert s.prestige == pytest.approx(before_s + full * pb.teacher_share_student)
+    assert p.prestige == pytest.approx(before_p + full * pb.teacher_share_student * pb.teacher_share_decay)
 
 
 def test_empty_chairs_go_to_privatdozenten_in_the_field(content):
@@ -250,6 +270,17 @@ def test_lost_students_are_a_last_resort(content):
     heirs = lineage.heir_candidates(state, content)
     assert [h.character_id for h in heirs if h.eligible] == [s.id]
     assert heirs[0].lost_student
+
+
+def test_lost_student_loyalty_is_discounted_by_generation(content):
+    state = new_game(content, 1)
+    p = state.player
+    s = _new_student(state, content, p, affinity=5.0)  # cold to you
+    g = _new_student(state, content, s, affinity=30.0)  # fond of their own (NPC) advisor
+    assert lineage.lost_student_loyalty(state, content, g) == (30.0 * content.balance.succession.lost_student_decay, 2)
+    assert not any(h.eligible for h in lineage.heir_candidates(state, content))
+    g.affinity_to_advisor = 45.0  # 22.5 after the discount: enough
+    assert [h.character_id for h in lineage.heir_candidates(state, content) if h.eligible] == [g.id]
 
 
 def test_death_with_an_heir_continues_the_game(content):

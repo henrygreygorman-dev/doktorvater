@@ -94,6 +94,31 @@ def _names(state: GameState, f: Finding) -> str:
     return " and ".join(c.name for c in _authors(state, f))
 
 
+def _credit_teachers(state: GameState, content: Content, author: Character, prestige: float) -> None:
+    """A student's work reflects on the teacher, and (less) on the teacher's teachers.
+
+    Current students pass on a larger share than former students. Each
+    generation further up gets ``teacher_share_decay`` of the one below.
+    """
+    pb = content.balance.prestige
+    share = pb.teacher_share_student if author.position == Position.STUDENT else pb.teacher_share_alumnus
+    level, seen = [author], {author.id}
+    for _ in range(pb.teacher_share_depth):
+        nxt = []
+        for c in level:
+            for aid in sorted(c.advisor_ids):
+                if aid in seen or aid not in state.characters:
+                    continue
+                seen.add(aid)
+                teacher = state.characters[aid]
+                if teacher.alive:
+                    teacher.prestige += prestige * share
+                nxt.append(teacher)
+        level, share = nxt, share * pb.teacher_share_decay
+        if not level:
+            break
+
+
 def publish(state: GameState, content: Content, f: Finding) -> None:
     """Publish a held finding: priority, prestige, and closing the problem."""
     p = state.problems[f.problem_id]
@@ -105,6 +130,9 @@ def publish(state: GameState, content: Content, f: Finding) -> None:
     f.published_term = state.date.index
     p.closed = True
     p.finding_id = f.id
+    state.discipline_reputation[p.discipline_id] = (
+        state.discipline_reputation.get(p.discipline_id, 0.0) + f.importance_estimate
+    )
 
     for a in f.authors:
         author = state.characters[a.character_id]
@@ -115,14 +143,7 @@ def publish(state: GameState, content: Content, f: Finding) -> None:
                 uni.prestige_by_discipline.get(p.discipline_id, 0.0)
                 + f.importance_estimate * a.credit_share * pb.publish_university_multiplier
             )
-        # A student's work reflects on the teacher.
-        if author.position == Position.STUDENT:
-            for aid in author.advisor_ids:
-                teacher = state.characters[aid]
-                if teacher.alive:
-                    teacher.prestige += (
-                        f.importance_estimate * a.credit_share * pb.publish_author_multiplier * pb.teacher_share
-                    )
+        _credit_teachers(state, content, author, f.importance_estimate * a.credit_share * pb.publish_author_multiplier)
     author_ids = [a.character_id for a in f.authors]
     state.add_log(
         f"{_names(state, f)} published “{p.name}”.",

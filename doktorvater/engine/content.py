@@ -97,7 +97,11 @@ class EstimateBalance(C):
 class PrestigeBalance(C):
     publish_author_multiplier: float
     publish_university_multiplier: float
-    teacher_share: float  # share of a student's publication prestige that goes to the advisor
+    teacher_share_student: float  # share of a current student's publication prestige that goes to the advisor
+    teacher_share_alumnus: float  # ...and of a former student's (after the doctorate)
+    teacher_share_decay: float  # each further generation up the lineage gets this fraction of the one below
+    teacher_share_depth: int  # how many generations up the credit travels
+    lineage_weights: list[float]  # score weights by depth: own, students, grandstudents, ...; the last repeats
     individual_decay: float
     university_decay: float
 
@@ -177,6 +181,7 @@ class AdvisingBalance(C):
 class SuccessionBalance(C):
     heir_affinity: float
     lost_student_affinity: float
+    lost_student_decay: float  # loyalty counts this much less per generation below the nearest played character
     heir_min_age: int
     retire_min_age: int
 
@@ -187,6 +192,16 @@ class CareersBalance(C):
     outsider_chance: float  # chance an empty chair goes to a generated outsider despite candidates
     chair_score_noise: float
     relationship_inheritance: float  # share of the advisor's friendships a graduate inherits
+
+
+class InstitutionsBalance(C):
+    chair_growth_base: float  # yearly chance of a new chair per university and discipline, before the factors
+    reputation_exponent: float  # how much a discipline's public reputation drives new chairs
+    prestige_exponent: float  # ...and the university's standing in the discipline
+    funding_exponent: float  # ...and the university's funding
+    max_chairs_per_discipline: int
+    reputation_decay: float  # yearly decay of a discipline's public reputation
+    reputation_smoothing: float  # added to each discipline's reputation when comparing them
 
 
 class Balance(C):
@@ -205,6 +220,7 @@ class Balance(C):
     advising: AdvisingBalance
     succession: SuccessionBalance
     careers: CareersBalance
+    institutions: InstitutionsBalance
     default_allocation: dict[ActionType, float]
     student_allocation: dict[ActionType, float]
 

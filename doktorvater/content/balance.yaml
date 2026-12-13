@@ -72,7 +72,11 @@ estimates:
 prestige:
   publish_author_multiplier: 10
   publish_university_multiplier: 2
-  teacher_share: 0.25             # a student's publication also earns the advisor this share
+  teacher_share_student: 0.5       # a current student's publication also earns the advisor this share of its prestige
+  teacher_share_alumnus: 0.25      # ...and a former student's, for life
+  teacher_share_decay: 0.5         # the grand-advisor gets half of what the advisor gets, and so on
+  teacher_share_depth: 3
+  lineage_weights: [1.0, 0.75, 0.5, 0.25]  # lineage score: own work, students, grandstudents, deeper
   individual_decay: 0.99           # per term
   university_decay: 0.995
 
@@ -145,6 +149,7 @@ advising:                          # per month of advising one student
 succession:
   heir_affinity: 40
   lost_student_affinity: 20
+  lost_student_decay: 0.5          # a grand-student's loyalty to their own advisor counts half, and so on
   heir_min_age: 20
   retire_min_age: 60
 
@@ -154,6 +159,15 @@ careers:
   outsider_chance: 0.3             # placeholder appointments (until M4)
   chair_score_noise: 5
   relationship_inheritance: 0.3
+
+institutions:
+  chair_growth_base: 0.012         # ~25 new chairs 1810-1914 at average reputation, prestige and funding
+  reputation_exponent: 1.0
+  prestige_exponent: 0.5
+  funding_exponent: 0.5
+  max_chairs_per_discipline: 4
+  reputation_decay: 0.9            # per year
+  reputation_smoothing: 5          # added to every discipline's reputation when comparing them
 
 student_allocation:
   research: 0.9

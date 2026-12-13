@@ -36,6 +36,7 @@ class GameSummary:
     founder_doctorates: int
     lineage_doctorates: int
     lineage_chairs_at_end: int
+    total_chairs_at_end: int
     lineage_score_true: float  # true importance x soundness, weighted by depth (designer's view)
     player_prestige: float
     player_money: float
@@ -80,7 +81,7 @@ def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None
     return state
 
 
-def summarize(state: GameState, policy: Policy) -> GameSummary:
+def summarize(state: GameState, content: Content, policy: Policy) -> GameSummary:
     player_id = state.lineage_root_id
     root = state.characters[player_id]
     tree = descendants(state, player_id)
@@ -91,8 +92,8 @@ def summarize(state: GameState, policy: Policy) -> GameSummary:
         if f.published and f.sound_true:
             for a in f.authors:
                 true_contrib[a.character_id] = true_contrib.get(a.character_id, 0.0) + f.importance_true * a.credit_share
-    weights = (1.0, 0.5, 0.25)
-    lineage_score = sum(v * (weights[depth[cid]] if depth[cid] < 3 else 0.125) for cid, v in true_contrib.items() if cid in depth)
+    weights = content.balance.prestige.lineage_weights
+    lineage_score = sum(v * weights[min(depth[cid], len(weights) - 1)] for cid, v in true_contrib.items() if cid in depth)
     founder_students = [c for c in state.characters.values() if player_id in c.advisor_ids]
     last = state.characters[state.player_history[-1]] if state.player_history else root
     mine = [f for f in state.findings.values() if any(a.character_id == player_id for a in f.authors)]
@@ -112,6 +113,7 @@ def summarize(state: GameState, policy: Policy) -> GameSummary:
         lineage_doctorates=sum(1 for c in lineage if c.doctorate_term is not None),
         lineage_chairs_at_end=sum(1 for c in lineage if c.alive and c.position.value == "ordinarius"),
         lineage_score_true=round(lineage_score, 2),
+        total_chairs_at_end=sum(len(u.chairs) for u in state.universities.values()),
         player_prestige=round(root.prestige, 1),
         player_money=round(root.money, 0),
         player_findings=len(mine),

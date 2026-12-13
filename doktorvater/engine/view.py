@@ -207,7 +207,8 @@ class PlayerView(V):
     student_capacity: int
     candidates: list[CandidateView]  # the player's recruitment pool, while open
     lineage: list[LineageNodeView]  # depth-first from the founder
-    lineage_estimated_score: float  # own + 0.5 students + 0.25 grandstudents + 0.125 deeper
+    lineage_estimated_score: float  # weighted by depth: balance.prestige.lineage_weights
+    lineage_weights: list[float]
     can_retire: bool
     log: list[LogEntry]
     pending_decisions: list[Decision]
@@ -288,13 +289,13 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
                     f.importance_estimate * F.sigmoid(f.confidence_logodds) * a.credit_share
                 )
     tree = lineage.descendants(state, state.lineage_root_id)
-    depth_weight = (1.0, 0.5, 0.25)
+    weights = content.balance.prestige.lineage_weights
     lineage_nodes = []
     score = 0.0
     for e in tree:
         c = state.characters[e.character_id]
         est = contribution.get(c.id, 0.0)
-        score += est * (depth_weight[e.depth] if e.depth < len(depth_weight) else 0.125)
+        score += est * weights[min(e.depth, len(weights) - 1)]
         lineage_nodes.append(
             LineageNodeView(
                 id=c.id,
@@ -467,6 +468,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
         candidates=candidates,
         lineage=lineage_nodes,
         lineage_estimated_score=round(score, 2),
+        lineage_weights=list(weights),
         can_retire=(
             p.alive
             and state.game_over is None

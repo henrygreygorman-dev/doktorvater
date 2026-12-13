@@ -283,6 +283,8 @@ class GameState(Model):
     relationships: dict[str, Relationship] = Field(default_factory=dict)
     # Open recruitment pools: "university|discipline" -> candidate character ids (vacation term until next term).
     recruitment_pools: dict[str, list[str]] = Field(default_factory=dict)
+    # Public reputation of each discipline: recent published importance, decaying yearly. Drives new chairs.
+    discipline_reputation: dict[str, float] = Field(default_factory=dict)
     player_history: list[str] = Field(default_factory=list)  # every character the player has played, in order
     event_flags: list[str] = Field(default_factory=list)  # kept sorted; see add_flag
     log: list[LogEntry] = Field(default_factory=list)

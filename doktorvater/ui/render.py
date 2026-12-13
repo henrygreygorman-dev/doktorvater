@@ -146,10 +146,10 @@ def students_header(view: PlayerView) -> Text:
 def lineage_header(view: PlayerView) -> Text:
     t = Text()
     t.append(f"Estimated lineage score: {view.lineage_estimated_score:.1f}", style="bold")
-    t.append(
-        "  (own contributions in full, students ½, grandstudents ¼, deeper ⅛; estimates only)\n"
-        "▶ you  ◆ played before  dim: dead.  "
-    )
+    w = view.lineage_weights
+    names = ["own work", "students", "grandstudents", "deeper"]
+    parts = ", ".join(f"{names[min(i, 3)]} ×{x:g}" for i, x in enumerate(w))
+    t.append(f"  ({parts}; estimates only)\n▶ you  ◆ played before  dim: dead.  ")
     if view.can_retire:
         t.append("Press r to retire and hand on the work.", style="cyan")
     return t

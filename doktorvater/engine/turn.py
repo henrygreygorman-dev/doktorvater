@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from .content import Content
 from .model import ActionType, GameOver, GameState, Position
 from .calendar import Term
-from .systems import advising, economy, lifecycle, problems, research, students, succession
+from .systems import advising, economy, institutions, lifecycle, problems, research, students, succession
 from .systems.budget import TermBudget, compute_budget, npc_allocation
 
 
@@ -97,6 +97,7 @@ def phase_aging_and_mortality(ctx: TermContext) -> None:
     lifecycle.year_end(ctx.state, ctx.content)
     if ctx.state.date.is_year_end:
         students.privatdozent_attrition(ctx.state, ctx.content)
+        institutions.year_end(ctx.state, ctx.content)
     students.fill_empty_chairs(ctx.state, ctx.content)
 
 

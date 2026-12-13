@@ -103,19 +103,50 @@ def heir_candidates(state: GameState, content: Content) -> list[HeirCandidate]:
     if any(h.eligible for h in out):
         return sorted(out, key=lambda h: (not h.eligible, h.character_id))
 
-    # The lost-student rule: anyone in the wider lineage who still feels some loyalty.
+    # The lost-student rule: anyone in the wider lineage who still feels some loyalty. Loyalty is measured to
+    # their own advisor, and discounted for each generation between them and someone the player has played.
+    def lost_label(c: Character, loyalty: float, gens: int) -> str:
+        removed = "" if gens <= 1 else f", {gens} generations removed"
+        return f"a lost student, loyalty {loyalty:.0f}{removed}"
+
     known = {h.character_id for h in out}
+    for i, h in enumerate(out):  # your own descendants who fell short of the heir threshold
+        c = state.characters[h.character_id]
+        loyalty, gens = lost_student_loyalty(state, content, c)
+        if not h.eligible and c.age(year) >= sb.heir_min_age and loyalty >= sb.lost_student_affinity:
+            out[i] = HeirCandidate(c.id, True, lost_label(c, loyalty, gens), lost_student=True)
     for e in descendants(state, state.lineage_root_id)[1:]:
         c = state.characters[e.character_id]
         if not c.alive or c.id == current or c.id in known or c.age(year) < sb.heir_min_age:
             continue
-        if c.affinity_to_advisor >= sb.lost_student_affinity:
-            out.append(HeirCandidate(c.id, True, f"a lost student, affinity {c.affinity_to_advisor:.0f}", lost_student=True))
-    # Your own descendants who fell short of the heir threshold may still qualify as lost students.
-    for i, h in enumerate(out):
-        if h.eligible:
-            continue
-        c = state.characters[h.character_id]
-        if c.affinity_to_advisor >= sb.lost_student_affinity and c.age(year) >= sb.heir_min_age:
-            out[i] = HeirCandidate(c.id, True, f"a lost student, affinity {c.affinity_to_advisor:.0f}", lost_student=True)
+        loyalty, gens = lost_student_loyalty(state, content, c)
+        if loyalty >= sb.lost_student_affinity:
+            out.append(HeirCandidate(c.id, True, lost_label(c, loyalty, gens), lost_student=True))
     return sorted(out, key=lambda h: (not h.eligible, h.character_id))
+
+
+def generations_below_played(state: GameState, character_id: str) -> int | None:
+    """Advisor links from this character up to the nearest character the player has played (1 = their student)."""
+    played = set(state.player_history) | {state.player_character_id}
+    frontier, seen, depth = [character_id], {character_id}, 0
+    while frontier:
+        depth += 1
+        nxt = []
+        for cid in frontier:
+            for aid in sorted(state.characters[cid].advisor_ids):
+                if aid in played:
+                    return depth
+                if aid not in seen and aid in state.characters:
+                    seen.add(aid)
+                    nxt.append(aid)
+        frontier = nxt
+    return None
+
+
+def lost_student_loyalty(state: GameState, content: Content, c: Character) -> tuple[float, int]:
+    """Loyalty for the lost-student rule, and how many generations below a played character it was measured."""
+    gens = generations_below_played(state, c.id)
+    if gens is None:
+        return 0.0, 0
+    decay = content.balance.succession.lost_student_decay
+    return c.affinity_to_advisor * decay ** (gens - 1), gens

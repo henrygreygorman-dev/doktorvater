@@ -199,11 +199,19 @@ Problems are shared objects in one discovery tree that everyone (player lineage 
 - NPC ordinarii past `npc.retirement_age` retire with some chance each year and become emeriti.
 - Privatdozenten (not the player) who wait more than `careers.pd_attrition_after_years` for a chair leave academia with some chance each year.
 
+### Chair growth
+- The university system grows. At each year end, every university may found a new chair in each discipline (up to 4 per discipline). The yearly chance is `chair_growth_base × reputation_factor × √prestige_factor × √funding_factor`:
+  - **reputation_factor:** the discipline's public reputation (published importance, decaying 10% a year) relative to the average discipline;
+  - **prestige_factor:** the university's prestige in the discipline relative to the average university;
+  - **funding_factor:** the university's funding relative to the average.
+- So success compounds: a discipline that publishes gets chairs, and the universities already strong in it get most of them. New chairs are filled like any empty chair. 23 chairs in 1810 become about 45 by 1914 in simulated games.
+- **Planned for M4:** universities poaching prominent scholars, and state sponsors funding catch-up chairs when their universities fall behind rival states'.
+
 ### M2 as built
 - **Pools:** every vacation term, each university gets 2–6 candidates per discipline (more with university prestige in that discipline). Candidates are 18–23 with lower Rigor, Erudition, Breadth, Inspiration and Respectability than adults. Each shows an exam signal and a letter from a professor there; letters are inflated by +4 a third of the time. The player's estimate starts at the exam.
 - **Taking students:** the player picks one at a time (the prompt reopens) up to a capacity by position: Privatdozent 2, Extraordinarius 4, Ordinarius 8. A candidate without family means needs a stipend (600 ℳ/yr, paid by the advisor); you need a year's stipend in hand to take one. NPC ordinarii and extraordinarii pick from what is left next term (15% a year, ±traits, at most 2 students); the rest go elsewhere.
 - **Advising:** advise months are split among students by the player's attention weights. Each month: a Bayes update of the player's Insight and Rigor estimates (the player's own students only); Rigor and Breadth +0.15, Charm +0.05, scaled by how much better the advisor is (full at a gap of 5); affinity +2 (±25% for Generous/Possessive, −0.5 if ideologies differ). Under half a month in a term costs −3 affinity.
-- **Students** spend 90% of their time on research and choose their own problems unless assigned one. A student's publication also gives the advisor 25% of the author's prestige. Students take the doctorate after 9 terms with a published finding, and give up after 21 terms without one. Graduates inherit 30% of their advisor's friendships.
+- **Students** spend 90% of their time on research and choose their own problems unless assigned one. A student's publication also gives the advisor 50% of the author's prestige (25% once the student has graduated, for life), and each generation further up gets half of that, three generations deep. Students take the doctorate after 9 terms with a published finding, and give up after 21 terms without one. Graduates inherit 30% of their advisor's friendships.
 - **Succession:** on death, or on retirement (age ≥ 60) if an heir is eligible. The old character becomes emeritus or is dead; the heir becomes the player character.
 
 ## Prestige and contribution
@@ -214,7 +222,7 @@ on publish:   author.prestige += importance_estimate * credit_share * 10
 each term:    prestige *= 0.99   (individual), 0.995 (university)
 contribution (true, revealed at end) =
     sum over findings: credit_share * importance_true * (1 if sound else -0.5)
-lineage_score = own + 0.5 * students + 0.25 * grandstudents + 0.125 * deeper
+lineage_score = own + 0.75 * students + 0.5 * grandstudents + 0.25 * deeper   (balance.prestige.lineage_weights)
 ```
 
 During play the player sees **estimated contribution**, computed from `importance_estimate` and confidence, never true values.
@@ -253,7 +261,7 @@ Neglect: each term a student gets less than 0.5 months of advising, affinity −
 
 - When the player character dies or chooses to retire (age ≥ 60), the player picks an heir from the lineage.
 - **Eligible:** living descendants (students, students' students) with `affinity_to_advisor >= 40` along the chain to the current character, and age ≥ 20.
-- If none: check for any living lineage member with affinity ≥ 20 (the "lost student" rule). If still none: **game over**, show the end screen.
+- If none: check for any living lineage member with affinity ≥ 20 (the "lost student" rule). Affinity is to their own advisor and is halved for each generation between them and a character the player has played, so a grand-student needs 40 and a great-grand-student 80. If still none: **game over**, show the end screen.
 - Retired characters become emeritus and continue as NPCs who can meddle (event triggers).
 
 ## NPC behavior (simple)

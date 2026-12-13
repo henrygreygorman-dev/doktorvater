@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
         writer.writeheader()
         for i in range(args.games):
             state = play_game(content, args.seed + i, policy, max_terms=args.max_terms)
-            writer.writerow(summary_row(summarize(state, policy)))
+            writer.writerow(summary_row(summarize(state, content, policy)))
     finally:
         if out is not sys.stdout:
             out.close()
