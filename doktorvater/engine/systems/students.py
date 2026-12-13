@@ -259,6 +259,8 @@ def leave_academia(state: GameState, c: Character, how: str) -> None:
     c.position = Position.NONE
     c.left_academia_term = state.date.index
     c.current_problem_id = None
+    for pr in state.problems.values():
+        pr.progress_rumor.pop(c.id, None)
     for uid in sorted(state.universities):
         for chair in state.universities[uid].chairs:
             if chair.holder_id == c.id:

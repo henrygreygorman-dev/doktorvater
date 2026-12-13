@@ -62,6 +62,28 @@ research:
   rush_rigor_penalty: 1.5
   near_tie_threshold: 0.8          # rivals at this fraction of difficulty when a problem closes
 
+testing:                           # building on, replication, refutation (08 "Testing and confidence")
+  build_success_boost: 0.5
+  build_fail_chance: 0.6
+  build_fail_penalty: 0.4
+  build_fail_progress_kept: 0.5
+  importance_drift_per_build: 0.2
+  posterity_drift_per_decade: 0.1
+  replication_months_min: 2
+  replication_months_max: 4
+  replication_confirm: 1.5
+  replication_fail: 2.5
+  replication_prestige: 2           # x importance estimate
+  refutation_prestige: 5            # x importance estimate
+  refuted_threshold: 0.10
+  refuted_author_penalty: 1.0       # authors lose the prestige the publication earned them
+  refuted_dependent_penalty: 1.0
+  failed_replication_friendship: -10
+  refutation_friendship: -30
+  npc_replication_chance: 0.01
+  npc_hate_multiplier: 5
+  npc_hate_threshold: -20
+
 estimates:
   signal_sd: 4.0                   # recruitment signal noise on Insight and Rigor
   observation_sd: 4.0              # per advising month, folded in with a Bayesian update;

@@ -7,6 +7,7 @@ fine: they're for the designer, not the player.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import asdict, dataclass
 
 from doktorvater.engine import CommandError, Content, ResolveDecision, SetAllocation
@@ -14,6 +15,7 @@ from doktorvater.engine.model import GameState
 from doktorvater.engine.session import Session
 from doktorvater.engine.setup import new_game
 from doktorvater.engine.systems.lineage import descendants
+from doktorvater.engine.systems.testing import revealed_contribution
 
 from .policies import Policy
 
@@ -37,6 +39,13 @@ class GameSummary:
     lineage_doctorates: int
     lineage_chairs_at_end: int
     total_chairs_at_end: int
+    unsound_share: float  # of all published findings
+    refuted_total: int
+    refuted_sound: int  # wrongly refuted
+    unsound_standing: int  # unsound, never refuted
+    max_refutations_one_term: int  # a proxy for cascade size
+    replications_total: int
+    lineage_refuted: int
     lineage_score_true: float  # true importance x soundness, weighted by depth (designer's view)
     player_prestige: float
     player_money: float
@@ -89,9 +98,10 @@ def summarize(state: GameState, content: Content, policy: Policy) -> GameSummary
     depth = {e.character_id: e.depth for e in tree}
     true_contrib: dict[str, float] = {}
     for f in state.findings.values():
-        if f.published and f.sound_true:
-            for a in f.authors:
-                true_contrib[a.character_id] = true_contrib.get(a.character_id, 0.0) + f.importance_true * a.credit_share
+        for a in f.authors:
+            true_contrib[a.character_id] = true_contrib.get(a.character_id, 0.0) + revealed_contribution(f, a.credit_share)
+    published_all = [f for f in state.findings.values() if f.published]
+    refutation_terms = Counter(f.refuted_term for f in published_all if f.refuted)
     weights = content.balance.prestige.lineage_weights
     lineage_score = sum(v * weights[min(depth[cid], len(weights) - 1)] for cid, v in true_contrib.items() if cid in depth)
     founder_students = [c for c in state.characters.values() if player_id in c.advisor_ids]
@@ -114,6 +124,13 @@ def summarize(state: GameState, content: Content, policy: Policy) -> GameSummary
         lineage_chairs_at_end=sum(1 for c in lineage if c.alive and c.position.value == "ordinarius"),
         lineage_score_true=round(lineage_score, 2),
         total_chairs_at_end=sum(len(u.chairs) for u in state.universities.values()),
+        unsound_share=round(sum(not f.sound_true for f in published_all) / len(published_all), 3) if published_all else 0.0,
+        refuted_total=sum(f.refuted for f in published_all),
+        refuted_sound=sum(f.refuted and f.sound_true for f in published_all),
+        unsound_standing=sum(not f.refuted and not f.sound_true for f in published_all),
+        max_refutations_one_term=max(refutation_terms.values(), default=0),
+        replications_total=sum(len(f.replications) for f in published_all),
+        lineage_refuted=sum(f.refuted for f in published_all if any(a.character_id in depth for a in f.authors)),
         player_prestige=round(root.prestige, 1),
         player_money=round(root.money, 0),
         player_findings=len(mine),

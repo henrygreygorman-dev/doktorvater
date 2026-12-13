@@ -92,10 +92,15 @@ def current_problem_text(view: PlayerView) -> Text:
     p = view.player
     if not p.alive:
         return Text("—")
-    if p.current_problem_id is None:
-        return Text("Reading widely (no problem). Pick one from the table below.", style="italic")
-    pr = view.problems[p.current_problem_id]
     t = Text()
+    if p.replicating_finding_id is not None:
+        f = view.findings.get(p.replicating_finding_id)
+        name = f"{', '.join(f.author_names)}’s “{f.problem_name}”" if f else "a finding"
+        t.append(f"Replicating {name}: {p.replication_months_left:.1f} research-months left (this comes first).\n", style="cyan")
+    if p.current_problem_id is None:
+        t.append("Reading widely (no problem). Pick one from the table below.", style="italic")
+        return t
+    pr = view.problems[p.current_problem_id]
     t.append(pr.name, style="bold")
     t.append(f"\n{pr.program_name} · {pr.discipline_id} · {pr.type} · importance ≈ {pr.importance_estimate:.1f}\n")
     t.append(f"{bar(pr.player_progress, 30)} {pr.player_progress:.0%}")
@@ -153,3 +158,64 @@ def lineage_header(view: PlayerView) -> Text:
     if view.can_retire:
         t.append("Press r to retire and hand on the work.", style="cyan")
     return t
+
+def tested_text(f) -> str:
+    """Building-on successes and replications, e.g. '3 built on · ✓2 ✗1'."""
+    parts = []
+    if f.built_on:
+        parts.append(f"{f.built_on} built on")
+    if f.replications:
+        ok = sum(r.confirmed for r in f.replications)
+        bad = len(f.replications) - ok
+        parts.append(f"✓{ok}" + (f" ✗{bad}" if bad else ""))
+    return " · ".join(parts) or "untested"
+
+
+def literature_header(view: PlayerView) -> Text:
+    t = Text()
+    t.append("Published work in your field and your lineage's. ", style="bold")
+    t.append(
+        "Confidence moves as findings are tested: each result built on them that works raises it; unexplained failures "
+        "lower everything they rested on; replications move it most. Below 10% a finding counts as refuted. "
+        "Select a row to replicate it (2–4 research-months; careless replicators can get it wrong)."
+    )
+    return t
+
+
+def reckoning_text(view: PlayerView) -> Group | Text:
+    r = view.reckoning
+    if r is None:
+        return Text(
+            "Posterity's verdict comes when the game ends: which findings were sound, what they were really worth, "
+            "and who got credit they didn't deserve (or lost credit they did).",
+            style="italic",
+        )
+    head = Text()
+    head.append("The reckoning\n", style="bold underline")
+    head.append(f"Lineage score as the world saw it: {r.lineage_score_estimated:.1f}   ")
+    head.append(f"As it really was: {r.lineage_score_revealed:.1f}\n", style="bold")
+    tree = Table(box=None, pad_edge=False, show_edge=False)
+    for col in ("Scholar", "Believed", "Real"):
+        tree.add_column(col, justify="left" if col == "Scholar" else "right")
+    for n in r.lineage:
+        style = "green" if n.revealed_contribution > n.estimated_contribution * 1.25 + 0.1 else (
+            "red" if n.revealed_contribution < n.estimated_contribution * 0.75 - 0.1 else "")
+        tree.add_row("  " * n.depth + n.name, f"{n.estimated_contribution:.1f}", Text(f"{n.revealed_contribution:.1f}", style=style))
+
+    def flist(title: str, items, style: str) -> Text:
+        t = Text()
+        t.append(f"\n{title}\n", style=f"bold {style}")
+        if not items:
+            t.append("  none\n", style="dim")
+        for f in items:
+            t.append(f"  {', '.join(f.authors)}: “{f.problem_name}” (importance {f.importance_revealed:.1f}, "
+                     f"believed {f.importance_estimate:.1f}, confidence {f.confidence:.0%})\n")
+        return t
+
+    return Group(
+        head,
+        tree,
+        flist("Sound work the world threw out (credit lost):", r.wrongly_refuted, "green"),
+        flist("Errors the world still believes:", r.undetected_errors, "red"),
+        flist("Your lineage's errors:", [f for f in r.lineage_findings if not f.sound], "red"),
+    )

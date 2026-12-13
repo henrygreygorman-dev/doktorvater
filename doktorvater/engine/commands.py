@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .content import Content
 from .decisions import resolver_for
 from .model import ActionType, GameState, Position
-from .systems import research, succession
+from .systems import research, succession, testing
 from .systems.lineage import current_students
 
 
@@ -68,6 +68,19 @@ class SetAdvisingWeight(_Cmd):
     weight: float
 
 
+class StartReplication(_Cmd):
+    """Spend research months (2-4) repeating someone else's published finding."""
+
+    type: Literal["start_replication"] = "start_replication"
+    finding_id: str
+
+
+class StopReplication(_Cmd):
+    """Abandon a replication in progress (the months spent are lost)."""
+
+    type: Literal["stop_replication"] = "stop_replication"
+
+
 class Retire(_Cmd):
     """Retire as emeritus and hand the game to an heir (opens the succession choice)."""
 
@@ -76,7 +89,7 @@ class Retire(_Cmd):
 
 Command = Annotated[
     SetAllocation | ResolveDecision | ChooseProblem | PublishFinding | RushPublication
-    | AssignStudentProblem | SetAdvisingWeight | Retire,
+    | AssignStudentProblem | SetAdvisingWeight | Retire | StartReplication | StopReplication,
     Field(discriminator="type"),
 ]
 
@@ -150,6 +163,22 @@ def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # 
             research.set_current_problem(state, student, cmd.problem_id)
         except ValueError as e:
             raise CommandError(str(e)) from None
+        return
+
+    if isinstance(cmd, StartReplication):
+        f = state.findings.get(cmd.finding_id)
+        if f is None or not f.published:
+            raise CommandError("no such published finding")
+        try:
+            testing.start_replication(state, content, player, f)
+        except ValueError as e:
+            raise CommandError(str(e)) from None
+        return
+
+    if isinstance(cmd, StopReplication):
+        if player.replicating_finding_id is None:
+            raise CommandError("you aren't replicating anything")
+        testing.stop_replication(player)
         return
 
     if isinstance(cmd, Retire):

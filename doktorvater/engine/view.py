@@ -17,7 +17,7 @@ from . import formulas as F
 from .calendar import GameDate
 from .content import Content
 from .model import HIDDEN_STATS, STAT_NAMES, ActionType, Decision, GameState, LogEntry, Position
-from .systems import economy, lineage, problems, research, students
+from .systems import economy, lineage, problems, research, students, testing
 from .systems.budget import compute_budget
 
 
@@ -79,6 +79,8 @@ class PlayerCharacterView(CharacterView):
     current_problem_id: str | None
     reading: bool
     budget: BudgetView | None
+    replicating_finding_id: str | None
+    replication_months_left: float
 
 
 class ChairView(V):
@@ -103,6 +105,7 @@ class FindingView(V):
     program_id: str
     type: str
     authors: dict[str, float]  # character id -> credit share
+    author_names: list[str]
     completed_term: int
     published_term: int | None
     held: bool
@@ -111,6 +114,50 @@ class FindingView(V):
     confidence: float  # 0..1
     importance_estimate: float
     depends_on: list[str]
+    discipline_id: str
+    built_on: int
+    replications: list[ReplicationView]
+    refuted: bool
+    refuted_term: int | None
+
+
+class ReplicationView(V):
+    character_id: str
+    name: str
+    term: int
+    confirmed: bool
+
+
+class ReckoningFinding(V):
+    """At the end, the truth about one finding."""
+
+    finding_id: str
+    problem_name: str
+    authors: list[str]  # names
+    sound: bool
+    refuted: bool
+    confidence: float
+    importance_estimate: float
+    importance_revealed: float
+
+
+class ReckoningNode(V):
+    character_id: str
+    name: str
+    depth: int
+    estimated_contribution: float
+    revealed_contribution: float
+
+
+class Reckoning(V):
+    """Posterity's verdict, shown only once the game is over (08 "End screen")."""
+
+    lineage_score_estimated: float
+    lineage_score_revealed: float
+    lineage: list[ReckoningNode]
+    wrongly_refuted: list[ReckoningFinding]  # sound work the world threw out: credit lost
+    undetected_errors: list[ReckoningFinding]  # unsound work the world still believes (confidence >= 50%)
+    lineage_findings: list[ReckoningFinding]
 
 
 class ProblemView(V):
@@ -210,6 +257,7 @@ class PlayerView(V):
     lineage_estimated_score: float  # weighted by depth: balance.prestige.lineage_weights
     lineage_weights: list[float]
     can_retire: bool
+    reckoning: Reckoning | None  # None until the game is over
     log: list[LogEntry]
     pending_decisions: list[Decision]
 
@@ -274,6 +322,8 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
         current_problem_id=p.current_problem_id,
         reading=state.has_flag(research.reading_flag(p.id)),
         budget=budget,
+        replicating_finding_id=p.replicating_finding_id,
+        replication_months_left=round(p.replication_months_left, 2),
     )
     sb = content.balance.students
     now = state.date.index
@@ -285,8 +335,8 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
         if f.published:
             for a in f.authors:
                 published_authors.add(a.character_id)
-                contribution[a.character_id] = contribution.get(a.character_id, 0.0) + (
-                    f.importance_estimate * F.sigmoid(f.confidence_logodds) * a.credit_share
+                contribution[a.character_id] = contribution.get(a.character_id, 0.0) + testing.estimated_contribution(
+                    f, a.credit_share
                 )
     tree = lineage.descendants(state, state.lineage_root_id)
     weights = content.balance.prestige.lineage_weights
@@ -427,7 +477,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
             attemptable=pid in attemptable,
             player_progress=round(own / pr.difficulty, 4),
             player_months_left=months_left,
-            rumors={cid: v for cid, v in sorted(pr.progress_rumor.items()) if cid != p.id},
+            rumors={cid: v for cid, v in sorted(pr.progress_rumor.items()) if cid != p.id and cid in characters},
         )
 
     findings = {
@@ -438,6 +488,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
             program_id=f.program_id,
             type=f.type,
             authors={a.character_id: a.credit_share for a in f.authors},
+            author_names=[state.characters[a.character_id].name for a in f.authors],
             completed_term=f.completed_term,
             published_term=f.published_term,
             held=f.held,
@@ -446,6 +497,14 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
             confidence=round(F.sigmoid(f.confidence_logodds), 4),
             importance_estimate=round(f.importance_estimate, 3),
             depends_on=list(f.depends_on),
+            discipline_id=state.problems[f.problem_id].discipline_id,
+            built_on=f.built_on,
+            replications=[
+                ReplicationView(character_id=r.character_id, name=state.characters[r.character_id].name, term=r.term, confirmed=r.confirmed)
+                for r in f.replications
+            ],
+            refuted=f.refuted,
+            refuted_term=f.refuted_term,
         )
         for fid, f in sorted(state.findings.items())
         # Unpublished work is secret to everyone but its authors.
@@ -475,6 +534,55 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
             and p.age(state.date.year) >= content.balance.succession.retire_min_age
             and p.position not in (Position.EMERITUS, Position.STUDENT)
         ),
+        reckoning=_reckoning(state, content, tree) if state.game_over is not None else None,
         log=[e.model_copy() for e in log],
         pending_decisions=[d.model_copy(deep=True) for d in state.pending_decisions],
+    )
+
+def _reckoning(state: GameState, content: Content, tree: list) -> Reckoning:
+    """The end-of-game reveal. Only ever built once the game is over."""
+    weights = content.balance.prestige.lineage_weights
+    est: dict[str, float] = {}
+    rev: dict[str, float] = {}
+    for f in state.findings.values():
+        for a in f.authors:
+            est[a.character_id] = est.get(a.character_id, 0.0) + testing.estimated_contribution(f, a.credit_share)
+            rev[a.character_id] = rev.get(a.character_id, 0.0) + testing.revealed_contribution(f, a.credit_share)
+    nodes = []
+    score_est = score_rev = 0.0
+    for e in tree:
+        w = weights[min(e.depth, len(weights) - 1)]
+        score_est += w * est.get(e.character_id, 0.0)
+        score_rev += w * rev.get(e.character_id, 0.0)
+        nodes.append(ReckoningNode(
+            character_id=e.character_id, name=state.characters[e.character_id].name, depth=e.depth,
+            estimated_contribution=round(est.get(e.character_id, 0.0), 2),
+            revealed_contribution=round(rev.get(e.character_id, 0.0), 2),
+        ))
+
+    def rf(f) -> ReckoningFinding:
+        return ReckoningFinding(
+            finding_id=f.id, problem_name=state.problems[f.problem_id].name,
+            authors=[state.characters[a.character_id].name for a in f.authors],
+            sound=f.sound_true, refuted=f.refuted, confidence=round(F.sigmoid(f.confidence_logodds), 3),
+            importance_estimate=round(f.importance_estimate, 2), importance_revealed=round(f.importance_true, 2),
+        )
+
+    published = [state.findings[k] for k in sorted(state.findings) if state.findings[k].published]
+    in_tree = {e.character_id for e in tree}
+    by_importance = lambda f: -f.importance_true  # noqa: E731
+    return Reckoning(
+        lineage_score_estimated=round(score_est, 2),
+        lineage_score_revealed=round(score_rev, 2),
+        lineage=nodes,
+        wrongly_refuted=[rf(f) for f in sorted((f for f in published if f.refuted and f.sound_true), key=by_importance)[:20]],
+        undetected_errors=[
+            rf(f) for f in sorted(
+                (f for f in published if not f.refuted and not f.sound_true and F.sigmoid(f.confidence_logodds) >= 0.5),
+                key=by_importance,
+            )[:20]
+        ],
+        lineage_findings=[rf(f) for f in sorted(
+            (f for f in published if any(a.character_id in in_tree for a in f.authors)), key=by_importance
+        )],
     )

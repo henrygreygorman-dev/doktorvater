@@ -7,7 +7,7 @@ explore the balance space (docs/08, "Balance testing").
 
 from __future__ import annotations
 
-from doktorvater.engine.commands import Command, PublishFinding, Retire, SetAdvisingWeight
+from doktorvater.engine.commands import Command, PublishFinding, Retire, SetAdvisingWeight, StartReplication
 from doktorvater.engine.model import ActionType, Decision
 from doktorvater.engine.systems.research import CHOOSE_PROBLEM, PUBLISH_OR_HOLD, READ_OPTION
 from doktorvater.engine.systems.students import DONE_OPTION, RECRUIT
@@ -36,6 +36,7 @@ class Policy:
     max_students = 3  # recruit up to this many current students
     min_signal = 0.0  # only take candidates whose average signalled Insight+Rigor is at least this
     retire_age: int | None = 70  # retire (if an heir is willing) at this age
+    replicate_every: int | None = None  # start a replication every this many terms (if none in progress)
 
     def choose_allocation(self, view: PlayerView) -> dict[ActionType, float] | None:
         """Return a new standing allocation, or None to keep the current one."""
@@ -103,9 +104,28 @@ class Policy:
             for f in view.findings.values():
                 if f.held and view.player.id in f.authors and now - f.completed_term >= self.hold_terms:
                     out.append(PublishFinding(finding_id=f.id))
+        if self.replicate_every and view.player.replicating_finding_id is None and view.date.index % self.replicate_every == 0:
+            target = self.replication_target(view)
+            if target is not None:
+                out.append(StartReplication(finding_id=target))
         if self.retire_age is not None and view.can_retire and view.player.age >= self.retire_age and view.date.term == 2:
             out.append(Retire())
         return out
+
+
+def _replication_target(view: PlayerView) -> str | None:
+    """The most important doubtful finding in your field that isn't yours."""
+    best, best_score = None, 0.0
+    for f in view.findings.values():
+        if f.published_term is None or f.refuted or view.player.id in f.authors or f.discipline_id != view.player.discipline_id:
+            continue
+        score = f.importance_estimate * (1.0 - f.confidence)
+        if score > best_score:
+            best, best_score = f.id, score
+    return best
+
+
+Policy.replication_target = staticmethod(_replication_target)  # type: ignore[attr-defined]
 
 
 class NullPolicy(Policy):
@@ -134,6 +154,7 @@ class Cautious(Policy):
     allocation = {A.RESEARCH: 0.55, A.ADVISE: 0.2, A.LECTURE: 0.1, A.CULTIVATE: 0.1, A.ADMINISTRATION: 0.05}
     hold_terms = 2
     max_students = 2
+    replicate_every = 6
 
 
 class ProdigyHunter(Policy):

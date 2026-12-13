@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from .content import Content
 from .model import ActionType, GameOver, GameState, Position
 from .calendar import Term
-from .systems import advising, economy, institutions, lifecycle, problems, research, students, succession
+from .systems import advising, economy, institutions, lifecycle, problems, research, students, succession, testing
 from .systems.budget import TermBudget, compute_budget, npc_allocation
 
 
@@ -62,6 +62,7 @@ def phase_research(ctx: TermContext) -> None:
     """Held findings mature or are released; progress on problems; new findings."""
     research.tick_held_findings(ctx.state, ctx.content)
     months = {cid: b.months[ActionType.RESEARCH] for cid, b in ctx.budgets.items()}
+    months = testing.consume_replication_months(ctx.state, months)  # replications in progress come first
     research.run_research(ctx.state, ctx.content, months)
 
 
@@ -71,7 +72,15 @@ def phase_advising(ctx: TermContext) -> None:
 
 
 def phase_testing(ctx: TermContext) -> None:
-    """Building-on updates, replications, refutations. (M3)"""
+    """Finished replications (and the refutations they cause), new NPC replications, posterity.
+
+    Building-on checks happen in the research phase, at the moment work that rests on a finding completes.
+    """
+    state, content = ctx.state, ctx.content
+    testing.resolve_replications(state, content)
+    testing.npc_start_replications(state, content)
+    if state.date.is_year_end and state.date.year % 10 == 0:
+        testing.posterity_drift(state, content)
 
 
 def phase_prestige_and_money(ctx: TermContext) -> None:

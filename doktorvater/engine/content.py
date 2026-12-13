@@ -88,6 +88,29 @@ class ResearchBalance(C):
     near_tie_threshold: float
 
 
+class TestingBalance(C):
+    build_success_boost: float  # log-odds to each finding a successful new result rests on
+    build_fail_chance: float  # chance that work resting on an unsound finding fails
+    build_fail_penalty: float  # log-odds off every finding the failed work rested on
+    build_fail_progress_kept: float  # fraction of the difficulty kept after an unexplained failure
+    importance_drift_per_build: float  # importance estimate moves this share toward the truth per dependent
+    posterity_drift_per_decade: float
+    replication_months_min: float
+    replication_months_max: float
+    replication_confirm: float  # log-odds when a replication reproduces the result
+    replication_fail: float  # log-odds lost when it doesn't
+    replication_prestige: float  # x importance estimate, for the replicator (unglamorous)
+    refutation_prestige: float  # x importance estimate, for whoever pushes a finding over the edge
+    refuted_threshold: float  # confidence below this = refuted
+    refuted_author_penalty: float  # share of the publication prestige the authors lose
+    refuted_dependent_penalty: float  # log-odds off every finding resting on a refuted one
+    failed_replication_friendship: float
+    refutation_friendship: float
+    npc_replication_chance: float  # per term, per NPC researcher with nothing to replicate
+    npc_hate_multiplier: float  # weight on findings by authors they dislike
+    npc_hate_threshold: float  # friendship at or below this counts as dislike
+
+
 class EstimateBalance(C):
     signal_sd: float
     observation_sd: float
@@ -210,6 +233,7 @@ class Balance(C):
     mortality: MortalityBalance
     budget: BudgetBalance
     research: ResearchBalance
+    testing: TestingBalance
     estimates: EstimateBalance
     prestige: PrestigeBalance
     actions: ActionsBalance

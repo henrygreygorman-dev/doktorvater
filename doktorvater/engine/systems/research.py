@@ -374,6 +374,8 @@ def tick_held_findings(state: GameState, content: Content) -> None:
 
 def run_research(state: GameState, content: Content, research_months: dict[str, float]) -> None:
     """Progress for every researching character, in a shuffled order."""
+    from . import testing  # testing builds on this module
+
     r = content.balance.research
     nb = content.balance.npc
     player_id = state.player_character_id
@@ -398,6 +400,8 @@ def run_research(state: GameState, content: Content, research_months: dict[str, 
             progress = min(progress, p.difficulty * 0.999)
         p.progress_true[c.id] = progress
         if progress >= p.difficulty:
+            if not testing.attempt_build(state, content, c, p):
+                continue  # what it rested on was unsound, and the work failed
             completed_this_term.add(p.id)
             new_findings.append(create_finding(state, content, c, p))
 

@@ -28,6 +28,8 @@ from doktorvater.engine import (
     Session,
     SetAdvisingWeight,
     SetAllocation,
+    StartReplication,
+    StopReplication,
 )
 from doktorvater.engine.model import ActionType, Decision, DecisionOption
 from doktorvater.engine.view import PlayerView
@@ -96,6 +98,8 @@ class DoktorvaterApp(App):
     #student-buttons Button { margin-right: 1; }
     #students { height: 1fr; }
     #lineage { height: 1fr; }
+    #literature-buttons { height: auto; }
+    #literature { height: 1fr; }
     """
 
     BINDINGS = [
@@ -151,6 +155,14 @@ class DoktorvaterApp(App):
                 with TabPane("Lineage", id="tab-lineage"):
                     yield Static(id="lineage-header")
                     yield DataTable(id="lineage", cursor_type="row", zebra_stripes=True)
+                with TabPane("Literature", id="tab-literature"):
+                    yield Static(id="literature-header")
+                    with Horizontal(id="literature-buttons"):
+                        yield Button("Stop replicating", id="stop-replication")
+                    yield DataTable(id="literature", cursor_type="row", zebra_stripes=True)
+                with TabPane("Reckoning", id="tab-reckoning"):
+                    with VerticalScroll():
+                        yield Static(id="reckoning")
                 with TabPane("Colleagues", id="tab-colleagues"):
                     yield DataTable(id="colleagues", cursor_type="row", zebra_stripes=True)
                 with TabPane("Log", id="tab-log"):
@@ -162,7 +174,7 @@ class DoktorvaterApp(App):
             "Problem", "Importance≈", "Months left", "Yours", "Others", "Discipline", "Program", "Difficulty"
         )
         self.query_one("#findings", DataTable).add_columns(
-            "Status", "Problem", "Rivals (as heard)", "Importance≈", "Confidence", "Type", "Completed", "Published"
+            "Status", "Problem", "Importance≈", "Confidence", "Tested", "Rivals (as heard)", "Type", "Completed", "Published"
         )
         self.query_one("#students", DataTable).add_columns(
             "Name", "Age", "Insight≈", "Rigor≈", "Breadth", "Charm", "Affinity", "Advised", "Attention",
@@ -170,6 +182,9 @@ class DoktorvaterApp(App):
         )
         self.query_one("#lineage", DataTable).add_columns(
             "Scholar", "Lived", "Position", "University", "Discipline", "Affinity", "Prestige", "Contribution≈"
+        )
+        self.query_one("#literature", DataTable).add_columns(
+            "Status", "Finding", "Authors", "Published", "Confidence", "Importance≈", "Tested", "Rests on", "Discipline"
         )
         self.query_one("#colleagues", DataTable).add_columns(
             "Name", "Age", "Position", "University", "Discipline", "Prestige", "Insight≈", "Rigor≈", "Traits"
@@ -185,6 +200,9 @@ class DoktorvaterApp(App):
 
     def refresh_all(self, full: bool = True) -> None:
         v = self.view_
+        if v.game_over and not getattr(self, "_showed_reckoning", False):
+            self._showed_reckoning = True
+            self.call_after_refresh(lambda: setattr(self.query_one("#tabs", TabbedContent), "active", "tab-reckoning"))
         self.sub_title = f"{v.date_label}" + (f" — game over ({v.game_over})" if v.game_over else "")
         self.query_one("#character", Static).update(render.character_panel(v))
         self.query_one("#current-problem", Static).update(render.current_problem_text(v))
@@ -197,6 +215,8 @@ class DoktorvaterApp(App):
             self._fill_findings(v)
             self._fill_students(v)
             self._fill_lineage(v)
+            self._fill_literature(v)
+            self.query_one("#reckoning", Static).update(render.reckoning_text(v))
             self._fill_colleagues(v)
 
     def _can_rush(self, v: PlayerView) -> bool:
@@ -208,7 +228,10 @@ class DoktorvaterApp(App):
     def _append_log(self, v: PlayerView) -> None:
         log = self.query_one("#log", RichLog)
         for e in v.log[self._log_seen:]:
-            style = {"publication": "green", "scooped": "bold red", "death": "bright_magenta", "milestone": "bold cyan"}.get(e.kind, "")
+            style = {
+                "publication": "green", "scooped": "bold red", "death": "bright_magenta", "milestone": "bold cyan",
+                "refutation": "red", "replication": "yellow", "institution": "blue",
+            }.get(e.kind, "")
             log.write(Text(f"{render.term_label(e.term_index)}  {e.text}", style=style))
         self._log_seen = len(v.log)
 
@@ -237,7 +260,7 @@ class DoktorvaterApp(App):
         table.clear()
         mine = [f for f in v.findings.values() if v.player.id in f.authors]
         for f in sorted(mine, key=lambda f: -f.completed_term):
-            status = "HELD" if f.held else "scooped" if f.scooped else "published"
+            status = "HELD" if f.held else "scooped" if f.scooped else "REFUTED" if f.refuted else "published"
             if f.rushed:
                 status += " (rushed)"
             rivals = ""
@@ -251,11 +274,12 @@ class DoktorvaterApp(App):
             table.add_row(
                 Text(status, style="bold yellow") if f.held else status,
                 f.problem_name,
+                f"{f.importance_estimate:.2f}",
+                f"{f.confidence:.0%}",
+                render.tested_text(f) if f.published_term is not None else "",
                 Text(rivals, style="red") if f.held and any(
                     frac >= 0.8 for frac in (v.problems[f.problem_id].rumors.values() if f.problem_id in v.problems else [])
                 ) else rivals,
-                f"{f.importance_estimate:.2f}",
-                f"{f.confidence:.0%}",
                 f.type,
                 render.term_label(f.completed_term),
                 render.term_label(f.published_term) if f.published_term is not None else "",
@@ -312,6 +336,65 @@ class DoktorvaterApp(App):
                 f"{n.estimated_contribution:.1f}" if n.estimated_contribution else "",
                 key=n.id,
             )
+
+    def _fill_literature(self, v: PlayerView) -> None:
+        self.query_one("#literature-header", Static).update(render.literature_header(v))
+        self.query_one("#stop-replication", Button).disabled = v.player.replicating_finding_id is None
+        table = self.query_one("#literature", DataTable)
+        table.clear()
+        in_lineage = {n.id for n in v.lineage}
+        rows = [
+            f for f in v.findings.values()
+            if f.published_term is not None
+            and (f.discipline_id == v.player.discipline_id or any(a in in_lineage for a in f.authors))
+        ]
+        rows.sort(key=lambda f: -(f.published_term or 0))
+        for f in rows[:400]:
+            if f.refuted:
+                status = Text("refuted", style="red")
+            elif f.id == v.player.replicating_finding_id:
+                status = Text("replicating", style="cyan")
+            elif any(a in in_lineage for a in f.authors):
+                status = Text("lineage", style="green")
+            else:
+                status = ""
+            conf_style = "red" if f.confidence < 0.3 else "yellow" if f.confidence < 0.6 else ""
+            rests = [v.findings[d].problem_name for d in f.depends_on if d in v.findings]
+            table.add_row(
+                status,
+                f.problem_name,
+                ", ".join(n.split()[-1] for n in f.author_names),
+                render.term_label(f.published_term or 0),
+                Text(f"{f.confidence:.0%}", style=conf_style),
+                f"{f.importance_estimate:.2f}",
+                render.tested_text(f),
+                "; ".join(rests),
+                f.discipline_id,
+                key=f.id,
+            )
+
+    def _offer_replication(self, finding_id: str) -> None:
+        v = self.view_
+        f = v.findings[finding_id]
+        if f.refuted or v.player.id in f.authors:
+            self.notify("You can't replicate that.", severity="warning")
+            return
+        current = ""
+        if v.player.replicating_finding_id:
+            cur = v.findings.get(v.player.replicating_finding_id)
+            current = f" This replaces your replication of “{cur.problem_name}”." if cur else ""
+        prompt = (
+            f"Replicate {', '.join(f.author_names)}’s “{f.problem_name}” (confidence {f.confidence:.0%}, importance ≈ "
+            f"{f.importance_estimate:.2f})? It takes 2–4 of your research-months before anything else. A failure to "
+            f"reproduce it will cost them confidence and cost you their friendship.{current} (Esc to cancel)"
+        )
+        options = [DecisionOption(id="yes", label="Replicate it"), DecisionOption(id="no", label="Never mind")]
+
+        def done(choice: str | None) -> None:
+            if choice == "yes":
+                self._command(StartReplication(finding_id=finding_id))
+
+        self.push_screen(ChoiceScreen(prompt, options, cancellable=True), done)
 
     def _selected_student(self) -> str | None:
         table = self.query_one("#students", DataTable)
@@ -457,6 +540,8 @@ class DoktorvaterApp(App):
         key = event.row_key.value
         if event.data_table.id == "problems" and key:
             self._command(ChooseProblem(problem_id=key))
+        elif event.data_table.id == "literature" and key:
+            self._offer_replication(key)
         elif event.data_table.id == "findings" and key:
             f = self.view_.findings.get(key)
             if f is not None and f.held:
@@ -479,6 +564,9 @@ class DoktorvaterApp(App):
                 s = next(s for s in self.view_.students if s.id == sid)
                 w = s.advising_weight * (2 if event.button.id == "more-attention" else 0.5)
                 self._command(SetAdvisingWeight(student_id=sid, weight=min(8.0, max(0.125, w))))
+            return
+        if event.button.id == "stop-replication":
+            self._command(StopReplication())
             return
         if event.button.id == "rush":
             self._command(RushPublication())

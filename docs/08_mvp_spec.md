@@ -185,6 +185,19 @@ Problems are shared objects in one discovery tree that everyone (player lineage 
 - **Importance estimate** drifts toward true value as more findings depend on it: `estimate += 0.2 * (true − estimate)` per dependent finding, plus a slow posterity drift each decade.
 - **Unsound findings** below 10% confidence are considered refuted: authors lose prestige; dependent findings drop.
 
+**M3 as built:**
+- **When building-on is checked:** at the moment someone's progress completes a problem whose `requires` were solved, so the person doing the new work is the one who hits the failure. Their progress falls back to half the difficulty; the player gets a notice naming what the work rested on, without saying which one is wrong.
+- **Replication is a research activity.** Start it from the Literature tab. It takes 2–4 research-months before anything else, and the duration is drawn when it starts. The replicator gets the right answer with the same probability Rigor gives for soundness, so a careless replicator can "confirm" an error or "fail" a sound result. Replicating earns 2 × importance in prestige; a failed replication costs the authors' friendship (−10).
+- **NPC replications:** each term, 1% of NPC Privatdozenten and professors start one in their own discipline, weighted by importance, ×5 for authors they dislike (friendship ≤ −20).
+- **Refutation (confidence < 10%):**
+  - The authors lose the prestige the publication earned them.
+  - Whoever pushed it over the edge gains 5 × importance in prestige and −30 friendship with the authors.
+  - The problem **reopens** (problems resting on it close to newcomers until it's solved again).
+  - Every finding resting on it loses 1.0 log-odds, which can cascade.
+  - A refutation is a public verdict and can be wrong.
+- **Posterity:** at the end of each decade (1820, 1830, …), every published importance estimate moves 10% toward the truth.
+- **Contribution:** the estimated contribution shown during play is importance estimate × confidence × credit, and zero once refuted. The true value, revealed only at the end, is credit × true importance, with unsound work counting −0.5.
+- **The reckoning:** the end screen (Reckoning tab, opened automatically when the game ends) lists each lineage member's believed and real contribution, sound work that was wrongly refuted, errors still believed, and the lineage's own errors.
 ## Economy
 
 - **Currency:** marks (ℳ), used for the whole period at one constant price level. This is an abstraction: the mark only arrived in 1873 (1 Taler = 3 ℳ, 1 Gulden ≈ 1.71 ℳ).

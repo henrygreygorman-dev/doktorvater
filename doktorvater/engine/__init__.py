@@ -22,6 +22,8 @@ from .commands import (
     RushPublication,
     SetAdvisingWeight,
     SetAllocation,
+    StartReplication,
+    StopReplication,
     apply_command,
 )
 from .content import Content, load_content
@@ -48,6 +50,8 @@ __all__ = [
     "Session",
     "SetAdvisingWeight",
     "SetAllocation",
+    "StartReplication",
+    "StopReplication",
     "TurnError",
     "advance_term",
     "apply_command",

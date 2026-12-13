@@ -50,3 +50,13 @@ Add to this list as decisions come up during implementation. When something is d
 - **Second balance read** (after the loyalty discount, higher teacher credit, lineage weights 1 / 0.75 / 0.5 / 0.25, and chair growth; 20 games each). Reaching 1914: cautious 19/20, prodigy_hunter 18/20, school_builder 16/20, max_research 7/20, null 0/20. True lineage score: school_builder 188, prodigy_hunter 153, cautious 121, max_research 101, null 46. Students now pay off in score as well as survival.
 - **Chair growth is a placeholder.** New chairs are full chairs (ordinarius). Historically much of the growth was in Extraordinarius posts and institutes; M4 should decide whether growth creates junior posts first. Poaching and state catch-up programmes (a ministry that funds chairs when its universities fall behind rival states') are planned for M4.
 - **Simulation speed.** Bigger lineages and more chairs mean more active researchers: about 25 s per game for the student-heavy policies. Worth profiling again before M4 adds more systems.
+
+## M3 decisions (provisional)
+
+- **Refuted findings reopen their problem.** Simplest way to let the truth be found again. Problems that require a reopened one become unavailable to anyone not already holding progress on them until it is re-solved. A refutation is final for now; "a neglected finding vindicated" (07) is an M5 event.
+- **Building-on uses direct dependencies only** (the problem's `requires`), not the whole transitive set. Unexplained failures and cascades travel one link per step.
+- **Replicator accuracy uses the soundness formula** on the replicator's Rigor. Rigor 8 is a coin flip, which makes mediocre replicators noisy, perhaps too noisy.
+- **First M3 read** (10 games per policy, medians):
+  - **Error rates:** about 18% of published findings are unsound. Roughly 45 refutations a game, of which about 10 hit sound work. About 200 unsound findings are never caught. Cascades are small (at most 2 refutations in a term).
+  - **What's open:** the design wants errors to sit undetected for a generation, and they do; whether too few are ever caught is a question for playtesting. Levers: `testing.npc_replication_chance`, `build_fail_chance`, and how many minor problems build on earlier ones.
+  - **Lineage scores** now count unsound work at −0.5: school_builder 199, prodigy_hunter 131, max_research 122, cautious 93 (the cautious policy holds results and spends time replicating).

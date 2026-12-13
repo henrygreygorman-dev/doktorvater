@@ -125,6 +125,8 @@ class Character(Model):
     self_funded: bool = False  # family can pay; no stipend needed
     advising_weights: dict[str, float] = Field(default_factory=dict)  # student id -> relative share
     advised_months_last_term: float = 0.0
+    replicating_finding_id: str | None = None  # a replication in progress takes research months first
+    replication_months_left: float = 0.0
     prestige: float = 0.0
     allocation: dict[ActionType, float] = Field(default_factory=dict)
     money: float = 0.0
@@ -189,6 +191,13 @@ class Authorship(Model):
     credit_share: float
 
 
+class Replication(Model):
+    """A public record: someone repeated the work and did or did not get the same result."""
+
+    character_id: str
+    term: int
+    confirmed: bool
+
 class Finding(Model):
     id: str
     problem_id: str
@@ -206,6 +215,10 @@ class Finding(Model):
     confidence_logodds: float
     importance_estimate: float
     depends_on: list[str] = Field(default_factory=list)
+    built_on: int = 0  # later findings that rested on this one and worked
+    replications: list[Replication] = Field(default_factory=list)
+    refuted: bool = False  # public verdict; may be wrong
+    refuted_term: int | None = None
 
     @property
     def published(self) -> bool:
