@@ -129,6 +129,10 @@ class Character(Model):
     replicating_finding_id: str | None = None  # a replication in progress takes research months first
     replication_months_left: float = 0.0
     correspond_months: float = 0.0  # last term's correspondence (keeps distant friendships alive)
+    modifiers: list[StatModifier] = Field(default_factory=list)
+    chosen_by_player: bool = False  # recruited by a character the player was playing
+    months_advised_by_player: float = 0.0
+    marks: list[str] = Field(default_factory=list)  # what events remember about someone (e.g. sided_liberal_1848)
     prestige: float = 0.0
     allocation: dict[ActionType, float] = Field(default_factory=dict)
     money: float = 0.0
@@ -142,6 +146,40 @@ class Character(Model):
 
     def age(self, year: int) -> int:
         return year - self.birth_year
+
+
+class StatModifier(Model):
+    """A temporary change to a stat (grief, a scandal), reverted at ``until_term``."""
+
+    stat: str
+    delta: float  # the change actually applied (after clipping)
+    until_term: int
+    reason: str
+
+
+LedgerKind = Literal["act", "knowing_contribution", "omission", "consequence", "accomplishment"]
+
+
+class LedgerEntry(Model):
+    """What a life cost, and what it gave (05 "The ledger"). Never netted against anything."""
+
+    id: str
+    term: int
+    character_id: str  # who it's charged to (or credited to)
+    kind: LedgerKind
+    text: str  # short, factual, no commentary
+    affected_ids: list[str] = Field(default_factory=list)  # named people the game knows
+    magnitude: float | None = None
+    source_finding_ids: list[str] = Field(default_factory=list)
+    revealed: bool = True  # hidden entries come out later, at the latest at the reckoning
+
+
+class EventHook(Model):
+    """Something a system noticed that an event may respond to (a near-tie, a death, a refutation)."""
+
+    kind: str
+    roles: dict[str, str] = Field(default_factory=dict)  # role name -> character or finding id
+    data: dict[str, Any] = Field(default_factory=dict)
 
 
 class Chair(Model):
@@ -162,6 +200,9 @@ class Vacancy(Model):
     candidate_ids: list[str]
     lobby: dict[str, float] = Field(default_factory=dict)  # candidate id -> lobbying bonus
     declined_ids: list[str] = Field(default_factory=list)  # called, but said no
+    waivers: list[str] = Field(default_factory=list)  # excluded by rule, but the ministry made an exception
+    imposed_id: str | None = None  # the ministry's own candidate, if it overrode the faculty
+    displaced_id: str | None = None  # the faculty's choice it overrode
 
 
 class University(Model):
@@ -316,6 +357,9 @@ class GameState(Model):
     # Public reputation of each discipline: recent published importance, decaying yearly. Drives new chairs.
     discipline_reputation: dict[str, float] = Field(default_factory=dict)
     vacancies: list[Vacancy] = Field(default_factory=list)
+    ledger: list[LedgerEntry] = Field(default_factory=list)
+    event_hooks: list[EventHook] = Field(default_factory=list)  # cleared every term by the events phase
+    event_history: dict[str, int] = Field(default_factory=dict)  # event id (or id:character) -> term last fired
     player_history: list[str] = Field(default_factory=list)  # every character the player has played, in order
     event_flags: list[str] = Field(default_factory=list)  # kept sorted; see add_flag
     log: list[LogEntry] = Field(default_factory=list)
@@ -350,6 +394,10 @@ class GameState(Model):
         if flag not in self.event_flags:
             self.event_flags.append(flag)
             self.event_flags.sort()
+
+    def clear_flag(self, flag: str) -> None:
+        if flag in self.event_flags:
+            self.event_flags.remove(flag)
 
     def add_log(self, text: str, kind: str = "info", character_ids: list[str] | None = None) -> None:
         self.log.append(

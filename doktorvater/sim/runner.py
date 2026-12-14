@@ -62,6 +62,12 @@ class GameSummary:
     all_findings: int
     all_published: int
     scooped_total: int
+    events_logged: int  # event outcomes in the log
+    shattering: int  # shattering events that took someone
+    lineage_ledger_acts: int
+    lineage_ledger_omissions: int
+    women_doctorates: int
+    baptisms: int
 
 
 def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None = None) -> GameState:
@@ -132,7 +138,8 @@ def summarize(state: GameState, content: Content, policy: Policy) -> GameSummary
         player_moves=sum(1 for e in appointments if "called from" in e.text and e.character_ids[0] in state.player_history),
         calls_total=sum(1 for e in appointments if "called from" in e.text),
         outsiders_total=sum(1 for e in appointments if "(from outside)" in e.text),
-        catchup_chairs=sum(1 for e in state.log if e.kind == "institution" and e.text.startswith("Not to fall behind")),        lineage_score_true=round(lineage_score, 2),
+        catchup_chairs=sum(1 for e in state.log if e.kind == "institution" and e.text.startswith("Not to fall behind")),
+        lineage_score_true=round(lineage_score, 2),
         total_chairs_at_end=sum(len(u.chairs) for u in state.universities.values()),
         unsound_share=round(sum(not f.sound_true for f in published_all) / len(published_all), 3) if published_all else 0.0,
         refuted_total=sum(f.refuted for f in published_all),
@@ -151,6 +158,12 @@ def summarize(state: GameState, content: Content, policy: Policy) -> GameSummary
         all_findings=len(state.findings),
         all_published=sum(f.published for f in state.findings.values()),
         scooped_total=sum(f.scooped for f in state.findings.values()),
+        events_logged=sum(1 for e in state.log if e.kind == "event"),
+        shattering=sum(1 for k in state.event_history if k in content.events and content.events[k].shattering),
+        lineage_ledger_acts=sum(1 for e in state.ledger if e.character_id in depth and e.kind in ("act", "knowing_contribution")),
+        lineage_ledger_omissions=sum(1 for e in state.ledger if e.character_id in depth and e.kind == "omission"),
+        women_doctorates=sum(1 for c in state.characters.values() if c.sex == "female" and c.doctorate_term is not None),
+        baptisms=sum(1 for e in state.log if " is baptized" in e.text),
     )
 
 

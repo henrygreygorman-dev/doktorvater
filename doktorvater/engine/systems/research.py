@@ -12,7 +12,7 @@ from __future__ import annotations
 from .. import formulas as F
 from ..content import Content
 from ..decisions import open_decision, register_resolver
-from ..model import Authorship, Character, Decision, DecisionOption, Finding, GameState, Position, Problem
+from ..model import Authorship, Character, Decision, DecisionOption, EventHook, Finding, GameState, Position, Problem
 from .problems import attemptable_by, is_open
 
 NOTICE = "notice"
@@ -59,8 +59,11 @@ def create_finding(
     rng = state.rng
     r = content.balance.research
     s = c.stats_true
-    sound = rng.bernoulli(F.soundness_probability(s.rigor - rigor_penalty, content.balance))
+    # Romantics make bigger leaps and more errors; Rationalists are slower and sturdier (02 "Cultural axis").
+    ib = content.balance.ideology
+    sound = rng.bernoulli(F.soundness_probability(s.rigor - rigor_penalty - ib.romantic_rigor * c.romantic_axis, content.balance))
     importance = p.importance_true * (r.importance_insight_base + s.insight / r.importance_insight_divisor)
+    importance *= 1.0 + ib.romantic_importance * c.romantic_axis
     importance *= rng.lognormal_noise(r.importance_noise_sd)
     apparent_rigor = c.stats_estimate["rigor"].mean if "rigor" in c.stats_estimate else s.rigor
     f = Finding(
@@ -192,6 +195,11 @@ def _resolve_race(state: GameState, content: Content, f: Finding, p: Problem, wi
                 rel.friendship = max(-100.0, rel.friendship - 10.0)
                 rel.history.append(f"near-tie on {p.name} ({state.date.year})")
             state.add_log(f"{c.name} was close behind on “{p.name}”.", kind="near_tie", character_ids=[cid, *winners])
+            if player_id in (cid, *winners):
+                state.event_hooks.append(EventHook(
+                    kind="near_tie", roles={"winner": winners[0], "loser": cid, "finding": f.id},
+                    data={"finding_importance": round(f.importance_estimate, 3)},
+                ))
         if cid == player_id and c.current_problem_id == p.id:
             pct = min(99, int(100 * progress / p.difficulty))
             _notice(state, f"{_names(state, f)} published “{p.name}” before you could finish. "

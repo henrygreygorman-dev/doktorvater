@@ -22,7 +22,8 @@ from __future__ import annotations
 from ..characters import generate_character
 from ..content import Content
 from ..decisions import open_decision, register_resolver
-from ..model import Character, DecisionOption, GameState, Position, Vacancy
+from ..model import Character, DecisionOption, EventHook, GameState, Position, Vacancy
+from . import rules
 from .lineage import current_students, descendants
 from .relationships import friendship
 from .research import _notice
@@ -39,17 +40,29 @@ RANK_POSITION = {"ordinarius": Position.ORDINARIUS, "extraordinarius": Position.
 # --- who can be considered ------------------------------------------------------------
 
 
-def _eligible(state: GameState, content: Content, c: Character, vac: Vacancy) -> bool:
+def barred(state: GameState, content: Content, c: Character, vac: Vacancy):
+    """The rule barring this candidate from this post, unless the ministry has made an exception."""
+    if c.id in vac.waivers:
+        return None
+    return rules.blocking_rule(state, content, c, "posts", vac.university_id)
+
+
+def _eligible(state: GameState, content: Content, c: Character, vac: Vacancy, *, check_rules: bool = True) -> bool:
     ab = content.balance.appointments
     if not c.alive or c.discipline_id != vac.discipline_id or c.id in vac.declined_ids:
         return False
     if c.age(state.date.year) > ab.max_candidate_age:
         return False
+    if check_rules and barred(state, content, c, vac) is not None:
+        return False
     if c.position == Position.PRIVATDOZENT:
         return True
     if c.position == Position.NONE:
-        # Outside the universities: only the player's character (a lost student who has come back).
-        return c.id == state.player_character_id and c.doctorate_term is not None
+        # Outside the universities: the player's character (a lost student who has come back), and doctors of
+        # the lineage who were never let in (women who could not habilitate).
+        if c.doctorate_term is None:
+            return False
+        return c.id == state.player_character_id or (c.left_academia_term is None and c.id in _lineage_ids(state))
     if vac.rank == "extraordinarius":
         return False
     if c.position == Position.EXTRAORDINARIUS:
@@ -67,8 +80,10 @@ def _lineage_ids(state: GameState) -> set[str]:
 
 def candidates_for(state: GameState, content: Content, vac: Vacancy) -> list[str]:
     ab = content.balance.appointments
-    pool = [c for c in state.living_characters() if _eligible(state, content, c, vac)]
     lineage = _lineage_ids(state)
+    # The lineage is always listed, even when a rule bars them: the player may petition for an exception.
+    pool = [c for c in state.living_characters()
+            if _eligible(state, content, c, vac, check_rules=c.id not in lineage)]
     must = {c.id for c in pool if c.university_id == vac.university_id or c.id in lineage}
     others = sorted(
         (c for c in pool if c.id not in must),
@@ -84,11 +99,16 @@ def faculty_of(state: GameState, university_id: str) -> list[Character]:
     ]
 
 
-def visible_standing(state: GameState, content: Content, vac: Vacancy, c: Character) -> float:
-    """What a well-informed observer could estimate: everything but NPC lobbying and noise."""
+def visible_standing(state: GameState, content: Content, vac: Vacancy, c: Character, *, all_prejudice: bool = False) -> float:
+    """What a well-informed observer could estimate: everything but NPC lobbying, noise and hidden prejudice.
+
+    The faculty itself (``all_prejudice``) also votes its hidden prejudices.
+    """
     ab = content.balance.appointments
     faculty = [f for f in faculty_of(state, vac.university_id) if f.id != c.id]
     score = c.prestige + ab.respectability_weight * c.stats_true.respectability
+    score -= rules.formal_penalty(state, content, c, vac.rank, vac.university_id)
+    score -= rules.vote_penalty(content, faculty, c, visible_only=not all_prejudice)
     score += ab.faculty_friendship_weight * sum(friendship(state, f.id, c.id) for f in faculty)
     for aid in c.advisor_ids:
         adv = state.characters.get(aid)
@@ -114,6 +134,15 @@ def open_vacancies(state: GameState, content: Content) -> None:
             vac.candidate_ids = candidates_for(state, content, vac)
             state.vacancies.append(vac)
             _maybe_open_lobbying(state, content, vac)
+            # Elsewhere, someone may write to ask the player's frank opinion of a candidate from the lineage.
+            if state.player.alive and state.player.university_id != uid:
+                lineage = _lineage_ids(state)
+                for cid in vac.candidate_ids:
+                    if cid in lineage and cid != state.player_character_id:
+                        state.event_hooks.append(EventHook(
+                            kind="vacancy_candidate", roles={"candidate": cid},
+                            data={"vacancy_id": vac.id, "university": uid, "chair": chair_title(content, state, vac)},
+                        ))
 
 
 def _stake(state: GameState, vac: Vacancy) -> bool:
@@ -152,8 +181,23 @@ def _maybe_open_lobbying(state: GameState, content: Content, vac: Vacancy) -> No
         where = state.universities[c.university_id].name if c.university_id else "outside the universities"
         mark = " (you)" if c.id == p.id else " (your lineage)" if c.id in lineage else ""
         f = friendship(state, p.id, c.id)
+        rule = barred(state, content, c, vac)
+        if rule is not None:
+            pet = rule.petition
+            if pet is None:
+                continue
+            ok = p.prestige >= pet.prestige
+            options.append(DecisionOption(
+                id=f"petition:{c.id}",
+                label=f"{c.name}{mark}, prestige {c.prestige:.0f}, is barred: {rule.description} "
+                      f"{pet.label} ({pet.prestige:.0f} prestige; {pet.stat.capitalize()} check)",
+                enabled=ok, locked_reason=None if ok else f"needs {pet.prestige:.0f} prestige",
+            ))
+            continue
+        penalty = rules.formal_penalty(state, content, c, vac.rank, vac.university_id)
         desc = (f"{c.name}{mark}, {c.age(state.date.year)}, {c.position.value} at {where}, prestige {c.prestige:.0f}, "
                 f"standing ≈ {visible_standing(state, content, vac, c):.0f}"
+                + (f" (the climate costs {c.name.split()[0]} {penalty:.0f})" if penalty else "")
                 + (f", your friendship {f:+.0f}" if c.id != p.id and f else ""))
         options.append(DecisionOption(
             id=f"favor:{c.id}",
@@ -189,6 +233,19 @@ def _resolve_lobbying(state: GameState, content: Content, d, option_id: str) -> 
     ab = content.balance.appointments
     p = state.player
     how, cid = option_id.split(":", 1)
+    if how == "petition":
+        c = state.characters[cid]
+        rule = barred(state, content, c, vac)
+        if rule is None or rule.petition is None:
+            return
+        if rules.petition_succeeds(state, p, rule.petition):
+            vac.waivers.append(cid)
+            state.add_log(f"The ministry grants an exception: {c.name} may be considered for "
+                          f"{chair_title(content, state, vac)}.", kind="petition", character_ids=[p.id, cid])
+        else:
+            state.add_log(f"The ministry refuses {p.name}'s petition for {c.name}.", kind="petition",
+                          character_ids=[p.id, cid])
+        return
     bonus = p.favor * ab.lobby_favor_weight + p.influence * ab.lobby_influence_weight
     p.favor, p.influence = 0.0, 0.0
     if how == "name":
@@ -227,12 +284,20 @@ def resolve_vacancies(state: GameState, content: Content) -> None:
     for vac in list(state.vacancies):
         if vac.opened_term >= now or vac not in state.vacancies:
             continue
-        if any(d.kind == CALL and d.payload.get("vacancy_id") == vac.id for d in state.pending_decisions):
+        if any(d.payload.get("vacancy_id") == vac.id or d.payload.get("data", {}).get("vacancy_id") == vac.id
+               for d in state.pending_decisions):
             continue  # waiting for the player's answer
         uni = state.universities[vac.university_id]
         if uni.chairs[vac.chair_index].holder_id is not None:
             state.vacancies.remove(vac)
             continue
+        if vac.imposed_id is not None:
+            # The ministry's candidate, once the player has had their say (or nobody asked them).
+            imposed = state.characters.get(vac.imposed_id)
+            if imposed is not None and imposed.alive:
+                appoint(state, content, imposed, vac)
+                continue
+            vac.imposed_id = None
         cands = [state.characters[c] for c in vac.candidate_ids if c in state.characters]
         cands = [c for c in cands if _eligible(state, content, c, vac)]
         outsider = _outsider(state, content, vac)
@@ -251,9 +316,16 @@ def resolve_vacancies(state: GameState, content: Content) -> None:
 
         scored = []
         for c in cands:
-            s = visible_standing(state, content, vac, c) - vac.lobby.get(c.id, 0.0) + lobby.get(c.id, 0.0)
+            s = (visible_standing(state, content, vac, c, all_prejudice=True)
+                 - vac.lobby.get(c.id, 0.0) + lobby.get(c.id, 0.0))
             scored.append((s + rng.normal(0.0, ab.score_noise), c.id))
         scored.sort(key=lambda x: (-x[0], x[1]))
+
+        faculty_choice = scored[0][1] if scored and scored[0][1] != outsider.id else None
+        if _ministry_intervenes(state, content, vac, cands, faculty_choice):
+            if outsider.id != vac.imposed_id:
+                del state.characters[outsider.id]
+            continue
 
         appointed: Character | None = None
         for _, cid in scored:
@@ -275,6 +347,53 @@ def resolve_vacancies(state: GameState, content: Content) -> None:
             appoint(state, content, appointed, vac)
         if outsider is not appointed:
             del state.characters[outsider.id]
+
+
+def _ministry_intervenes(state: GameState, content: Content, vac: Vacancy, cands: list[Character],
+                         faculty_choice: str | None) -> bool:
+    """Sometimes the ministry imposes its own candidate (07 "Ministry tries to impose a candidate").
+
+    Returns True if the vacancy is settled or waiting on the player this term.
+    """
+    eb = content.balance.exclusion
+    uni = state.universities[vac.university_id]
+    polity = content.polities.get(uni.state)
+    if polity is None or faculty_choice is None:
+        return False
+    chance = eb.ministry_imposition_chance * polity.ministry_activism
+    if uni.state == "prussia" and state.has_flag("althoff_era"):
+        chance *= 2.0
+    if not state.rng.bernoulli(chance):
+        return False
+    real = [c for c in cands if c.university_id is not None or c.id == state.player_character_id or c.doctorate_term]
+    if not real:
+        return False
+
+    def ministry_score(c: Character) -> float:
+        bonus = eb.ministry_favored_ideology_bonus if c.ideology in polity.favored_ideologies else 0.0
+        return c.influence * 3.0 + c.prestige * 0.2 + bonus
+
+    imposed = max(real, key=lambda c: (ministry_score(c), c.id))
+    if imposed.id == faculty_choice:
+        return False
+    displaced = state.characters[faculty_choice]
+    vac.imposed_id, vac.displaced_id = imposed.id, displaced.id
+    p = state.player
+    lineage = _lineage_ids(state)
+    involved = p.alive and (
+        p.id in (imposed.id, displaced.id) or displaced.id in lineage
+        or (p.university_id == vac.university_id and p.position == Position.ORDINARIUS)
+    )
+    if involved:
+        state.event_hooks.append(EventHook(
+            kind="ministry_imposes", roles={"imposed": imposed.id, "displaced": displaced.id},
+            data={"vacancy_id": vac.id, "university": vac.university_id, "chair": chair_title(content, state, vac)},
+        ))
+        return True  # the events phase asks the player; the appointment waits a term
+    state.add_log(f"The ministry overrides the faculty: {imposed.name}, not {displaced.name}, is to have "
+                  f"{chair_title(content, state, vac)}.", kind="appointment", character_ids=[imposed.id, displaced.id])
+    appoint(state, content, imposed, vac)
+    return True
 
 
 def _offer_call(state: GameState, content: Content, vac: Vacancy) -> None:

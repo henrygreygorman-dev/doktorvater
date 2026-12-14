@@ -20,11 +20,14 @@ def roll_stats(state: GameState, content: Content, background_id: str) -> Stats:
     return Stats(**values)
 
 
-def pick_traits(state: GameState, content: Content) -> tuple[list[str], list[str]]:
-    """Two or three traits, never both halves of an opposed pair, occasionally one rare trait."""
+def pick_traits(state: GameState, content: Content, origin: str | None = None) -> tuple[list[str], list[str]]:
+    """Two or three traits, never both halves of an opposed pair, occasionally one rare trait.
+
+    Traits with an ``independent_chance`` (prejudices) are rolled on their own.
+    """
     rng = state.rng
     common = sorted(t.id for t in content.traits.values() if not t.rare)
-    rare = sorted(t.id for t in content.traits.values() if t.rare)
+    rare = sorted(t.id for t in content.traits.values() if t.rare and not t.independent_chance)
     n = 2 if rng.random() < 0.6 else 3
     chosen: list[str] = []
     while len(chosen) < n:
@@ -34,6 +37,9 @@ def pick_traits(state: GameState, content: Content) -> tuple[list[str], list[str
             chosen.append(t)
     if rare and rng.random() < 0.12:
         chosen.append(rng.choice(rare))
+    for t in sorted(content.traits.values(), key=lambda t: t.id):
+        if t.independent_chance and origin not in t.excluded_origins and rng.random() < t.independent_chance:
+            chosen.append(t.id)
     visible, hidden = [], []
     for t in chosen:
         (hidden if rng.random() < content.traits[t].hidden_chance else visible).append(t)
@@ -79,7 +85,7 @@ def generate_character(
     ideology = rng.weighted_choice(ideologies, [content.ideologies[i].weight for i in ideologies])
 
     stats = roll_stats(state, content, background)
-    visible, hidden = pick_traits(state, content)
+    visible, hidden = pick_traits(state, content, origin)
     sig = content.balance.estimates.signal_sd
     estimate = {
         s: Estimate(mean=round(stats.get(s) + rng.normal(0.0, sig), 2), sd=sig) for s in HIDDEN_STATS

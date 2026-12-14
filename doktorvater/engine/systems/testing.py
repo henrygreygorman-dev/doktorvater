@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from .. import formulas as F
 from ..content import Content
-from ..model import Character, Finding, GameState, Position, Problem, Replication
+from ..model import Character, EventHook, Finding, GameState, Position, Problem, Replication
 from .research import _names, _notice
 
 # --- shared helpers ------------------------------------------------------------------
@@ -82,6 +82,11 @@ def refute(state: GameState, content: Content, f: Finding, *, by: str | None = N
     if _is_players(state, f):
         _notice(state, f"Your result “{p.name}” has been refuted{how}. You lose the prestige it earned you, "
                        f"the question is open again, and work resting on it is now in doubt.")
+        if refuter is not None and refuter.id != state.player_character_id:
+            state.event_hooks.append(EventHook(
+                kind="refutation", roles={"refuter": refuter.id, "finding": f.id},
+                data={"finding_importance": round(f.importance_estimate, 3)},
+            ))
     elif any(a.character_id in lineage for a in f.authors) and state.player.alive:
         _notice(state, f"{_names(state, f)}’s “{p.name}”, from your lineage, has been refuted{how}.")
 

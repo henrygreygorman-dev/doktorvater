@@ -23,6 +23,7 @@ from .systems import (
     advising,
     appointments,
     economy,
+    events,
     institutions,
     lifecycle,
     problems,
@@ -132,7 +133,9 @@ def phase_succession(ctx: TermContext) -> None:
 
 
 def phase_events(ctx: TermContext) -> None:
-    """Scheduled and conditional events, which may open decisions. (M5)"""
+    """Scheduled, random and hooked events, which may open decisions; temporary stat changes wear off."""
+    events.run_events(ctx.state, ctx.content)
+    lifecycle.expire_modifiers(ctx.state, ctx.content)
 
 
 PHASES: tuple[Phase, ...] = (

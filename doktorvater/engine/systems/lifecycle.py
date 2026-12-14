@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .. import formulas as F
 from ..content import Content
-from ..model import Character, GameState, Position
+from ..model import Character, EventHook, GameState, Position
 
 
 def vacate_positions(state: GameState, c: Character) -> list[tuple[str, int]]:
@@ -18,7 +18,7 @@ def vacate_positions(state: GameState, c: Character) -> list[tuple[str, int]]:
     return freed
 
 
-def die(state: GameState, content: Content, c: Character) -> None:
+def die(state: GameState, content: Content, c: Character, cause: str | None = None) -> None:
     c.death_year = state.date.year
     c.current_problem_id = None
     vacate_positions(state, c)
@@ -30,7 +30,25 @@ def die(state: GameState, content: Content, c: Character) -> None:
         if f.held and any(a.character_id == c.id for a in f.authors):
             f.held = False
             f.hold_until_term = None
-    state.add_log(f"{c.name} has died, aged {c.age(state.date.year)}.", kind="death", character_ids=[c.id])
+    how = cause or "has died"
+    state.add_log(f"{c.name} {how}, aged {c.age(state.date.year)}.", kind="death", character_ids=[c.id])
+    state.event_hooks.append(EventHook(kind="death", roles={"deceased": c.id}))
+
+
+def expire_modifiers(state: GameState, content: Content) -> None:
+    """Temporary stat changes (grief, a scandal) wear off."""
+    now = state.date.index
+    lo, hi = content.balance.stats.min, content.balance.stats.max
+    for c in state.living_characters():
+        if not c.modifiers:
+            continue
+        keep = []
+        for m in c.modifiers:
+            if m.until_term <= now:
+                c.stats_true.set(m.stat, min(hi, max(lo, c.stats_true.get(m.stat) - m.delta)))
+            else:
+                keep.append(m)
+        c.modifiers = keep
 
 
 def mortality(state: GameState, content: Content) -> None:

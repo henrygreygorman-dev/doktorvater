@@ -19,6 +19,7 @@ from .content import Content
 from .model import HIDDEN_STATS, STAT_NAMES, ActionType, Decision, GameState, LogEntry, Position
 from .systems import economy, lineage, problems, research, students, testing
 from .systems.budget import compute_budget
+from .systems.events import LOOKED_AWAY, SEEN, SHATTERING  # noqa: F401  (decision kinds the UI stages differently)
 
 
 class V(BaseModel):
@@ -152,12 +153,20 @@ class ReckoningFinding(V):
     importance_revealed: float
 
 
+class LedgerEntryView(V):
+    kind: str  # act | knowing_contribution | omission | consequence | accomplishment
+    text: str
+    year: int
+    affected: list[str]  # names
+
+
 class ReckoningNode(V):
     character_id: str
     name: str
     depth: int
     estimated_contribution: float
     revealed_contribution: float
+    ledger: list[LedgerEntryView]  # everything, hidden entries included: posterity sees it all
 
 
 class Reckoning(V):
@@ -575,6 +584,12 @@ def _reckoning(state: GameState, content: Content, tree: list) -> Reckoning:
         for a in f.authors:
             est[a.character_id] = est.get(a.character_id, 0.0) + testing.estimated_contribution(f, a.credit_share)
             rev[a.character_id] = rev.get(a.character_id, 0.0) + testing.revealed_contribution(f, a.credit_share)
+    ledger: dict[str, list[LedgerEntryView]] = {}
+    for entry in state.ledger:
+        ledger.setdefault(entry.character_id, []).append(LedgerEntryView(
+            kind=entry.kind, text=entry.text, year=entry.term // 3,
+            affected=[state.characters[a].name for a in entry.affected_ids if a in state.characters],
+        ))
     nodes = []
     score_est = score_rev = 0.0
     for e in tree:
@@ -585,6 +600,7 @@ def _reckoning(state: GameState, content: Content, tree: list) -> Reckoning:
             character_id=e.character_id, name=state.characters[e.character_id].name, depth=e.depth,
             estimated_contribution=round(est.get(e.character_id, 0.0), 2),
             revealed_contribution=round(rev.get(e.character_id, 0.0), 2),
+            ledger=ledger.get(e.character_id, []),
         ))
 
     def rf(f) -> ReckoningFinding:

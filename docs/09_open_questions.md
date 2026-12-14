@@ -82,3 +82,20 @@ Add to this list as decisions come up during implementation. When something is d
   - **Appointments:** the lineage wins about 40–65 appointments a game and holds about 10 chairs at the end (school_builder, prodigy_hunter). Played characters accept 4–5 calls a game.
   - **Across the system:** about 225 appointments a game move a professor between universities, about 17 go to outsiders, about 16 chairs are catch-up chairs, and about 60 chairs exist by 1914.
   - **Open:** mobility of two calls a year in a ~50-chair system may be high, though German professors did move often. Levers: `appointments.npc_accept_call_chance` and `poach_prestige_ratio`.
+
+## M5 decisions (provisional)
+
+- **Prejudice follows origin; rules follow registered religion.** The formal penalty on Jewish candidates is lifted by baptism. The `antisemite` trait is not: it filters on origin, so a baptized scholar still meets it. Both are content (`rules.yaml`, `traits.yaml`) and easy to change.
+- **Women barred from posts until 1920** everywhere (habilitation opened under Weimar). Matriculation dates are per polity. A woman who completes the doctorate leaves the universities, "the work goes on outside". Their research outside academia isn't modelled yet.
+- **Conversion is an event, not a verb.** NPC Jewish Privatdozenten and Extraordinarii may be baptized (by temperament: ambition, low conviction). A Jewish player character gets a colleague's advice and chooses. Text stays factual.
+- **The player doesn't see the ledger during play.** It appears only in the Reckoning, which opens at game over. A "Ledger" tab during play (the player's own entries only) would make consequences visible earlier but invites score-keeping. Undecided; the simplest option is taken for now. `revealed: false` entries exist in the model but no event uses them yet.
+- **Investment is additive:** lineage 0.5 + 0.25 per month advised + 2 if chosen + 3 if played + friendship/40. The balance comments' "×" is loose wording.
+- **NPCs answer historical events by temperament** (`npc_mods` multiply a base `npc_weight`). Headless policies answer as their character would (the highest-weighted option), so the sim measures history's effect on an "in character" player, not an optimizing one.
+- **At most one random event per term asks the player.** Scheduled historical events and hooked events are not capped.
+- **Shattering events are chance-gated** (about 0.3–0.5 when a fitting victim exists), so not every game has one. Victims are weighted by investment, so they are usually the player's own students.
+- **The Göttingen Seven asks only a player at Göttingen.** Elsewhere it is news, and Göttingen's NPC ordinarii choose for themselves. Some of them sign, and are dismissed.
+- **Not yet traced:** consequences and accomplishments through the dependency graph (`consequence` / `accomplishment` kinds), `magnitude`, and the later reveal of hidden entries. These wait for content that needs them (industrial chemistry, war).- **First M5 read** (20 games per policy, medians; compare M4):
+  - **Reaching 1914:** school_builder 20/20, prodigy_hunter 18/20, cautious 19/20, max_research 8/20, null 0/20.
+  - **True lineage score:** school_builder 174 (192 in M4), prodigy_hunter 151 (184), cautious 117 (124), max_research 122 (93), null 41. History costs something: deaths, dismissals, grief. Twenty games is noisy.
+  - **Per game** (6 school_builder games): 55–124 event outcomes logged, 0–3 shattering deaths, 3–7 baptisms, 1–3 women's doctorates.
+  - **Lineage ledger:** 0–4 acts and 1–48 omissions per lineage, mostly members keeping their heads down in 1880 and not signing in 1837. That is the historical norm, but a lineage of 200 makes a long list. The Reckoning may need to group repeated omissions ("12 members kept their heads down in 1880").

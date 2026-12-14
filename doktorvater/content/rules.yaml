@@ -1,0 +1,48 @@
+# Exclusion rules (08 "Exclusion rules", 01 "Tone and the darker history").
+#
+# These are content, not engine code, so they can vary by state and time.
+# who: a character filter (sex, religion, origin); all listed fields must match.
+# blocks:
+#   enrollment - may not matriculate; a professor can petition for an auditor
+#   posts      - may not habilitate or hold a chair; the ministry can make an exception
+# until: last year the rule applies, by the university's state (polity id), else "default".
+# penalties: informal, subtracted from a candidate's standing with a faculty, by period
+#   (the last period whose `until` is >= the year applies). They stand for
+#   what faculties did "given the climate", not for any written law.
+#
+# Dates are approximate and simplified: Baden admitted women to matriculate in
+# 1900, Saxony in 1906, Prussia in 1908; women could habilitate from 1920.
+# Jews were formally barred from most professorships before 1848 in practice,
+# legally emancipated in the North German Confederation in 1869, and still
+# rarely appointed to full chairs without baptism.
+
+exclusion_rules:
+  - id: women_matriculation
+    description: Women may not matriculate.
+    who: {sex: [female]}
+    blocks: enrollment
+    until: {default: 1908, baden: 1900, saxony: 1906}
+    petition:
+      label: Petition the faculty to let her audit
+      prestige: 15
+      stat: respectability
+      difficulty: 12
+
+  - id: women_habilitation
+    description: Women may not habilitate or hold a chair.
+    who: {sex: [female]}
+    blocks: posts
+    until: {default: 1920}
+    petition:
+      label: Petition the ministry for an exception
+      prestige: 30
+      stat: respectability
+      difficulty: 16
+
+  - id: jewish_professors
+    description: Faculties rarely appoint unbaptized Jews, above all to full chairs.
+    who: {religion: [jewish]}
+    penalties:
+      - {until: 1847, ordinarius: 80, extraordinarius: 30}
+      - {until: 1869, ordinarius: 50, extraordinarius: 20}
+      - {until: 9999, ordinarius: 30, extraordinarius: 10}

@@ -2,11 +2,13 @@
 
 polities:
   # generosity: how much the state gives (funding growth, catch-up chairs).
-  - {id: hanover, name: Kingdom of Hanover, generosity: 1.0}
-  - {id: prussia, name: Kingdom of Prussia, generosity: 1.3}
-  - {id: baden, name: Grand Duchy of Baden, generosity: 1.1}
-  - {id: saxony, name: Kingdom of Saxony, generosity: 1.0}
-  - {id: hesse_kassel, name: Electorate of Hesse, generosity: 0.8}
+  # ministry_activism: how often its ministry overrides a faculty's choice of professor.
+  # favored_ideologies: whom that ministry likes to appoint.
+  - {id: hanover, name: Kingdom of Hanover, generosity: 1.0, ministry_activism: 1.0, favored_ideologies: [conservative]}
+  - {id: prussia, name: Kingdom of Prussia, generosity: 1.3, ministry_activism: 1.5, favored_ideologies: [state_reformer, conservative]}
+  - {id: baden, name: Grand Duchy of Baden, generosity: 1.1, ministry_activism: 0.8, favored_ideologies: [liberal]}
+  - {id: saxony, name: Kingdom of Saxony, generosity: 1.0, ministry_activism: 1.0, favored_ideologies: [conservative]}
+  - {id: hesse_kassel, name: Electorate of Hesse, generosity: 0.8, ministry_activism: 1.2, favored_ideologies: [conservative]}
 
 # Registered confession, i.e. what the state sees.
 religions: [protestant, catholic, jewish]

@@ -14,9 +14,11 @@ from ..characters import generate_character
 from ..content import Content
 from ..decisions import open_decision, register_resolver
 from ..model import ActionType, Character, DecisionOption, GameState, Position
+from . import rules
 from .lineage import current_students
 
 RECRUIT = "recruit"
+PETITION_PREFIX = "petition:"
 DONE_OPTION = "__done__"
 
 
@@ -39,12 +41,14 @@ def _make_candidate(state: GameState, content: Content, uni_id: str, disc_id: st
     rng = state.rng
     sb = content.balance.students
     age = rng.randint(sb.age_min, sb.age_max)
+    sex = "female" if rng.bernoulli(rules.female_candidate_chance(content, state.date.year)) else "male"
     c = generate_character(
         state, content,
         university=content.universities[uni_id],
         discipline_id=disc_id,
         position=Position.NONE,
         birth_year=state.date.year - age,
+        sex=sex,
     )
     for stat, off in sorted(sb.stat_offsets.items()):
         c.stats_true.set(stat, c.stats_true.get(stat) + off)
@@ -142,6 +146,20 @@ def open_recruitment(state: GameState, content: Content) -> None:
     for cid in ids:
         cand = state.characters[cid]
         affordable = cand.self_funded or p.money >= stipend
+        rule = rules.blocking_rule(state, content, cand, "enrollment", p.university_id)
+        if rule is not None and rule.petition is not None:
+            pet = rule.petition
+            ok = affordable and p.prestige >= pet.prestige
+            options.append(DecisionOption(
+                id=f"{PETITION_PREFIX}{cid}",
+                label=f"{candidate_label(state, content, cand)} · {rule.description} "
+                      f"{pet.label} ({pet.prestige:.0f} prestige; {pet.stat.capitalize()} check)",
+                enabled=ok,
+                locked_reason=None if ok else (
+                    f"needs {pet.prestige:.0f} prestige" if affordable else f"you can't afford a stipend (need {stipend:,.0f} ℳ in hand)"
+                ),
+            ))
+            continue
         options.append(DecisionOption(
             id=cid,
             label=candidate_label(state, content, cand),
@@ -162,10 +180,26 @@ def open_recruitment(state: GameState, content: Content) -> None:
 def _resolve_recruit(state: GameState, content: Content, d, option_id: str) -> None:
     if option_id == DONE_OPTION:
         return
-    cand = state.characters[option_id]
+    petition = option_id.startswith(PETITION_PREFIX)
+    cand = state.characters[option_id.removeprefix(PETITION_PREFIX)]
     if cand.position != Position.NONE or cand.advisor_ids:
         return  # already taken
-    enroll(state, content, cand, state.player)
+    p = state.player
+    if petition:
+        rule = rules.blocking_rule(state, content, cand, "enrollment", p.university_id)
+        if rule is not None and rule.petition is not None:
+            if not rules.petition_succeeds(state, p, rule.petition):
+                state.add_log(f"{p.name}'s petition for {cand.name} to audit is refused.", kind="petition",
+                              character_ids=[p.id, cand.id])
+                pool = state.recruitment_pools.get(pool_key(p.university_id, p.discipline_id), [])
+                if cand.id in pool:
+                    pool.remove(cand.id)  # she goes elsewhere: Zurich admits women
+                open_recruitment(state, content)
+                return
+            state.add_log(f"{p.name}'s petition succeeds: {cand.name} may attend lectures as an auditor.",
+                          kind="petition", character_ids=[p.id, cand.id])
+    enroll(state, content, cand, p)
+    cand.chosen_by_player = True
     open_recruitment(state, content)  # take another?
 
 
@@ -194,11 +228,17 @@ def npc_recruitment(state: GameState, content: Content) -> None:
             continue
         pool = [state.characters[c] for c in state.recruitment_pools.get(pool_key(prof.university_id, prof.discipline_id), [])]
         stipend = content.economy.student_stipend
-        pool = [c for c in pool if c.position == Position.NONE and (c.self_funded or prof.money >= stipend)]
+        pool = [
+            c for c in pool
+            if c.position == Position.NONE and (c.self_funded or prof.money >= stipend)
+            and rules.blocking_rule(state, content, c, "enrollment", prof.university_id) is None
+        ]
         if not pool:
             continue
-        # NPCs read the same noisy signals the player does (exam, and the letter at face value).
-        best = max(pool, key=lambda c: (c.exam["insight"] + c.exam["rigor"] + c.letter["insight"] + c.letter["rigor"], c.id))
+        # NPCs read the same noisy signals the player does (exam, and the letter at face value), through their prejudices.
+        best = max(pool, key=lambda c: (
+            c.exam["insight"] + c.exam["rigor"] + c.letter["insight"] + c.letter["rigor"]
+            + 2 * rules.estimate_bias(content, prof, c), c.id))
         enroll(state, content, best, prof)
 
 
@@ -240,17 +280,24 @@ def graduation(state: GameState, content: Content) -> None:
             continue
         terms = now - s.enrolled_term
         if terms >= sb.min_terms and s.id in published_authors:
-            s.position = Position.PRIVATDOZENT
             s.doctorate_term = now
             if s.id != state.player_character_id:
                 s.allocation = dict(content.balance.default_allocation)
             _inherit_relationships(state, content, s)
             adv = state.characters[s.advisor_ids[0]] if s.advisor_ids else None
-            state.add_log(
-                f"{s.name} takes the doctorate{' under ' + adv.name if adv else ''} and becomes a Privatdozent.",
-                kind="graduation",
-                character_ids=[s.id, *s.advisor_ids],
-            )
+            barred = rules.blocking_rule(state, content, s, "posts", s.university_id)
+            under = f" under {adv.name}" if adv else ""
+            if barred is not None:
+                s.position = Position.NONE  # outside the universities, still researching, still in the lineage
+                state.add_log(
+                    f"{s.name} takes the doctorate{under}, but may not habilitate ({barred.description.rstrip('.').lower()}); "
+                    "the work goes on outside the universities.",
+                    kind="graduation", character_ids=[s.id, *s.advisor_ids],
+                )
+            else:
+                s.position = Position.PRIVATDOZENT
+                state.add_log(f"{s.name} takes the doctorate{under} and becomes a Privatdozent.",
+                              kind="graduation", character_ids=[s.id, *s.advisor_ids])
         elif terms >= sb.max_terms:
             leave_academia(state, s, "gives up the doctorate and leaves the university")
 

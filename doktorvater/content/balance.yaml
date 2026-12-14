@@ -239,6 +239,30 @@ appointments:                      # 08 "Chairs and appointments"
   funding_growth: 0.005             # yearly, x the state's generosity...
   funding_prestige_growth: 0.005    # ...plus this per 100 points of average discipline prestige
 
+events:
+  max_random_per_term: 1
+  investment_per_month_advised: 0.25
+  investment_chosen: 2.0
+  investment_played: 3.0
+  investment_friend: 1.0
+  investment_lineage: 0.5
+  looked_away_seconds: 2.0
+
+ideology:                          # 02 "Political ideology", "Cultural axis"
+  romantic_drift_per_month: 0.03   # x (advisor's axis - student's)
+  adopt_per_month: 0.02
+  adopt_min_affinity: 40
+  reaction_per_month: 0.01
+  reaction_max_affinity: 20
+  romantic_importance: 0.15        # Romantic leaps...
+  romantic_rigor: 1.5              # ...and errors
+
+exclusion:                         # the rules themselves are in rules.yaml
+  female_candidate_chance: {1810: 0.003, 1860: 0.01, 1880: 0.03, 1900: 0.06, 1914: 0.1}
+  ministry_imposition_chance: 0.04
+  ministry_favored_ideology_bonus: 20
+  conversion_affinity_cost: 15
+
 student_allocation:
   research: 0.9
   cultivate: 0.1

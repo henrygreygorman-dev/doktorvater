@@ -57,7 +57,9 @@ def character_panel(view: PlayerView) -> Group:
     header.append(f"{p.position.value.capitalize()} of {p.discipline_id.capitalize()}, ")
     header.append(f"{uni.name if uni else 'no university'}\n")
     header.append(f"Age {p.age}{status} · {p.background.replace('_', ' ')} · {p.registered_religion}\n")
-    header.append(f"{p.ideology.replace('_', ' ').capitalize()}\n")
+    axis = p.romantic_axis
+    lean = "Romantic" if axis > 0.15 else "Rationalist" if axis < -0.15 else "between Romantic and Rationalist"
+    header.append(f"{p.ideology.replace('_', ' ').capitalize()} (conviction {p.conviction:.0%}) · {lean}\n")
     header.append("Traits: " + (", ".join(x.capitalize() for x in p.traits) or "—") + "\n")
 
     t = Table.grid(padding=(0, 1), expand=True)
@@ -195,13 +197,19 @@ def reckoning_text(view: PlayerView) -> Group | Text:
     head.append("The reckoning\n", style="bold underline")
     head.append(f"Lineage score as the world saw it: {r.lineage_score_estimated:.1f}   ")
     head.append(f"As it really was: {r.lineage_score_revealed:.1f}\n", style="bold")
+    head.append("Contribution and the ledger are never combined: the record keeps both.\n", style="dim italic")
     tree = Table(box=None, pad_edge=False, show_edge=False)
-    for col in ("Scholar", "Believed", "Real"):
-        tree.add_column(col, justify="left" if col == "Scholar" else "right")
+    tree.add_column("Scholar", justify="left", no_wrap=True)
+    tree.add_column("Believed", justify="right")
+    tree.add_column("Real", justify="right")
+    tree.add_column("The ledger", justify="left", ratio=1)
+    consequences: list[tuple[str, object]] = []
     for n in r.lineage:
         style = "green" if n.revealed_contribution > n.estimated_contribution * 1.25 + 0.1 else (
             "red" if n.revealed_contribution < n.estimated_contribution * 0.75 - 0.1 else "")
-        tree.add_row("  " * n.depth + n.name, f"{n.estimated_contribution:.1f}", Text(f"{n.revealed_contribution:.1f}", style=style))
+        tree.add_row("  " * n.depth + n.name, f"{n.estimated_contribution:.1f}",
+                     Text(f"{n.revealed_contribution:.1f}", style=style), ledger_cell(n.ledger))
+        consequences += [(n.name, e) for e in n.ledger if e.kind in ("consequence", "accomplishment")]
 
     def flist(title: str, items, style: str) -> Text:
         t = Text()
@@ -213,13 +221,32 @@ def reckoning_text(view: PlayerView) -> Group | Text:
                      f"believed {f.importance_estimate:.1f}, confidence {f.confidence:.0%})\n")
         return t
 
+    later = Text()
+    if consequences:
+        later.append("\nWhat the work became in other hands\n", style="bold")
+        for name, e in consequences:
+            later.append(f"  {name}: {e.text}\n")
     return Group(
         head,
         tree,
+        later,
         flist("Sound work the world threw out (credit lost):", r.wrongly_refuted, "green"),
         flist("Errors the world still believes:", r.undetected_errors, "red"),
         flist("Your lineage's errors:", [f for f in r.lineage_findings if not f.sound], "red"),
     )
+
+def ledger_cell(entries) -> Text:
+    """Acts and knowing contributions in full; omissions smaller (dim). Consequences are listed apart."""
+    t = Text()
+    for e in entries:
+        if e.kind in ("consequence", "accomplishment"):
+            continue
+        style = "dim" if e.kind == "omission" else "bold"
+        who = f" ({', '.join(e.affected[:4])}{'…' if len(e.affected) > 4 else ''})" if e.affected else ""
+        t.append(f"{e.text}{who}\n", style=style)
+    t.rstrip()
+    return t
+
 
 def friendship_text(f: float) -> str:
     if f >= 40:

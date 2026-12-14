@@ -13,7 +13,7 @@ import copy
 import hashlib
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -278,6 +278,33 @@ class AppointmentsBalance(C):
     funding_prestige_growth: float  # extra yearly growth per 100 points of average discipline prestige
 
 
+class EventsBalance(C):
+    max_random_per_term: int  # player-facing random events per term (scheduled and hook events aren't capped)
+    investment_per_month_advised: float  # shattering targets: weight per month the player advised them
+    investment_chosen: float  # x if the player chose them as a student
+    investment_played: float  # x if the player has played them
+    investment_friend: float  # per 40 points of friendship with the player
+    investment_lineage: float  # base weight for any lineage member
+    looked_away_seconds: float  # the UI records a shattering screen dismissed faster than this
+
+
+class IdeologyBalance(C):
+    romantic_drift_per_month: float  # student's axis moves toward the advisor's, per month advised
+    adopt_per_month: float  # chance per month advised that a loyal student takes the advisor's ideology
+    adopt_min_affinity: float
+    reaction_per_month: float  # chance per month that an estranged student turns to an opposed ideology
+    reaction_max_affinity: float
+    romantic_importance: float  # finding importance x (1 + this x axis)
+    romantic_rigor: float  # effective Rigor - this x axis when a finding is made
+
+
+class ExclusionBalance(C):
+    female_candidate_chance: dict[int, float]  # by year, interpolated
+    ministry_imposition_chance: float  # per vacancy, x the polity's activism (x2 in the Althoff era)
+    ministry_favored_ideology_bonus: float
+    conversion_affinity_cost: float  # with family: friendship with Jewish colleagues
+
+
 class Balance(C):
     stats: StatGenBalance
     aging: AgingBalance
@@ -299,6 +326,9 @@ class Balance(C):
     relationships: RelationshipsBalance
     correspondence: CorrespondenceBalance
     appointments: AppointmentsBalance
+    events: EventsBalance
+    ideology: IdeologyBalance
+    exclusion: ExclusionBalance
     default_allocation: dict[ActionType, float]
     student_allocation: dict[ActionType, float]
 
@@ -377,6 +407,8 @@ class Polity(C):
     id: str
     name: str
     generosity: float = 1.0  # how much the state gives: funding growth and catch-up chairs
+    ministry_activism: float = 1.0  # how often the ministry overrides a faculty's choice
+    favored_ideologies: list[str] = []  # whom the ministry likes to appoint
 
 
 class UniversityDef(C):
@@ -411,6 +443,15 @@ class Background(C):
         return self
 
 
+class Bigotry(C):
+    """What a prejudice does (01 "Tone", 05 "Bigotry as a relationship mechanic")."""
+
+    against: dict[str, list[str]]  # character filter, e.g. {origin: [german_jewish]}
+    estimate_bias: float = 0.0  # added to what this character perceives of their Insight
+    vote_penalty: float = 0.0  # against them, when this character sits on a faculty
+    colleague_drift: float = 0.0  # yearly friendship change with them at the same university
+
+
 class Trait(C):
     id: str
     name: str
@@ -418,6 +459,94 @@ class Trait(C):
     rare: bool = False
     hidden_chance: float = 0.0  # chance the trait starts hidden
     description: str = ""
+    independent_chance: float = 0.0  # rolled on its own, outside the 2-3 personality traits
+    excluded_origins: list[str] = []
+    bigotry: Bigotry | None = None
+
+
+class RulePenalty(C):
+    until: int  # last year this applies
+    ordinarius: float = 0.0
+    extraordinarius: float = 0.0
+
+
+class Petition(C):
+    label: str
+    prestige: float
+    stat: str
+    difficulty: float
+
+
+class ExclusionRule(C):
+    """Who may not do what, where and until when. Content, not code (08 "Exclusion rules")."""
+
+    id: str
+    description: str
+    who: dict[str, list[str]]  # character filter: sex, religion, origin
+    blocks: Literal["enrollment", "posts", "none"] = "none"
+    from_year: int = 0
+    until: dict[str, int] = Field(default_factory=dict)  # polity id or "default" -> last year it applies
+    penalties: list[RulePenalty] = []  # informal: subtracted from a candidate's standing, by period
+    petition: Petition | None = None
+
+
+EFFECT_TYPES = frozenset({
+    "prestige", "favor", "influence", "money", "stat", "conviction", "romantic", "ideology", "affinity",
+    "students_affinity", "friendship", "trait", "dismiss", "die", "leave_academia", "flag", "ledger", "log",
+    "check", "chance", "set_polity", "convert", "appoint", "lobby", "change_advisor", "vindicate", "if_sound",
+    "notice", "mark",
+})
+
+
+class EventTrigger(C):
+    years: tuple[int, int] | None = None  # inclusive window
+    terms: list[str] | None = None  # winter, summer, vacation
+    chance: float = 1.0  # per eligible term
+    once: bool = True
+    once_per_target: bool = False  # once per target character instead of once per game
+    cooldown_years: int = 0
+    hook: str | None = None  # fired by a system: near_tie, refutation, death, ministry_imposes, vacancy_candidate
+
+
+class RoleDef(C):
+    select: str
+    where: dict[str, Any] = Field(default_factory=dict)
+    of: str | None = None  # for select: advisor_of
+    weight: Literal["uniform", "investment", "prestige"] = "uniform"
+
+
+class EventOptionDef(C):
+    id: str
+    label: str
+    requires: dict[str, Any] = Field(default_factory=dict)  # stats, traits, prestige, money, favor
+    effects: list[dict[str, Any]] = []
+    npc_weight: float = 1.0
+    npc_mods: dict[str, float] = Field(default_factory=dict)  # "ideology:liberal": 3, "conviction": 2, ...
+
+
+class EventDef(C):
+    id: str
+    title: str
+    text: str
+    trigger: EventTrigger
+    roles: dict[str, RoleDef] = Field(default_factory=dict)  # chosen in order; any empty role cancels the event
+    target: str = "player"  # "player", a role (who faces the choice), or "none" (a world event)
+    conditions: list[dict[str, Any]] = []
+    effects: list[dict[str, Any]] = []  # applied when the event fires
+    options: list[EventOptionDef] = []
+    npcs: RoleDef | None = None  # everyone matching faces the same choice, decided by npc weights
+    npc_effects: list[dict[str, Any]] = []  # applied to every npc matching ``npcs`` (when there are no options)
+    shattering: bool = False
+    notice: bool = False  # tell the player (a dismissable notice) when there are no options
+
+
+def _check_effects(effects: list[dict[str, Any]], where: str, errors: list[str]) -> None:
+    for e in effects:
+        t = e.get("type")
+        if t not in EFFECT_TYPES:
+            errors.append(f"{where}: unknown effect type {t!r}")
+        for branch in ("then", "else"):
+            _check_effects(e.get(branch, []), where, errors)
 
 
 class NameGroup(C):
@@ -475,6 +604,8 @@ class Content(C):
     religions: list[str]
     ideologies: dict[str, Ideology]
     programs: dict[str, ProgramDef]
+    events: dict[str, EventDef] = Field(default_factory=dict)
+    exclusion_rules: list[ExclusionRule] = []
     fingerprint: str = ""
 
     def problem_def(self, problem_id: str) -> tuple[ProgramDef, ProblemDef] | None:
@@ -534,6 +665,24 @@ class Content(C):
             for r in b.religions or []:
                 if r not in self.religions:
                     errors.append(f"background {b.id}: unknown religion {r}")
+        for ev in self.events.values():
+            _check_effects(ev.effects, f"event {ev.id}", errors)
+            _check_effects(ev.npc_effects, f"event {ev.id}", errors)
+            for o in ev.options:
+                _check_effects(o.effects, f"event {ev.id} option {o.id}", errors)
+            if ev.target not in ("player", "none") and ev.target not in ev.roles:
+                errors.append(f"event {ev.id}: target {ev.target} is not a role")
+            if ev.shattering and ev.options:
+                errors.append(f"event {ev.id}: shattering events have no options")
+            if ev.trigger.terms:
+                for t in ev.trigger.terms:
+                    if t not in ("winter", "summer", "vacation"):
+                        errors.append(f"event {ev.id}: unknown term {t}")
+        for t in self.traits.values():
+            if t.bigotry is not None:
+                for k in t.bigotry.against:
+                    if k not in ("sex", "religion", "origin"):
+                        errors.append(f"trait {t.id}: bigotry filter on unknown field {k}")
         alloc = self.balance.default_allocation
         if abs(sum(alloc.values()) - 1.0) > 1e-9:
             errors.append("balance.default_allocation must sum to 1")
@@ -605,6 +754,8 @@ def load_raw_content(content_dir: Path = DEFAULT_CONTENT_DIR) -> dict[str, Any]:
         "traits": _index(_read_yaml(d / "traits.yaml"), "trait"),
         "name_groups": _index(_read_yaml(d / "names.yaml"), "name group"),
         "programs": _index(_read_yaml(d / "programs.yaml"), "program"),
+        "events": _index(_read_yaml(d / "events.yaml"), "event"),
+        "exclusion_rules": _read_yaml(d / "rules.yaml")["exclusion_rules"],
     }
 
 

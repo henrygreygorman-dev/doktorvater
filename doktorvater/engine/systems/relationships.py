@@ -15,6 +15,7 @@ import itertools
 
 from ..content import Content
 from ..model import ActionType, Character, GameState, Position, relationship_key
+from . import rules
 from .budget import TermBudget
 
 ACADEMIC = (Position.PRIVATDOZENT, Position.EXTRAORDINARIUS, Position.ORDINARIUS, Position.EMERITUS)
@@ -81,6 +82,8 @@ def year_end(state: GameState, content: Content) -> None:
                 d = rb.opposed_ideology_drift
             else:
                 d = rb.familiarity_drift
+            d += sum(x.colleague_drift for x in rules.bigotry(content, a, b))
+            d += sum(x.colleague_drift for x in rules.bigotry(content, b, a))
             change(state, a.id, b.id, d)
     for key in sorted(state.relationships):
         a_id, b_id = key.split("|")

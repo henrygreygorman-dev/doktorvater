@@ -1,0 +1,885 @@
+# Events (07, 08 "Ledger and shattering events"). The engine is in
+# engine/systems/events.py; this file is the content.
+#
+# Tone (01): institutional verbs only (sign, recommend, protest, stay silent);
+# no abusive text; no moral commentary; ledger entries short and factual.
+# Real places, institutions and events; the characters are the game's own.
+#
+# trigger:   years [from, to], terms [winter|summer|vacation], chance per term,
+#            once (default true) / once_per_target / cooldown_years, or hook:
+#            near_tie | refutation | death | ministry_imposes | vacancy_candidate
+# roles:     name -> {select, where, of, weight}. Selectors: player, player_student,
+#            lineage, invested, academic, any, colleague, faculty_member, rival,
+#            advisor_of, students_of, lineage_finding. weight: uniform | investment | prestige
+# target:    player | a role | none (a world event)
+# npcs:      a role-like selector; everyone matching faces the options and
+#            chooses by temperament (npc_weight x npc_mods), or gets npc_effects
+# effects:   see content.EFFECT_TYPES; `role` defaults to the target; `where`
+#            gates an effect on its role; `scale` multiplies amount by
+#            conviction | low_conviction | a number in the hook data
+# text:      {role}, {role_university}, {role_age}, {role_he/his/him/He/His},
+#            {finding}, {finding_authors}, {year}, data keys like {chair}, {university_name}
+
+# --- Göttingen, 1837 -----------------------------------------------------------------------------
+
+- id: goettingen_seven
+  title: The Göttingen Seven
+  trigger: {years: [1837, 1837], terms: [vacation]}
+  conditions:
+    - {role: player, university: [goettingen], position: [privatdozent, extraordinarius, ordinarius]}
+  text: >
+    King Ernest Augustus has set aside the constitution of 1833, to which every professor at
+    Göttingen swore an oath. Seven of your colleagues, among them the brothers Grimm, have written
+    a protest to the university's curator. They ask whether you will add your name. Those who sign
+    can expect to be dismissed.
+  npcs: {select: academic, where: {university: [goettingen], position: [extraordinarius, ordinarius]}}
+  options:
+    - id: sign
+      label: Add your name to the protest
+      npc_weight: 0.12
+      npc_mods: {"ideology:liberal": 4, "trait:courageous": 3, conviction: 2, "trait:cautious": 0.3}
+      effects:
+        - {type: prestige, amount: 25}
+        - {type: conviction, amount: 0.1}
+        - {type: friendship, amount: 15, with: {select: academic, where: {ideology: [liberal]}}}
+        - {type: students_affinity, amount: 3, by_ideology: {liberal: 10, conservative: -5}}
+        - type: chance
+          p: 0.8
+          then:
+            - {type: dismiss, text: "{target} is dismissed from Göttingen for signing the protest."}
+    - id: abstain
+      label: Stay silent, and keep your post
+      npc_weight: 1
+      npc_mods: {"ideology:conservative": 2, "trait:cautious": 2, low_conviction: 1}
+      effects:
+        - {type: students_affinity, amount: 0, by_ideology: {liberal: -8}}
+        - {type: stat, stat: sitzfleisch, amount: -1.5, scale: conviction, terms: 3}
+        - {type: ledger, kind: omission, text: "Did not sign the protest of the Göttingen Seven, {year}."}
+
+- id: goettingen_seven_news
+  title: The Göttingen Seven
+  trigger: {years: [1837, 1837], terms: [vacation]}
+  target: none
+  conditions:
+    - {player_alive: true}
+  text: >
+    Seven Göttingen professors have protested the King of Hanover's repeal of the constitution.
+    They are dismissed; three are expelled from the kingdom. Their names are in every newspaper
+    in Germany.
+  npcs: {select: academic, where: {university: [goettingen], position: [extraordinarius, ordinarius], same_university_as_player: false}}
+  options:
+    - id: sign
+      label: sign
+      npc_weight: 0.12
+      npc_mods: {"ideology:liberal": 4, "trait:courageous": 3, conviction: 2, "trait:cautious": 0.3}
+      effects:
+        - {type: prestige, amount: 25}
+        - {type: dismiss, text: "{target} is dismissed from Göttingen for signing the protest."}
+    - id: abstain
+      label: abstain
+      npc_weight: 1
+      npc_mods: {"ideology:conservative": 2, "trait:cautious": 2, low_conviction: 1}
+      effects:
+        - {type: ledger, kind: omission, text: "Did not sign the protest of the Göttingen Seven, {year}."}
+
+# --- 1848-49 -------------------------------------------------------------------------------------------
+
+- id: revolution_1848
+  title: Spring 1848
+  trigger: {years: [1848, 1848], terms: [summer]}
+  conditions:
+    - {player_academic: true}
+  text: >
+    Revolution has come to Paris, Vienna and Berlin. Kings are granting constitutions; a parliament
+    is gathering in Frankfurt's Paulskirche, and professors are being elected to it. Your faculty is
+    drafting addresses, some for a constitution, some of loyalty to the crown, and colleagues want
+    to know where you stand.
+  npcs: {select: academic, where: {position: [privatdozent, extraordinarius, ordinarius]}}
+  options:
+    - id: liberal
+      label: Sign the address for a constitution, and stand for the Frankfurt Parliament
+      npc_weight: 0.6
+      npc_mods: {"ideology:liberal": 4, "trait:courageous": 2, conviction: 1.5, "trait:cautious": 0.4}
+      effects:
+        - {type: mark, add: sided_liberal_1848}
+        - {type: prestige, amount: 10}
+        - {type: stat, stat: inspiration, amount: 1}
+        - {type: stat, stat: inspiration, amount: 1, where: {ideology: [liberal]}}
+        - {type: friendship, amount: 10, with: {select: academic, where: {ideology: [liberal]}}}
+        - {type: friendship, amount: -10, with: {select: academic, where: {ideology: [conservative]}}}
+        - {type: students_affinity, amount: 0, by_ideology: {liberal: 8, conservative: -6}}
+    - id: loyal
+      label: Sign the loyal address to the crown
+      npc_weight: 0.6
+      npc_mods: {"ideology:conservative": 4, "ideology:political_catholic": 1.5, "ideology:liberal": 0.2}
+      effects:
+        - {type: mark, add: sided_crown_1848}
+        - {type: influence, amount: 8}
+        - {type: friendship, amount: 10, with: {select: academic, where: {ideology: [conservative]}}}
+        - {type: friendship, amount: -10, with: {select: academic, where: {ideology: [liberal]}}}
+        - {type: students_affinity, amount: 0, by_ideology: {liberal: -8, conservative: 4}}
+    - id: quiet
+      label: Keep your head down and your lectures going
+      npc_weight: 1
+      npc_mods: {"trait:cautious": 2, low_conviction: 1.5, "trait:solitary": 1.5}
+      effects:
+        - {type: stat, stat: sitzfleisch, amount: -1, scale: conviction, terms: 2}
+
+- id: barricades_berlin_1848
+  title: The eighteenth of March
+  shattering: true
+  trigger: {years: [1848, 1848], terms: [summer], chance: 0.35}
+  roles:
+    victim: {select: invested, weight: investment, where: {university: [berlin], sex: [male], max_age: 30, position: [student, privatdozent]}}
+    mourner: {select: advisor_of, of: victim}
+  text: >
+    On the night of the eighteenth of March, {victim} was among the students at the barricades
+    in Berlin. {victim_He} was shot there and died before morning, aged {victim_age}.
+  effects:
+    - {type: die, role: victim, cause: "was shot on the barricades in Berlin"}
+    - {type: stat, role: mourner, stat: sitzfleisch, amount: -2, terms: 4}
+
+- id: uprisings_1849
+  title: May 1849
+  shattering: true
+  trigger: {years: [1849, 1849], terms: [summer], chance: 0.3}
+  roles:
+    victim: {select: invested, weight: investment, where: {university: [leipzig, heidelberg], sex: [male], max_age: 32, position: [student, privatdozent]}}
+    mourner: {select: advisor_of, of: victim}
+  text: >
+    When the constitution the Frankfurt Parliament wrote was refused, the risings began again:
+    in Dresden in May, in Baden through the summer. {victim} went to fight for it. {victim_He} was
+    killed in the fighting, aged {victim_age}.
+  effects:
+    - {type: die, role: victim, cause: "was killed in the risings of 1849"}
+    - {type: stat, role: mourner, stat: sitzfleisch, amount: -2, terms: 4}
+
+- id: reaction_1849
+  title: The reaction
+  trigger: {years: [1849, 1849], terms: [vacation]}
+  target: none
+  text: >
+    The Frankfurt Parliament is dispersed and the risings put down. Ministries are going through
+    the lists of those who spoke for the revolution.
+  npcs: {select: academic, where: {mark: sided_liberal_1848, polity: [baden, saxony, prussia, hesse_kassel], is_player: false}}
+  npc_effects:
+    - type: chance
+      p: 0.12
+      then:
+        - {type: dismiss, text: "{target} is dismissed in the reaction after 1849."}
+
+- id: reaction_1849_player
+  title: The reaction
+  trigger: {years: [1849, 1849], terms: [vacation]}
+  conditions:
+    - {role: player, mark: sided_liberal_1848}
+  text: >
+    The ministry is investigating professors who supported the revolution, and your name is on its
+    list. A recantation would settle the matter.
+  options:
+    - id: recant
+      label: Publish a recantation
+      effects:
+        - {type: influence, amount: 5}
+        - {type: conviction, amount: -0.2}
+        - {type: students_affinity, amount: 0, by_ideology: {liberal: -10}}
+    - id: stand
+      label: Stand by what you signed
+      effects:
+        - {type: conviction, amount: 0.1}
+        - {type: prestige, amount: 5}
+        - type: check
+          stat: respectability
+          difficulty: 12
+          else:
+            - {type: dismiss, text: "{target} is dismissed for refusing to recant."}
+
+# --- 1866-1872 -----------------------------------------------------------------------------------------
+
+- id: annexation_1866
+  title: Prussia annexes Hanover and Hesse
+  trigger: {years: [1866, 1866], terms: [vacation]}
+  target: none
+  text: >
+    After the war of 1866, Prussia annexes the Kingdom of Hanover and the Electorate of Hesse.
+    Göttingen and Marburg are Prussian universities now, answering to the ministry in Berlin.
+  effects:
+    - {type: set_polity, university: goettingen, polity: prussia}
+    - {type: set_polity, university: marburg, polity: prussia}
+
+- id: annexation_1866_choice
+  title: A new ministry
+  trigger: {years: [1866, 1866], terms: [vacation]}
+  conditions:
+    - {role: player, university: [goettingen, marburg], position: [privatdozent, extraordinarius, ordinarius]}
+  text: >
+    The connections you had at court in Hanover or Kassel are worth nothing now. The Prussian
+    ministry is sizing up its new professors; some of your colleagues still wear the Guelph colors.
+  options:
+    - id: welcome
+      label: Welcome the new order and write to Berlin
+      npc_mods: {"ideology:state_reformer": 3, "ideology:liberal": 2}
+      effects:
+        - {type: influence, multiply: 0}
+        - {type: influence, amount: 8}
+        - {type: friendship, amount: -5, with: {select: colleague, where: {ideology: [conservative]}}}
+    - id: loyal
+      label: Stay loyal to the old house
+      npc_mods: {"ideology:conservative": 3}
+      effects:
+        - {type: influence, multiply: 0}
+        - {type: conviction, amount: 0.1}
+        - {type: friendship, amount: 8, with: {select: colleague, where: {ideology: [conservative]}}}
+    - id: quiet
+      label: Say nothing and keep working
+      npc_mods: {"trait:cautious": 2}
+      effects:
+        - {type: influence, multiply: 0.5}
+
+- id: war_1870
+  title: War with France
+  trigger: {years: [1870, 1870], terms: [summer]}
+  conditions:
+    - {player_academic: true}
+  text: >
+    France has declared war. Students are volunteering by the hundred; lecture halls are half
+    empty. The professors of your university are circulating a patriotic address to the king,
+    and want every name on it.
+  npcs: {select: academic, where: {position: [extraordinarius, ordinarius]}}
+  options:
+    - id: sign
+      label: Sign the address
+      npc_weight: 2
+      npc_mods: {"ideology:conservative": 2, "ideology:state_reformer": 2, "ideology:liberal": 1.5}
+      effects:
+        - {type: stat, stat: respectability, amount: 1}
+        - {type: influence, amount: 3}
+    - id: decline
+      label: Decline to sign
+      npc_weight: 0.2
+      npc_mods: {"trait:courageous": 2, "ideology:political_catholic": 2}
+      effects:
+        - {type: friendship, amount: -8, with: {select: colleague}}
+        - {type: conviction, amount: 0.05}
+    - id: quiet
+      label: Be too busy to be found
+      npc_weight: 0.5
+      npc_mods: {"trait:solitary": 2}
+      effects: []
+
+- id: fallen_1870
+  title: Gravelotte
+  shattering: true
+  trigger: {years: [1870, 1870], terms: [vacation], chance: 0.5}
+  roles:
+    victim: {select: invested, weight: investment, where: {sex: [male], min_age: 18, max_age: 32, not_origin: [swiss, dutch, scandinavian, polish], position: [student, privatdozent, none]}}
+    mourner: {select: advisor_of, of: victim}
+  text: >
+    {victim} volunteered in July. {victim_He} was killed at Gravelotte on the eighteenth of August,
+    aged {victim_age}. A letter from {victim_his} company commander arrived three weeks later.
+  effects:
+    - {type: die, role: victim, cause: "was killed at Gravelotte"}
+    - {type: stat, role: mourner, stat: sitzfleisch, amount: -2, terms: 4}
+    - {type: stat, role: player, stat: sitzfleisch, amount: -1, terms: 3}
+
+- id: unification_1871
+  title: The German Empire
+  trigger: {years: [1871, 1871], terms: [winter]}
+  target: none
+  text: >
+    In the Hall of Mirrors at Versailles, the King of Prussia has been proclaimed German Emperor.
+    The universities are German universities now, whatever state pays for them.
+  effects:
+    - {type: notice, text: "The German Empire is proclaimed at Versailles, January 1871."}
+
+- id: kulturkampf_1872
+  title: The Kulturkampf
+  trigger: {years: [1872, 1872], terms: [summer]}
+  target: none
+  text: >
+    The Reichstag has banned the Jesuits. In Prussia, the state and the Catholic Church are at war
+    over schools, seminaries and appointments, and Catholic professors are watched.
+  npcs: {select: academic, where: {religion: [catholic], polity: [prussia]}}
+  npc_effects:
+    - {type: stat, stat: respectability, amount: -1}
+    - type: chance
+      p: 0.3
+      then:
+        - {type: ideology, to: political_catholic}
+
+- id: kulturkampf_1872_player
+  title: The Kulturkampf
+  trigger: {years: [1872, 1872], terms: [summer]}
+  conditions:
+    - {role: player, religion: [catholic], polity: [prussia]}
+  text: >
+    The Jesuits are banned and the ministry wants Catholic professors to show which side they are on.
+    A declaration of loyalty to the state is going round; so is a protest.
+  options:
+    - id: protest
+      label: Sign the Catholic protest
+      npc_mods: {"ideology:political_catholic": 4, conviction: 2}
+      effects:
+        - {type: influence, amount: -5}
+        - {type: conviction, amount: 0.1}
+        - {type: friendship, amount: 10, with: {select: academic, where: {religion: [catholic]}}}
+    - id: loyal
+      label: Sign the declaration of loyalty
+      npc_mods: {"ideology:state_reformer": 3, "ideology:liberal": 2}
+      effects:
+        - {type: influence, amount: 4}
+        - {type: friendship, amount: -10, with: {select: academic, where: {ideology: [political_catholic]}}}
+    - id: quiet
+      label: Sign nothing
+      npc_mods: {"trait:cautious": 2}
+      effects:
+        - {type: stat, stat: respectability, amount: -1}
+
+# --- 1879-80 ----------------------------------------------------------------------------------------------------
+
+- id: antisemitism_dispute_1880
+  title: The Berlin antisemitism dispute
+  trigger: {years: [1880, 1880], terms: [vacation]}
+  conditions:
+    - {player_academic: true}
+  text: >
+    In the Preußische Jahrbücher the historian Heinrich von Treitschke has lent a professor's
+    authority to the agitation against Germany's Jews. Theodor Mommsen has answered him, and
+    seventy-five notables have published a declaration against the agitation. Colleagues are
+    being asked to put their names to one side or the other.
+  npcs: {select: academic, where: {position: [privatdozent, extraordinarius, ordinarius, emeritus]}}
+  options:
+    - id: declaration
+      label: Sign the notables' declaration against the agitation
+      npc_weight: 0.3
+      npc_mods: {"ideology:liberal": 3, "trait:courageous": 2, conviction: 1, "origin:german_jewish": 4, "trait:antisemite": 0}
+      effects:
+        - {type: conviction, amount: 0.05}
+        - {type: influence, amount: -3}
+        - {type: friendship, amount: 15, with: {select: academic, where: {origin: [german_jewish]}}}
+        - {type: friendship, amount: -10, with: {select: academic, where: {trait: antisemite}}}
+    - id: treitschke
+      label: Add your name in support of Treitschke
+      requires: {where: {not_origin: [german_jewish]}}
+      npc_weight: 0.1
+      npc_mods: {"trait:antisemite": 20, "ideology:conservative": 1.5, "ideology:liberal": 0.3, "trait:honest": 0.7}
+      effects:
+        - {type: influence, amount: 8}
+        - {type: friendship, amount: 10, with: {select: academic, where: {trait: antisemite}}}
+        - {type: friendship, amount: -40, with: {select: academic, where: {origin: [german_jewish]}}}
+        - {type: students_affinity, amount: -40, where: {origin: [german_jewish]}}
+        - type: ledger
+          kind: act
+          text: "Lent {target_his} name to the antisemitic agitation, {year}."
+          affected_select: {select: students_of, of: target, where: {origin: [german_jewish]}}
+    - id: quiet
+      label: Keep your head down
+      npc_weight: 1
+      npc_mods: {"trait:cautious": 2, low_conviction: 1.5, "origin:german_jewish": 0.5}
+      effects:
+        - {type: students_affinity, amount: -5, where: {origin: [german_jewish]}}
+        - {type: stat, stat: sitzfleisch, amount: -1, scale: conviction, terms: 2}
+        - type: ledger
+          kind: omission
+          text: "Kept {target_his} head down during the Berlin antisemitism dispute, {year}."
+          where: {not_origin: [german_jewish]}
+
+- id: career_baptism
+  title: Baptism
+  trigger: {chance: 0.4, once: false, once_per_target: true}
+  roles:
+    scholar: {select: academic, where: {religion: [jewish], position: [privatdozent, extraordinarius], is_player: false}}
+  target: scholar
+  text: "{scholar} considers baptism."
+  options:
+    - id: baptized
+      label: be baptized
+      npc_weight: 0.25
+      npc_mods: {"trait:ambitious": 2.5, low_conviction: 2, "trait:contented": 0.5}
+      effects:
+        - {type: convert, to: protestant}
+        - {type: friendship, amount: -15, with: {select: academic, where: {religion: [jewish]}}}
+        - {type: log, text: "{target} is baptized and joins the Protestant church."}
+        - {type: notice, where: {in_lineage: true}, text: "{target}, of your lineage, has been baptized. Some doors will open; some friendships will not survive it."}
+    - id: remain
+      label: remain
+      npc_weight: 1
+      npc_mods: {conviction: 2}
+      effects: []
+
+- id: career_baptism_player
+  title: A colleague's advice
+  trigger: {chance: 0.08, once: false, once_per_target: true}
+  conditions:
+    - {role: player, religion: [jewish], has_doctorate: true}
+  text: >
+    A colleague tells you plainly that the faculty would put you forward for a chair, were you
+    baptized. Many have taken that step. Others, your own family among them, would regard it
+    as a betrayal.
+  options:
+    - id: baptized
+      label: Be baptized
+      npc_mods: {"trait:ambitious": 2.5, low_conviction: 2}
+      effects:
+        - {type: convert, to: protestant}
+        - {type: friendship, amount: -15, with: {select: academic, where: {religion: [jewish]}}}
+    - id: remain
+      label: Remain as you are
+      npc_mods: {conviction: 2}
+      effects:
+        - {type: conviction, amount: 0.1}
+
+- id: frank_opinion
+  title: A letter in confidence
+  trigger: {hook: vacancy_candidate, chance: 0.6, once: false}
+  roles:
+    candidate: {select: lineage, where: {origin: [german_jewish]}}
+  text: >
+    The faculty at {university_name} writes in confidence. {candidate} is on its list for {chair},
+    and they would value your frank opinion. They add that, given the present climate, they must
+    think of the faculty's peace.
+  options:
+    - id: warm
+      label: Write a warm letter for {candidate}
+      npc_mods: {"trait:generous": 2, "trait:courageous": 2}
+      effects:
+        - {type: lobby, role: candidate, amount: 15}
+        - {type: affinity, role: candidate, amount: 5}
+    - id: climate
+      label: Write that, given the climate, {candidate} might not suit
+      npc_mods: {"trait:antisemite": 10, "trait:cautious": 1.5}
+      effects:
+        - {type: lobby, role: candidate, amount: -30}
+        - type: ledger
+          role: player
+          kind: omission
+          text: "Wrote that {candidate} might not suit {chair}, given the climate, {year}."
+          affected: [candidate]
+        - type: chance
+          p: 0.3
+          then:
+            - {type: affinity, role: candidate, amount: -30}
+            - {type: log, role: candidate, text: "{candidate} learns what {player} wrote to {university_name}."}
+    - id: decline
+      label: Decline to write
+      npc_mods: {"trait:solitary": 2}
+      effects:
+        - {type: lobby, role: candidate, amount: -5}
+
+# --- the institution ------------------------------------------------------------------------------------------
+
+- id: althoff_era
+  title: Althoff
+  trigger: {years: [1882, 1882], terms: [winter]}
+  target: none
+  text: >
+    Friedrich Althoff has taken charge of the universities in the Prussian ministry. He keeps
+    files on every professor, and faculties are learning that their lists are only advice.
+  effects:
+    - {type: flag, set: althoff_era}
+
+- id: althoff_era_ends
+  title: Althoff retires
+  trigger: {years: [1907, 1907], terms: [winter]}
+  target: none
+  text: Althoff has retired from the Prussian ministry.
+  effects:
+    - {type: flag, clear: althoff_era}
+
+- id: ministry_imposes_on_you
+  title: The ministry's candidate
+  trigger: {hook: ministry_imposes, once: false}
+  conditions:
+    - {role: imposed, is_player: true}
+  text: >
+    The ministry wants you for {chair}. The faculty had put {displaced} first; the minister has
+    overruled them.
+  options:
+    - id: accept
+      label: Accept the chair
+      npc_mods: {"trait:ambitious": 3}
+      effects:
+        - {type: appoint}
+        - {type: friendship, with_role: displaced, amount: -20}
+        - type: ledger
+          kind: omission
+          text: "Accepted {chair} from the ministry over the faculty's choice, {displaced}, {year}."
+          affected: [displaced]
+    - id: decline
+      label: Decline, and let the faculty's choice stand
+      npc_mods: {"trait:honest": 2, "trait:contented": 2}
+      effects:
+        - {type: appoint, role: displaced}
+        - {type: friendship, with_role: displaced, amount: 15}
+        - {type: stat, stat: respectability, amount: 1}
+
+- id: ministry_overrules_lineage
+  title: The ministry overrules the faculty
+  trigger: {hook: ministry_imposes, once: false}
+  conditions:
+    - {role: imposed, is_player: false}
+    - {role: displaced, in_lineage: true}
+  text: >
+    The faculty had put {displaced} first for {chair}. The ministry has appointed {imposed} instead.
+  options:
+    - id: protest
+      label: Write to the minister on {displaced}'s behalf
+      npc_mods: {"trait:combative": 2, "trait:courageous": 2}
+      effects:
+        - {type: influence, amount: -5}
+        - type: check
+          stat: respectability
+          difficulty: 14
+          then:
+            - {type: appoint, role: displaced}
+            - {type: log, text: "The ministry gives way: {displaced} is to have {chair} after all."}
+    - id: accept
+      label: Let it stand
+      npc_mods: {"trait:cautious": 2}
+      effects: []
+
+- id: ministry_overrules_faculty
+  title: The ministry overrules the faculty
+  trigger: {hook: ministry_imposes, once: false}
+  conditions:
+    - {role: imposed, is_player: false}
+    - {role: displaced, in_lineage: false}
+    - {player_at_data_university: true}
+  text: >
+    Your faculty put {displaced} first for {chair}. The ministry has named {imposed} instead.
+    Some of your colleagues want to protest.
+  options:
+    - id: protest
+      label: Join the faculty's protest
+      npc_mods: {"trait:courageous": 2, conviction: 1}
+      effects:
+        - {type: influence, amount: -4}
+        - {type: friendship, amount: 5, with: {select: faculty_member}}
+        - type: check
+          stat: respectability
+          difficulty: 15
+          then:
+            - {type: appoint, role: displaced}
+            - {type: log, text: "The ministry gives way: {displaced} is to have {chair} after all."}
+    - id: accept
+      label: Let it pass
+      npc_mods: {"trait:cautious": 2}
+      effects:
+        - {type: friendship, with_role: imposed, amount: 5}
+
+- id: mensur
+  title: The corps
+  trigger: {terms: [winter, summer], chance: 0.12, once: false, once_per_target: true}
+  roles:
+    student: {select: player_student, where: {sex: [male], max_terms_enrolled: 6, not_origin: [german_jewish]}}
+  text: >
+    {student} has been invited to join one of the student corps. Membership means drinking, fencing
+    bouts and a scar worth having for life, and friendships that will matter later. It also means
+    terms away from the library.
+  options:
+    - id: encourage
+      label: Encourage {student} to join
+      npc_mods: {"background:officer": 2, "background:aristocrat": 2}
+      effects:
+        - {type: affinity, role: student, amount: 3}
+        - type: chance
+          p: 0.85
+          then: &join
+            - {type: stat, role: student, stat: respectability, amount: 1}
+            - {type: stat, role: student, stat: sitzfleisch, amount: -1, terms: 3}
+            - {type: log, role: student, text: "{student} joins a corps."}
+            - type: chance
+              p: 0.3
+              then:
+                - {type: ideology, role: student, to: conservative}
+    - id: discourage
+      label: Tell {student} it's a waste of time
+      npc_mods: {"trait:solitary": 2}
+      effects:
+        - {type: affinity, role: student, amount: -3}
+        - type: chance
+          p: 0.2
+          then: *join
+    - id: nothing
+      label: Leave it to {student}
+      effects:
+        - type: chance
+          p: 0.5
+          then: *join
+
+- id: rival_student_defects
+  title: A student of your rival's
+  trigger: {chance: 0.03, once: false, cooldown_years: 3}
+  roles:
+    rival: {select: rival, where: {position: [extraordinarius, ordinarius], same_discipline_as_player: true}}
+    defector: {select: students_of, of: rival, where: {max_affinity: 30}}
+  conditions:
+    - {role: player, position: [extraordinarius, ordinarius]}
+  text: >
+    {defector}, a student of {rival}'s, has come to see you. {defector_He} wants to finish {defector_his}
+    doctorate with you instead.
+  options:
+    - id: take
+      label: Take {defector} on
+      npc_mods: {"trait:ambitious": 2, "trait:combative": 2}
+      effects:
+        - {type: change_advisor, role: defector, to: player, affinity: 40}
+        - {type: friendship, role: player, with_role: rival, amount: -20}
+    - id: send_back
+      label: Send {defector} back to {rival}
+      npc_mods: {"trait:conciliatory": 3}
+      effects:
+        - {type: friendship, role: player, with_role: rival, amount: 10}
+        - {type: affinity, role: defector, amount: -10}
+
+- id: your_student_defects
+  title: A student leaves
+  trigger: {chance: 0.02, once: false, cooldown_years: 3}
+  roles:
+    defector: {select: player_student, where: {max_affinity: 15}}
+    new_advisor: {select: academic, weight: prestige, where: {position: [ordinarius], same_discipline_as_player: true, is_player: false}}
+  target: defector
+  notice: true
+  text: >
+    {defector} has gone to {new_advisor} at {new_advisor_university} to finish {defector_his}
+    doctorate there.
+  effects:
+    - {type: change_advisor, role: defector, to: new_advisor, affinity: 40}
+    - {type: friendship, role: player, with_role: new_advisor, amount: -10}
+
+- id: priority_dispute_lost
+  title: A priority dispute
+  trigger: {hook: near_tie, once: false}
+  conditions:
+    - {role: loser, is_player: true}
+  text: >
+    {winner} has published “{finding}”. You were very nearly there yourself, and there are letters
+    to prove you had the idea first.
+  options:
+    - id: press
+      label: Press your claim in print
+      npc_mods: {"trait:combative": 4, "trait:vain": 2}
+      effects:
+        - {type: friendship, with_role: winner, amount: -15}
+        - type: check
+          stat: charm
+          difficulty: 12
+          then:
+            - {type: prestige, amount: 4, scale: finding_importance}
+            - {type: prestige, role: winner, amount: -2, scale: finding_importance}
+          else:
+            - {type: prestige, amount: -2, scale: finding_importance}
+    - id: congratulate
+      label: Write to congratulate {winner}
+      npc_mods: {"trait:conciliatory": 3, "trait:generous": 2}
+      effects:
+        - {type: friendship, with_role: winner, amount: 25}
+    - id: drop
+      label: Let it go
+      effects: []
+
+- id: priority_dispute_won
+  title: A priority dispute
+  trigger: {hook: near_tie, once: false}
+  conditions:
+    - {role: winner, is_player: true}
+  text: >
+    {loser} claims to have had “{finding}” first, and is saying so to anyone who will listen.
+  options:
+    - id: answer
+      label: Answer sharply
+      npc_mods: {"trait:combative": 4}
+      effects:
+        - {type: friendship, with_role: loser, amount: -20}
+        - {type: prestige, amount: 2, scale: finding_importance}
+    - id: acknowledge
+      label: Acknowledge {loser}'s work in print
+      npc_mods: {"trait:generous": 4, "trait:honest": 2}
+      effects:
+        - {type: friendship, with_role: loser, amount: 25}
+        - {type: prestige, amount: -1, scale: finding_importance}
+        - {type: prestige, role: loser, amount: 3, scale: finding_importance}
+    - id: ignore
+      label: Ignore it
+      effects:
+        - {type: friendship, with_role: loser, amount: -5}
+
+- id: refuted_response
+  title: Refuted
+  trigger: {hook: refutation, once: false}
+  text: >
+    {refuter} has refuted your result on “{finding}”. Colleagues are waiting to see what you will do.
+  options:
+    - id: defend
+      label: Defend the result in print
+      npc_mods: {"trait:vain": 3, "trait:stubborn": 3}
+      effects:
+        - {type: friendship, with_role: refuter, amount: -15}
+        - type: if_sound
+          then:
+            - {type: prestige, amount: 5, scale: finding_importance}
+            - {type: prestige, role: refuter, amount: -3, scale: finding_importance}
+            - {type: log, text: "{target}'s defense of “{finding}” wins over some readers."}
+          else:
+            - {type: prestige, amount: -3, scale: finding_importance}
+            - {type: stat, stat: respectability, amount: -1}
+            - {type: log, text: "{target}'s defense of “{finding}” only makes the error plainer."}
+    - id: concede
+      label: Concede, and thank {refuter}
+      npc_mods: {"trait:honest": 4}
+      effects:
+        - {type: friendship, with_role: refuter, amount: 25}
+        - {type: stat, stat: respectability, amount: 0.5}
+        - {type: prestige, amount: 1, scale: finding_importance}
+    - id: silence
+      label: Say nothing
+      effects: []
+
+# --- lives --------------------------------------------------------------------------------------------------
+
+- id: neglected_vindicated
+  title: Found again
+  trigger: {chance: 0.03, once: false, cooldown_years: 5}
+  roles:
+    finding: {select: lineage_finding, where: {min_years_published: 20, sound: true, not_refuted: true, max_estimate_ratio: 0.5}}
+  target: none
+  text: >
+    For years hardly anyone cited {finding_authors}'s “{finding}”. This term a younger generation
+    found it again, and what looked like a curiosity now looks like a foundation.
+  effects:
+    - {type: vindicate, finding: finding, share: 0.8, confidence: 2}
+    - {type: notice, text: "Found again: {finding_authors}'s “{finding}”, long neglected, now looks like a foundation."}
+
+- id: industrial_sponsor
+  title: An offer from industry
+  trigger: {years: [1860, 1914], chance: 0.04, once: false, once_per_target: true}
+  conditions:
+    - {role: player, discipline: [chemistry], position: [extraordinarius, ordinarius]}
+  text: >
+    A dye works on the Rhine offers to fund your laboratory, generously, in return for first sight
+    of anything that might be patented.
+  options:
+    - id: accept
+      label: Accept the firm's money
+      npc_mods: {"trait:ambitious": 2}
+      effects:
+        - {type: money, amount: 6000}
+        - {type: influence, amount: 3}
+        - {type: prestige, amount: -3}
+    - id: negotiate
+      label: Accept, but on your own terms
+      requires: {stats: {charm: 13}}
+      effects:
+        - {type: money, amount: 5000}
+    - id: decline
+      label: Decline
+      npc_mods: {"trait:solitary": 2}
+      effects: []
+
+- id: crisis_of_faith
+  title: A crisis of faith
+  trigger: {chance: 0.015, once: false, once_per_target: true}
+  conditions:
+    - {role: player, background: [pastors_son], min_age: 20, max_age: 50}
+  text: >
+    The faith you grew up in, in your father's parsonage, no longer holds. You can feel it going
+    one way or the other.
+  options:
+    - id: hold
+      label: Hold to the faith
+      npc_mods: {"ideology:conservative": 2, conviction: 1}
+      effects:
+        - {type: romantic, amount: 0.3}
+        - {type: conviction, amount: 0.2}
+        - {type: stat, stat: respectability, amount: 1}
+    - id: let_go
+      label: Let it go
+      npc_mods: {"ideology:liberal": 2}
+      effects:
+        - {type: romantic, amount: -0.3}
+        - {type: conviction, amount: -0.2}
+        - {type: stat, stat: respectability, amount: -1}
+        - {type: stat, stat: inspiration, amount: 1}
+
+- id: prodigy_wall
+  title: Something that resists
+  trigger: {chance: 0.04, once: false, once_per_target: true}
+  roles:
+    prodigy: {select: lineage, where: {background: [prodigy], min_age: 22, max_age: 38}}
+  target: none
+  text: >
+    For the first time in {prodigy}'s life, a problem will not give way.
+  effects:
+    - type: chance
+      p: 0.5
+      then:
+        - {type: stat, role: prodigy, stat: sitzfleisch, amount: -3}
+        - {type: stat, role: prodigy, stat: insight, amount: -1}
+        - {type: notice, text: "{prodigy}, of your lineage, has met a problem that would not give way, and has not recovered from it."}
+      else:
+        - {type: stat, role: prodigy, stat: sitzfleisch, amount: 3}
+        - {type: stat, role: prodigy, stat: forbearance, amount: 2}
+        - {type: notice, text: "{prodigy}, of your lineage, has met a problem that would not give way, and has become relentless."}
+
+- id: great_rival_dies
+  title: A rival's death
+  trigger: {hook: death, once: false}
+  roles:
+    deceased: {select: any, where: {max_friendship: -20, min_prestige: 50}}
+  text: >
+    {deceased} is dead. For years {deceased_he} read every line you published, looking for the
+    error. You find you miss it already.
+  effects:
+    - type: chance
+      p: 0.5
+      then:
+        - {type: stat, stat: sitzfleisch, amount: -1, terms: 6}
+  options:
+    - id: obituary
+      label: Write a generous obituary
+      npc_mods: {"trait:generous": 3, "trait:honest": 2}
+      effects:
+        - {type: stat, stat: respectability, amount: 0.5}
+        - {type: friendship, amount: 15, with: {select: students_of, of: deceased}}
+    - id: opening
+      label: Move quickly for what {deceased_his} death leaves open
+      npc_mods: {"trait:ambitious": 3}
+      effects:
+        - {type: influence, amount: 5}
+        - {type: friendship, amount: -10, with: {select: students_of, of: deceased}}
+    - id: silence
+      label: Say nothing
+      effects: []
+
+- id: emeritus_meddles
+  title: The old professor
+  trigger: {chance: 0.03, once: false, cooldown_years: 4}
+  roles:
+    emeritus: {select: lineage, where: {position: [emeritus]}}
+  conditions:
+    - {player_academic: true}
+  text: >
+    {emeritus}, long retired, has written to a journal deploring the direction {emeritus_his} old
+    school has taken. Everyone knows whom {emeritus_he} means.
+  options:
+    - id: answer
+      label: Answer {emeritus} in print
+      npc_mods: {"trait:combative": 3}
+      effects:
+        - {type: friendship, with_role: emeritus, amount: -15}
+        - type: check
+          stat: charm
+          difficulty: 12
+          then:
+            - {type: prestige, amount: 5}
+          else:
+            - {type: prestige, amount: -5}
+    - id: visit
+      label: Pay {emeritus} a visit
+      npc_mods: {"trait:conciliatory": 3}
+      effects:
+        - {type: friendship, with_role: emeritus, amount: 15}
+    - id: ignore
+      label: Let it pass
+      effects:
+        - {type: prestige, amount: -2}

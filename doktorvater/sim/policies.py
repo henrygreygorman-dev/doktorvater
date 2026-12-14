@@ -11,7 +11,8 @@ from doktorvater.engine.commands import Command, PublishFinding, Retire, SetAdvi
 from doktorvater.engine.model import ActionType, Decision
 from doktorvater.engine.systems.research import CHOOSE_PROBLEM, PUBLISH_OR_HOLD, READ_OPTION
 from doktorvater.engine.systems.appointments import ACCEPT, APPOINTMENT, CALL, STAY_OUT
-from doktorvater.engine.systems.students import DONE_OPTION, RECRUIT
+from doktorvater.engine.systems.events import EVENT, SEEN, SHATTERING
+from doktorvater.engine.systems.students import DONE_OPTION, PETITION_PREFIX, RECRUIT
 from doktorvater.engine.systems.succession import NOT_YET, SUCCESSION
 from doktorvater.engine.view import PlayerView
 
@@ -75,6 +76,13 @@ class Policy:
             return self.lobby(view, decision)
         if decision.kind == CALL:
             return ACCEPT if self.accept_calls else next(o.id for o in decision.options if o.id != ACCEPT)
+        if decision.kind == SHATTERING:
+            return SEEN
+        if decision.kind == EVENT:
+            # Answer as the player character's own temperament would.
+            suggested = decision.payload.get("npc_choice")
+            if suggested and any(o.id == suggested and o.enabled for o in decision.options):
+                return suggested
         return next(o.id for o in decision.options if o.enabled)
 
     @staticmethod
@@ -85,7 +93,8 @@ class Policy:
     def recruit(self, view: PlayerView, decision: Decision) -> str:
         if len(view.students) >= self.max_students:
             return DONE_OPTION
-        ids = [o.id for o in decision.options if o.enabled and o.id != DONE_OPTION]
+        # Policies don't petition for auditors; they take whom the rules let them.
+        ids = [o.id for o in decision.options if o.enabled and o.id != DONE_OPTION and not o.id.startswith(PETITION_PREFIX)]
         if not ids:
             return DONE_OPTION
         best = max(ids, key=lambda cid: self.signal(view, cid))

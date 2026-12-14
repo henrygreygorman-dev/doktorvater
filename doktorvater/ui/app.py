@@ -7,6 +7,7 @@ through commands, so hidden information cannot leak into the display.
 from __future__ import annotations
 
 import asyncio
+import time
 from pathlib import Path
 
 from rich.text import Text
@@ -32,7 +33,7 @@ from doktorvater.engine import (
     StopReplication,
 )
 from doktorvater.engine.model import ActionType, Decision, DecisionOption
-from doktorvater.engine.view import PlayerView
+from doktorvater.engine.view import LOOKED_AWAY, SEEN, SHATTERING, PlayerView
 
 from . import render
 
@@ -49,7 +50,7 @@ class ChoiceScreen(ModalScreen[str | None]):
     .option { width: 100%; height: auto; min-height: 3; margin-bottom: 0; content-align: left middle; text-align: left; }
     """
 
-    def __init__(self, prompt: str, options: list[DecisionOption], cancellable: bool = False) -> None:
+    def __init__(self, prompt: str | Text, options: list[DecisionOption], cancellable: bool = False) -> None:
         super().__init__()
         self.prompt = prompt
         self.options = options
@@ -57,7 +58,7 @@ class ChoiceScreen(ModalScreen[str | None]):
 
     def compose(self) -> ComposeResult:
         with VerticalScroll(id="decision-box"):
-            yield Static(Text(self.prompt), id="decision-prompt")
+            yield Static(self.prompt if isinstance(self.prompt, Text) else Text(self.prompt), id="decision-prompt")
             for i, o in enumerate(self.options):
                 label = o.label if o.enabled else f"{o.label}  [{o.locked_reason}]"
                 yield Button(label, id=f"opt-{i}", classes="option", disabled=not o.enabled)
@@ -75,8 +76,53 @@ class DecisionScreen(ChoiceScreen):
     """Shows one pending decision; dismisses with the chosen option id."""
 
     def __init__(self, decision: Decision) -> None:
-        super().__init__(decision.prompt, decision.options)
+        title = decision.payload.get("title")
+        prompt: str | Text = decision.prompt
+        if title:
+            prompt = Text()
+            prompt.append(f"{title}\n\n", style="bold")
+            prompt.append(decision.prompt)
+        super().__init__(prompt, decision.options)
         self.decision = decision
+
+
+class ShatteringScreen(ModalScreen[str]):
+    """A shattering event (01 "Staging the shattering"): no options, time stops, its own look.
+
+    Dismissing it faster than a reader could read it is recorded, in the log only, as looking away.
+    """
+
+    DEFAULT_CSS = """
+    ShatteringScreen { align: center middle; background: black; }
+    #shatter-box { width: 72; max-width: 92%; height: auto; background: black; padding: 2 4; }
+    #shatter-title { color: #8a8a8a; text-style: bold; margin-bottom: 2; width: 100%; text-align: center; }
+    #shatter-text { color: #e8e8e8; margin-bottom: 2; }
+    #shatter-continue { background: black; color: #8a8a8a; border: none; width: 100%; }
+    """
+
+    def __init__(self, decision: Decision) -> None:
+        super().__init__()
+        self.decision = decision
+        self.threshold = float(decision.payload.get("looked_away_seconds", 2.0))
+        self.opened = time.monotonic()
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="shatter-box"):
+            yield Static(Text(str(self.decision.payload.get("title", ""))), id="shatter-title")
+            yield Static(Text(self.decision.prompt), id="shatter-text")
+            yield Button("Continue", id="shatter-continue")
+
+    def on_mount(self) -> None:
+        self.opened = time.monotonic()
+
+    def _close(self) -> None:
+        self.dismiss(LOOKED_AWAY if time.monotonic() - self.opened < self.threshold else SEEN)
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        self._close()
+
+    def key_escape(self) -> None:
+        self._close()
 
 
 class DoktorvaterApp(App):
@@ -492,7 +538,8 @@ class DoktorvaterApp(App):
                 self._command(ResolveDecision(decision_id=decision.id, option_id=option_id))
             self.handle_pending()
 
-        self.push_screen(DecisionScreen(decision), done)
+        screen = ShatteringScreen(decision) if decision.kind == SHATTERING else DecisionScreen(decision)
+        self.push_screen(screen, done)
 
     def _command(self, cmd) -> bool:
         try:

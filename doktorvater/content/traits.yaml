@@ -1,7 +1,12 @@
 # Personality traits (docs/02). Opposed pairs must name each other.
 # hidden_chance: probability the trait starts hidden until a crisis reveals it.
-# Bigotry traits are deliberately absent until M5, where they arrive together
-# with the exclusion rules and the content-sensitivity review.
+#
+# Bigotry traits (05 "Bigotry as a relationship mechanic"). They are rolled on
+# their own (independent_chance), may start hidden, and work only through
+# institutions and perception: a biased estimate of someone's Insight, a vote
+# on a faculty, colleagues drifting apart. The game never generates abusive
+# text for them. Racial antisemitism outlived baptism, so the filter is on
+# origin, not confession.
 
 - {id: generous, name: Generous, opposite: possessive, description: "Shares ideas and credit."}
 - {id: possessive, name: Possessive, opposite: generous, description: "Guards ideas and credit."}
@@ -25,3 +30,16 @@
 - {id: jealous, name: Jealous, rare: true, hidden_chance: 0.5}
 - {id: drinker, name: Drinker, rare: true, hidden_chance: 0.6}
 - {id: devoted, name: Devoted, rare: true}
+
+- id: antisemite
+  name: Antisemite
+  rare: true
+  independent_chance: 0.12
+  hidden_chance: 0.5
+  excluded_origins: [german_jewish]
+  description: "Holds Jews in contempt, openly or not."
+  bigotry:
+    against: {origin: [german_jewish]}
+    estimate_bias: -3      # sees their Insight as lower than it is
+    vote_penalty: 15       # per such member of an appointing faculty
+    colleague_drift: -3    # per year at the same university

@@ -345,6 +345,24 @@ LedgerEntry
 - MVP candidates: a student killed on the barricades in 1848 (only if the player's lineage has students in a city where the revolution turns violent), a student or friend killed in 1870–71.
 - If the player dismisses the screen immediately, record it in the log (and nowhere else).
 
+### M5 as built
+- **Events are content.** `content/events.yaml` holds 35 events; the engine (`engine/systems/events.py`) knows nothing about any of them. An event has a trigger (year window, terms, chance per term, `once` / `once_per_target` / `cooldown_years`, or a `hook`), named roles filled by selectors (`player_student`, `lineage`, `invested`, `rival`, `students_of`, `lineage_finding`…) and `where` filters, conditions, effects, and options. The vocabulary is listed at the top of the YAML file; `load_content` rejects unknown effect types and bad role references.
+- **Hooks** let systems ask for events: `near_tie` (a priority dispute when a player's near-tie is scooped), `refutation` (the player's result is refuted), `death`, `ministry_imposes` and `vacancy_candidate` (appointments). A hooked appointment waits a term for the player's answer.
+- **Everyone chooses.** Options carry `npc_weight` and `npc_mods` (ideology, traits, conviction, origin…). NPCs named by an event's `npcs` group choose by temperament, so a faculty can split in the Göttingen Seven or the antisemitism dispute. Headless policies answer as their own character would (`payload.npc_choice`). At most one random event per term asks the player anything.
+- **Temporary effects** are `StatModifier`s that expire after N terms (grief, burnout). `Character.marks` remember sides taken (e.g. `sided_liberal_1848`, read by the 1849 reaction).
+- **Ledger.** Events write `LedgerEntry`s through a `ledger` effect, naming the affected where the game knows them. The Reckoning shows a ledger column beside contribution: acts in bold, omissions dim, consequences listed apart. A test checks that ledger entries never move the lineage score.
+- **Shattering events:** Berlin, March 1848; Dresden and Baden, 1849; Gravelotte, 1870. Each is chance-gated, weighted by investment (lineage base + months advised + chosen + played + friendship), and needs a fitting victim. The UI shows a black screen with a single Continue. Dismissing it in under `events.looked_away_seconds` (2 s) sends `looked_away`, which writes "You looked away." to the log and nothing else.
+- **Exclusion rules are content** (`content/rules.yaml`):
+  - **Women may not matriculate** until 1900 in Baden, 1906 in Saxony and 1908 elsewhere. A professor can petition for her to audit (prestige plus a Respectability check).
+  - **Women may not habilitate until 1920.** A woman who earns the doctorate leaves the universities, and her work goes on outside. Female candidates appear rarely, from 0.3% of pools in 1810 to 10% by 1914.
+  - **Jewish candidates** carry a formal penalty in faculty votes that shrinks over time (80 → 50 → 30 for a chair). Barred lineage candidates can be petitioned for in the lobbying dialog.
+- **Prejudice is a trait.** `antisemite` is a hidden-half-the-time trait that skews its holder's Insight estimates, votes and friendships against characters of Jewish origin. The player only ever sees the visible part.
+- **Ministries intervene** by polity (`ministry_activism`, `favored_ideologies`). The Althoff era (flag, 1882–1907) doubles it in Prussia. When the player is involved, the imposed or displaced candidate gets an event (accept and take an omission; decline; protest).
+- **Ideology moves.**
+  - Students adopt their advisor's ideology when close (affinity ≥ 40), or react against an opposed one when estranged (≤ 20).
+  - The Romantic–Rationalist axis drifts toward the advisor. Romantics find more important but less sound results.
+  - Conviction scales the cost of keeping quiet (a temporary Sitzfleisch loss).
+
 ## Turn loop
 
 ```text
