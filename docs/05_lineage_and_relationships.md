@@ -26,7 +26,40 @@ Contribution must count non-genius work: the great teacher with modest results a
 
 ### Endgame screen
 
-A genealogy lighting up as posterity delivers its verdict, including who did the work that someone else got credit for.
+A genealogy lighting up as posterity delivers its verdict, including who did the work that someone else got credit for, and **the ledger** of what it cost.
+
+## The ledger
+
+The final screen tallies **accomplishments and crimes**, per character and per lineage. The test case is Haber: nitrogen fixation feeds a large share of humanity to this day; he personally organized the chlorine attack at Ypres in 1915; he was born Jewish, was driven out of Germany in 1933 and died in exile the next year; and pesticide work associated with his institute led to Zyklon B. If the ledger can show that life honestly, it can show anything.
+
+### Two columns, never netted
+The game never computes "+4,000, −900, net positive." Feeding billions doesn't cancel Ypres, and Ypres doesn't erase the fertilizer. Both columns are shown in full, side by side, with no combined score. There is no score for evil.
+
+### Kinds of entry
+Responsibility is separated from consequence:
+
+| Kind | What | Column |
+|---|---|---|
+| **Acts** | What the character did directly or knowingly: organized the gas attack, signed the requisition for camp labor, denounced a colleague. | Crimes |
+| **Knowing contributions** | Work done understanding what it was for, e.g. weapons research. | Crimes |
+| **Omissions** | The petition not signed, the student not recommended "given the climate," the vacated chair accepted. Individually small; a lineage's silences add up. Shown in smaller type. | Crimes (minor) |
+| **Downstream uses** | The character's findings used by others for purposes they didn't intend or foresee. Fission is the clean case: Hahn shouldn't carry Hiroshima the way Groves does. | **Consequences** (shown, not charged) |
+
+The research dependency graph (04) traces downstream chains automatically: a finding used, several links later, in a weapon or a cure shows up under its author as a consequence.
+
+Accomplishments are the contribution record plus what the work became in the world (lives fed, cured, connected), also traced through the dependency graph.
+
+### Names, not just totals
+Entries carry specific people where the game knows them: the dismissed colleague, the student turned away, the collaborator who died. Large-scale entries carry a number too ("Chlorine attack, Ypres, 1915"), but never only a number.
+
+### Subject to posterity
+Like contribution, the ledger can be **revealed late**. Some crimes stay hidden during play and come out through archives, a former student's memoir, a trial. A character can die honored and be reassessed at the end. The reverse also happens: someone condemned in their time, who refused to sign or sheltered the wrong person, is vindicated.
+
+### Lineage level
+The genealogy carries both: which branches built fields, which built weapons, and where one person did both.
+
+### Tone
+Clear, restrained, no moral commentary. The ledger alone should be enough.
 
 ## Succession
 

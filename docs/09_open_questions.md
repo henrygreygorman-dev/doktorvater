@@ -34,7 +34,12 @@ Add to this list as decisions come up during implementation. When something is d
 - How to show the genealogy so a century-long lineage stays readable.
 
 ## Content sensitivity
-- How to present 1933 and after so it is serious, playable and not gamified in bad taste. Needs its own design pass before implementation.
+- How to present 1933 and after so it is serious, playable and not gamified in bad taste. Needs its own design pass before implementation. Principles so far are in 01 ("Moral choices and consequences") and 05 ("The ledger").
+- **Ledger attribution rules.** Where exactly is the line between a knowing contribution (crime column) and a downstream use (consequence)? Does foreseeability depend on the character's Insight/Breadth, matching the psychological-cost rule?
+- **Ledger magnitudes.** Casualty and beneficiary figures are often contested (how many people does nitrogen fixation feed?). Use ranges, round numbers, or no numbers for some entries?
+- **Accomplishments in the world.** How far to trace findings into technologies (telegraph, dyes, vaccines, fertilizer) and how to present the scale without turning it into a score.
+- **Looking away.** Is recording that the player skipped an aftermath screen meaningful, or a gimmick? Currently: log only.
+- **Real victims.** For real atrocities (Ypres, Mittelbau-Dora, Hiroshima), does the ledger name fictional characters the game generated, cite real totals, or both?
 
 ## M2 decisions (provisional)
 

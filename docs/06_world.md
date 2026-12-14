@@ -55,7 +55,7 @@ See 02 for character ideology. At world level:
 
 ## War
 
-- **War research:** money pours into useful work (chemistry in 1914; Manhattan Project and equivalents in WWII). Saying no becomes expensive.
+- **War research:** money pours into useful work (chemistry in 1914; Manhattan Project and equivalents in WWII). Saying no becomes expensive. Weapons work writes entries to the ledger (05): knowing contributions under the researcher, downstream uses under the authors of the findings it relied on.
 - **Service:** characters can serve, with large Respectability and patronage upside and serious risk of death or trauma.
   - The cruelty: your best people are often the keenest to go. Henry Moseley was killed at Gallipoli in 1915; Karl Schwarzschild wrote his solution to Einstein's equations while serving on the Russian front and died the next year.
   - **Decision vs. control:** early-career characters may be conscripted regardless; you can lobby for lab assignments at a cost in favor and perhaps in their respect for you. Volunteering depends on ideology, age, origin and social pressure; students may go against your explicit advice.
@@ -68,3 +68,23 @@ See 02 for character ideology. At world level:
 - Dismissals, emigration (Princeton, Istanbul, London, etc.), staying and accommodating, vacated chairs offered to the remaining.
 - Fascism offers real short-term gains; the game shows whose chairs they were; costs fall on collaboration, talent, reputation and the final reckoning.
 - Stalinism: patronage one year, Lysenko or arrest the next.
+
+### Weapons programs and forced labor
+
+**The bomb.** Whichever side your lineage is on, the bomb project should first feel like the most exciting intellectual community your characters ever belonged to: the best colleagues, unlimited money, problems solved in weeks, Inspiration at full strength, a huge prestige boost. Then one term delivers the bill (see "The cost scales with understanding" in 01).
+
+Responses the game should support, each with real historical precedent:
+- **Leaving.** Joseph Rotblat left the Manhattan Project in 1944 once it was clear Germany wasn't close to a bomb. He was close to unique in doing so. A costly option available early, when it looks foolish.
+- **Petitioning.** The Franck Report and Szilárd's petition (summer 1945) argued against using the bomb on a city without warning. They had no effect, which is part of the point.
+- **Activism afterward.** The *Bulletin of the Atomic Scientists*, Pugwash, arms control. A new career that gives meaning and makes the state suspicious of you.
+- **Doubling down.** Teller pushes for the hydrogen bomb. Some respond to the abyss by going further in.
+- **Being broken by it**, through the episodic condition system (02): reduced Sitzfleisch, withdrawal, drinking.
+- **Being destroyed by the state you served:** Oppenheimer's security hearing, 1954. Standing with the state vanishes; the record of the physics stays.
+
+**Alternative timelines.** Outcomes can diverge from history, so a lineage may be on another side of the race:
+- **German program:** captured physicists interned somewhere like Farm Hall, learning of the bomb on the radio, their conversations swinging between disbelief, wounded pride and self-justification. A discoverer of fission takes it very hard (Hahn).
+- **Soviet program:** a Sakharov arc, from father of the hydrogen bomb to the country's most famous dissident and internal exile in Gorky. An extraordinary late-game path for a lineage.
+
+**Rockets and forced labor.** A Von Braun–type career: a rocket program built by concentration-camp prisoners (Mittelbau-Dora, where more prisoners died building the V-2 than people were killed by it), followed by recruitment by the victors (Operation Paperclip) and celebrated work afterward. The player can take this path and be rewarded for it; the ledger (05) keeps the prisoners.
+
+**Through the lineage.** The students who worked on it, the ones who refused, and the next generation who inherit both the prestige and the questions. A grand-student may build a career on what their grandfather made and decide what to do about it.

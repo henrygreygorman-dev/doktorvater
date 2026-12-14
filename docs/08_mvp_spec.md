@@ -317,6 +317,34 @@ Neglect: each term a student gets less than 0.5 months of advising, affinity −
   - Rivals: −score for your candidates on committees they sit on; +10% research progress for each active rival in the same program (they keep you sharp).
 - Students inherit 30% of advisor's relationships at graduation.
 
+## Ledger and shattering events (M5)
+
+M5 lays the groundwork for the tone described in 01 ("The experience" and "Moral choices and consequences") and the ledger in 05. Keep it small; the big uses (WWI, WWII) come later.
+
+### Ledger
+```text
+LedgerEntry
+  id, term, character_id         # who it's charged to
+  kind: act | knowing_contribution | omission | consequence | accomplishment
+  text                           # short, factual, no commentary
+  affected_ids: [character_id]   # named people the game knows
+  magnitude: float?              # optional count, e.g. people affected
+  source_finding_ids: [id]       # for consequences/accomplishments traced through dependencies
+  revealed: bool                 # hidden entries come out later (archives, memoirs) or at the end
+```
+- `GameState.ledger: list[LedgerEntry]`.
+- **Events write entries** through their outcome data (YAML), e.g. abstaining in the Göttingen Seven event, accepting a ministry-imposed chair that displaced someone, keeping your head down in the Berlin antisemitism dispute, declining to recommend a qualified Jewish candidate.
+- **No netting.** Nothing in the engine combines the ledger with prestige or contribution into one number. The ledger doesn't affect lineage score.
+- **Reckoning tab:** add a second column per lineage member: acts and knowing contributions, omissions in smaller type, consequences listed separately. Hidden entries are revealed here.
+- Tracing consequences through the dependency graph can wait until there's content that needs it (industrial chemistry, war).
+
+### Shattering events
+- An event flag `shattering: true` in YAML: no options; always interrupts auto-advance; the UI shows it with distinct styling.
+- Target selection prefers characters the player has invested in: weight by months advised, whether the player chose them, and whether the player has played them.
+- Aftermath uses existing mechanics: the student is gone, an advisor's Sitzfleisch drops for a few terms, a vacancy opens.
+- MVP candidates: a student killed on the barricades in 1848 (only if the player's lineage has students in a city where the revolution turns violent), a student or friend killed in 1870–71.
+- If the player dismisses the screen immediately, record it in the log (and nowhere else).
+
 ## Turn loop
 
 ```text
@@ -351,7 +379,7 @@ Screens (text panels are fine):
 6. **Event dialog:** text, options (greyed-out options show why they're locked).
 7. **Log:** scrolling narrative history.
 8. **Lineage tree:** text tree (indentation is fine).
-9. **End screen:** lineage tree with estimated vs. true contribution, refuted findings marked, and "credit went to the wrong person" cases highlighted.
+9. **End screen:** lineage tree with estimated vs. true contribution, refuted findings marked, and "credit went to the wrong person" cases highlighted. From M5, a ledger column beside contribution, never combined with it.
 
 Controls: next term, auto-advance until interrupt, save, load.
 
@@ -359,7 +387,7 @@ Controls: next term, auto-advance until interrupt, save, load.
 
 - **Founder:** a math-physics generalist at Göttingen, age ~35 in 1810: high Insight and Rigor, low Forbearance, Perfectionist, Solitary. Mostly Gauss, not exactly Gauss. Fictional name.
 - **Programs (~6):** e.g. number theory, celestial mechanics/geodesy, terrestrial magnetism/electromagnetism, analytic chemistry, comparative philology, textual criticism. One of them (electromagnetism) is the hand-authored test cluster from 04.
-- **Events (~15):** Göttingen Seven (1837), 1848, Hanover annexation (1866), unification (1871), Mensur (recurring), ministry-imposed candidate, priority dispute, failed replication cascade, rival's student defects, a neglected finding vindicated, industrial sponsor (chemistry only), crisis of faith, prodigy hits a wall, death of a great rival, emeritus meddling.
+- **Events (~15):** Göttingen Seven (1837), 1848, Hanover annexation (1866), Franco-Prussian War (1870–71), unification (1871), Berlin antisemitism dispute (1879–80), Mensur (recurring), ministry-imposed candidate, priority dispute, failed replication cascade, rival's student defects, a neglected finding vindicated, industrial sponsor (chemistry only), crisis of faith, prodigy hits a wall, death of a great rival, emeritus meddling.
 - **Names:** generated from period-appropriate German (and some Jewish, Polish, Scandinavian, Dutch, Swiss) name lists.
 
 ## Milestones
@@ -371,7 +399,7 @@ Controls: next term, auto-advance until interrupt, save, load.
 | **M2** | Students and succession | Recruitment pools with signals; advising; affinity; graduation; heir selection; game over on extinction; lineage tree. |
 | **M3** | Truth and posterity | Hidden soundness, confidence log-odds, building-on and replication updates, cascades, estimated vs. true contribution, end screen. |
 | **M4** | The institution | Five universities, chairs, appointments, faculty scoring, lobbying, university prestige commons, NPC professors and their lineages, friend/rival scores. |
-| **M5** | History | Event system and the ~15 events; ideology, conviction, Rationalist–Romantic drift; exclusion rules as content. |
+| **M5** | History | Event system and the ~15 events; ideology, conviction, Rationalist–Romantic drift; exclusion rules as content; ledger entries and the Reckoning's ledger column; shattering events. |
 | **M6** | Paradigm shifts | Anomaly pressure, crank/too-late timing, adoption campaign across chairs, Erudition discount, winners and losers. |
 
 After M6: other countries, America and cadet lines, offices (journals/conferences/grants), conditions, commercialization, WWI, and the 1933 endgame.
