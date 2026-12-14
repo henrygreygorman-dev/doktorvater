@@ -10,6 +10,7 @@ from __future__ import annotations
 from doktorvater.engine.commands import Command, PublishFinding, Retire, SetAdvisingWeight, StartReplication
 from doktorvater.engine.model import ActionType, Decision
 from doktorvater.engine.systems.research import CHOOSE_PROBLEM, PUBLISH_OR_HOLD, READ_OPTION
+from doktorvater.engine.systems.appointments import ACCEPT, APPOINTMENT, CALL, STAY_OUT
 from doktorvater.engine.systems.students import DONE_OPTION, RECRUIT
 from doktorvater.engine.systems.succession import NOT_YET, SUCCESSION
 from doktorvater.engine.view import PlayerView
@@ -29,7 +30,8 @@ class Policy:
         A.ADVISE: 0.1,
         A.LECTURE: 0.1,
         A.FUNDRAISE: 0.05,
-        A.CULTIVATE: 0.1,
+        A.CULTIVATE: 0.05,
+        A.CORRESPOND: 0.05,
         A.ADMINISTRATION: 0.05,
     }
     hold_terms = 0  # how long to hold a finished result before publishing
@@ -37,6 +39,20 @@ class Policy:
     min_signal = 0.0  # only take candidates whose average signalled Insight+Rigor is at least this
     retire_age: int | None = 70  # retire (if an heir is willing) at this age
     replicate_every: int | None = None  # start a replication every this many terms (if none in progress)
+    lobby_with_name = False  # also spend prestige when backing your lineage for a chair
+    lobby_min_mana = 5.0  # favor + influence saved before lobbying at all
+    accept_calls = True
+
+    def lobby(self, view: PlayerView, decision: Decision) -> str:
+        """Back the best-placed member of your lineage (options come sorted by standing), or stay out."""
+        mine = {n.id for n in view.lineage}
+        if view.player.favor + view.player.influence < self.lobby_min_mana:
+            return STAY_OUT  # save up for a vacancy that matters
+        prefix = "name:" if self.lobby_with_name else "favor:"
+        for o in decision.options:
+            if o.enabled and o.id.startswith(prefix) and o.id.split(":", 1)[1] in mine:
+                return o.id
+        return STAY_OUT
 
     def choose_allocation(self, view: PlayerView) -> dict[ActionType, float] | None:
         """Return a new standing allocation, or None to keep the current one."""
@@ -55,6 +71,10 @@ class Policy:
             return self.recruit(view, decision)
         if decision.kind == SUCCESSION:
             return self.choose_heir(view, decision)
+        if decision.kind == APPOINTMENT:
+            return self.lobby(view, decision)
+        if decision.kind == CALL:
+            return ACCEPT if self.accept_calls else next(o.id for o in decision.options if o.id != ACCEPT)
         return next(o.id for o in decision.options if o.enabled)
 
     @staticmethod
@@ -145,13 +165,14 @@ class MaxResearch(Policy):
 
 class SchoolBuilder(Policy):
     name = "school_builder"
-    allocation = {A.RESEARCH: 0.3, A.ADVISE: 0.45, A.LECTURE: 0.1, A.CULTIVATE: 0.15}
+    allocation = {A.RESEARCH: 0.3, A.ADVISE: 0.4, A.LECTURE: 0.1, A.CULTIVATE: 0.1, A.CORRESPOND: 0.1}
     max_students = 8
+    lobby_with_name = True
 
 
 class Cautious(Policy):
     name = "cautious"
-    allocation = {A.RESEARCH: 0.55, A.ADVISE: 0.2, A.LECTURE: 0.1, A.CULTIVATE: 0.1, A.ADMINISTRATION: 0.05}
+    allocation = {A.RESEARCH: 0.5, A.ADVISE: 0.2, A.LECTURE: 0.1, A.CULTIVATE: 0.05, A.CORRESPOND: 0.1, A.ADMINISTRATION: 0.05}
     hold_terms = 2
     max_students = 2
     replicate_every = 6

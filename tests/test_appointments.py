@@ -1,0 +1,262 @@
+"""M4: appointments, lobbying, calls, friendships, correspondence and the university system."""
+
+import pytest
+
+from doktorvater.engine import ResolveDecision, apply_command, load_content, new_game
+from doktorvater.engine.characters import generate_character
+from doktorvater.engine.model import ActionType, Position
+from doktorvater.engine.systems import appointments as AP
+from doktorvater.engine.systems import institutions, lifecycle, relationships, research, students
+from doktorvater.engine.systems.budget import TermBudget
+
+from .helpers import resolve_all
+
+
+@pytest.fixture(scope="module")
+def quiet():
+    """No noise in faculty votes, and NPC professors always accept calls."""
+    return load_content(overrides={
+        "balance.appointments.score_noise": 0.0,
+        "balance.appointments.npc_accept_call_chance": 1.0,
+    })
+
+
+def _person(state, content, uni_id, discipline, position, *, prestige=10.0, age=40):
+    c = generate_character(
+        state, content, university=content.universities[uni_id], discipline_id=discipline,
+        position=position, birth_year=state.date.year - age,
+    )
+    c.prestige = prestige
+    state.characters[c.id] = c
+    return c
+
+
+def _chair_of(state, character_id):
+    for uid in sorted(state.universities):
+        for i, ch in enumerate(state.universities[uid].chairs):
+            if ch.holder_id == character_id:
+                return uid, i
+    return None
+
+
+def _vacate_npc_chair(state, content, uni_id, discipline):
+    chairs = state.universities[uni_id].chairs
+    idx = next(i for i, ch in enumerate(chairs) if ch.discipline_id == discipline and ch.holder_id is not None)
+    lifecycle.die(state, content, state.characters[chairs[idx].holder_id])
+    return idx
+
+
+def _resolve_next_term(state, content):
+    state.date = state.date.next()
+    AP.resolve_vacancies(state, content)
+
+
+# --- appointments -----------------------------------------------------------------------------
+
+
+def test_a_death_opens_a_vacancy_the_faculty_fills_next_term(quiet):
+    state = new_game(quiet, 1)
+    idx = _vacate_npc_chair(state, quiet, "heidelberg", "chemistry")
+    AP.open_vacancies(state, quiet)
+    (vac,) = state.vacancies
+    assert (vac.university_id, vac.chair_index, vac.rank) == ("heidelberg", idx, "ordinarius")
+    AP.resolve_vacancies(state, quiet)  # same term: not yet
+    assert state.vacancies
+    _resolve_next_term(state, quiet)
+    holder = state.characters[state.universities["heidelberg"].chairs[idx].holder_id]
+    assert holder.alive and holder.discipline_id == "chemistry" and holder.position == Position.ORDINARIUS
+    assert not state.vacancies
+
+
+def test_the_faculty_prefers_its_friends(quiet):
+    state = new_game(quiet, 1)
+    idx = _vacate_npc_chair(state, quiet, "heidelberg", "chemistry")
+    a = _person(state, quiet, "leipzig", "chemistry", Position.PRIVATDOZENT, prestige=60)
+    b = _person(state, quiet, "leipzig", "chemistry", Position.PRIVATDOZENT, prestige=50)
+    for f in AP.faculty_of(state, "heidelberg"):
+        relationships.change(state, f.id, b.id, 100)
+    AP.open_vacancies(state, quiet)
+    _resolve_next_term(state, quiet)
+    assert state.universities["heidelberg"].chairs[idx].holder_id == b.id
+
+
+def test_lobbying_for_your_student(quiet):
+    state = new_game(quiet, 1)
+    resolve_all(state, quiet)
+    p = state.player
+    pd = _person(state, quiet, "goettingen", "chemistry", Position.PRIVATDOZENT, prestige=5)
+    pd.advisor_ids = [p.id]
+    pd.affinity_to_advisor = 60
+    p.favor, p.influence = 10.0, 5.0
+    _vacate_npc_chair(state, quiet, "heidelberg", "chemistry")
+    AP.open_vacancies(state, quiet)
+    d = next(d for d in state.pending_decisions if d.kind == AP.APPOINTMENT)
+    assert any(o.id == f"name:{pd.id}" for o in d.options)  # lineage: you can lend your name
+    apply_command(state, quiet, ResolveDecision(decision_id=d.id, option_id=f"favor:{pd.id}"))
+    ab = quiet.balance.appointments
+    assert state.vacancies[0].lobby[pd.id] == pytest.approx(10 * ab.lobby_favor_weight + 5 * ab.lobby_influence_weight)
+    assert p.favor == 0 and p.influence == 0
+
+
+def test_strong_universities_poach_from_weaker_ones(quiet):
+    state = new_game(quiet, 1)
+    uni = state.universities
+    uni["heidelberg"].prestige_by_discipline["chemistry"] = 60
+    uni["marburg"].prestige_by_discipline["chemistry"] = 10
+    star = state.characters[next(ch.holder_id for ch in uni["marburg"].chairs if ch.discipline_id == "chemistry")]
+    star.prestige = 400
+    idx = _vacate_npc_chair(state, quiet, "heidelberg", "chemistry")
+    AP.open_vacancies(state, quiet)
+    assert star.id in state.vacancies[0].candidate_ids
+    _resolve_next_term(state, quiet)
+    assert uni["heidelberg"].chairs[idx].holder_id == star.id and star.university_id == "heidelberg"
+    assert any(ch.discipline_id == "chemistry" and ch.holder_id is None for ch in uni["marburg"].chairs)
+    AP.open_vacancies(state, quiet)  # the chain continues at Marburg
+    assert any(v.university_id == "marburg" for v in state.vacancies)
+
+
+def test_the_player_is_called_and_may_decline(quiet):
+    state = new_game(quiet, 1)
+    resolve_all(state, quiet)
+    p = state.player  # ordinarius of mathematics at Göttingen
+    p.prestige = 1000
+    uni = state.universities
+    uni["berlin"].prestige_by_discipline["mathematics"] = 100
+    _vacate_npc_chair(state, quiet, "berlin", "mathematics")
+    AP.open_vacancies(state, quiet)
+    resolve_all(state, quiet)  # stay out of the lobbying
+    _resolve_next_term(state, quiet)
+    d = next(d for d in state.pending_decisions if d.kind == AP.CALL)
+    before = p.prestige
+    apply_command(state, quiet, ResolveDecision(decision_id=d.id, option_id=AP.DECLINE))
+    assert p.university_id == "goettingen" and p.prestige == before + quiet.balance.appointments.decline_call_prestige
+    assert p.id in state.vacancies[0].declined_ids
+
+
+def test_accepting_a_call_moves_you_and_your_loyal_students(quiet):
+    state = new_game(quiet, 1)
+    resolve_all(state, quiet)
+    p = state.player
+    p.prestige = 1000
+    loyal = _person(state, quiet, "goettingen", "mathematics", Position.NONE, age=22)
+    students.enroll(state, quiet, loyal, p)
+    loyal.affinity_to_advisor = 80
+    cool = _person(state, quiet, "goettingen", "mathematics", Position.NONE, age=22)
+    students.enroll(state, quiet, cool, p)
+    cool.affinity_to_advisor = 10
+    state.universities["berlin"].prestige_by_discipline["mathematics"] = 100
+    _vacate_npc_chair(state, quiet, "berlin", "mathematics")
+    AP.open_vacancies(state, quiet)
+    resolve_all(state, quiet)
+    _resolve_next_term(state, quiet)
+    d = next(d for d in state.pending_decisions if d.kind == AP.CALL)
+    apply_command(state, quiet, ResolveDecision(decision_id=d.id, option_id=AP.ACCEPT))
+    assert p.university_id == "berlin" and _chair_of(state, p.id)[0] == "berlin"
+    assert loyal.university_id == "berlin" and cool.university_id == "goettingen"
+    assert any(ch.discipline_id == "mathematics" and ch.holder_id is None for ch in state.universities["goettingen"].chairs)
+
+
+# --- institutions -------------------------------------------------------------------------------
+
+
+def test_ministries_fund_catch_up_chairs():
+    eager = load_content(overrides={
+        "balance.appointments.catchup_base": 100.0,
+        "balance.institutions.chair_growth_base": 0.0,
+    })
+    state = new_game(eager, 1)
+    state.universities["marburg"].prestige_by_discipline["physics"] = 1  # Hesse far behind in physics
+    before = sum(ch.discipline_id == "physics" for ch in state.universities["marburg"].chairs)
+    institutions.catch_up(state, eager)
+    after = sum(ch.discipline_id == "physics" for ch in state.universities["marburg"].chairs)
+    assert after == before + 1
+
+
+def test_funding_grows(content):
+    state = new_game(content, 1)
+    before = {u: x.funding for u, x in state.universities.items()}
+    institutions.grow_funding(state, content)
+    assert all(state.universities[u].funding > before[u] for u in before)
+
+
+# --- friendships ---------------------------------------------------------------------------------
+
+
+def test_colleagues_drift_by_ideology_and_distance_fades(content):
+    state = new_game(content, 1)
+    a = _person(state, content, "leipzig", "physics", Position.PRIVATDOZENT)
+    b = _person(state, content, "leipzig", "chemistry", Position.PRIVATDOZENT)
+    c = _person(state, content, "leipzig", "philology", Position.PRIVATDOZENT)
+    far = _person(state, content, "marburg", "physics", Position.PRIVATDOZENT)
+    a.ideology, b.ideology, c.ideology = "liberal", "liberal", "conservative"
+    relationships.change(state, a.id, far.id, 50)
+    rb = content.balance.relationships
+    relationships.year_end(state, content)
+    assert relationships.friendship(state, a.id, b.id) == pytest.approx(rb.same_ideology_drift)
+    assert relationships.friendship(state, a.id, c.id) == pytest.approx(rb.opposed_ideology_drift)
+    assert relationships.friendship(state, a.id, far.id) == pytest.approx(50 * (1 - rb.distance_decay))
+
+
+def test_letters_keep_distant_friendships(content):
+    state = new_game(content, 1)
+    a = _person(state, content, "leipzig", "physics", Position.PRIVATDOZENT)
+    far = _person(state, content, "marburg", "physics", Position.PRIVATDOZENT)
+    relationships.change(state, a.id, far.id, 50)
+    a.correspond_months = 1.0
+    rb = content.balance.relationships
+    relationships.year_end(state, content)
+    assert relationships.friendship(state, a.id, far.id) == pytest.approx(50 * (1 - rb.distance_decay + rb.correspondence_retention))
+
+
+def test_cultivation_and_correspondence_make_friends(content):
+    state = new_game(content, 1)
+    p = state.player
+    months = {x: 0.0 for x in ActionType} | {ActionType.CULTIVATE: 1.0, ActionType.CORRESPOND: 1.0}
+    b = TermBudget(total_months=4, teaching_months=0, scutwork_multiplier=1, slipped_months=0, months=months, in_debt=False)
+    relationships.term_update(state, content, {p.id: b})
+    friends = [k for k, r in state.relationships.items() if p.id in k.split("|") and r.friendship > 0]
+    assert len(friends) >= 2
+
+
+def test_rivals_keep_you_sharp(content):
+    state = new_game(content, 1)
+    resolve_all(state, content)
+    p = state.player
+    prob = state.problems[p.current_problem_id]
+    rival = _person(state, content, "berlin", p.discipline_id, Position.PRIVATDOZENT)
+    rival.current_problem_id = next(
+        x.id for x in state.problems.values() if x.program_id == prob.program_id and not x.closed and x.id != prob.id
+    )
+    relationships.change(state, p.id, rival.id, -50)
+    mult = relationships.program_multipliers(state, content, {p.id: 2.0, rival.id: 2.0})
+    assert mult[p.id] == pytest.approx(1 + content.balance.relationships.rival_research_bonus)
+
+
+# --- correspondence -------------------------------------------------------------------------------
+
+
+def _rumor_setup(content, months):
+    state = new_game(content, 1)
+    resolve_all(state, content)
+    p = state.player
+    prob = state.problems[p.current_problem_id]
+    far = _person(state, content, "berlin", p.discipline_id, Position.PRIVATDOZENT)
+    near = _person(state, content, p.university_id, p.discipline_id, Position.PRIVATDOZENT)
+    for c in (far, near):
+        c.current_problem_id = prob.id
+        prob.progress_true[c.id] = prob.difficulty * 0.4
+    p.correspond_months = months
+    return state, prob, far, near
+
+
+def test_colleagues_are_always_known_and_letters_reveal_the_rest(content):
+    state, prob, far, near = _rumor_setup(content, months=5.0)  # chance > 1: certain
+    research.update_rumors(state, content)
+    assert near.id in prob.progress_rumor and far.id in prob.progress_rumor
+
+
+def test_without_letters_distant_rivals_may_go_unheard(content):
+    deaf = load_content(overrides={"balance.correspondence.base_hear_chance": 0.0})
+    state, prob, far, near = _rumor_setup(deaf, months=0.0)
+    research.update_rumors(state, deaf)
+    assert near.id in prob.progress_rumor and far.id not in prob.progress_rumor

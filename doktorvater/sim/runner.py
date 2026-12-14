@@ -38,6 +38,11 @@ class GameSummary:
     founder_doctorates: int
     lineage_doctorates: int
     lineage_chairs_at_end: int
+    lineage_appointments: int  # chairs and extraordinary professorships won by the lineage, over the game
+    player_moves: int  # calls the played characters accepted
+    calls_total: int  # appointments that moved a professor between universities
+    outsiders_total: int  # appointments from outside the five universities
+    catchup_chairs: int
     total_chairs_at_end: int
     unsound_share: float  # of all published findings
     refuted_total: int
@@ -101,6 +106,7 @@ def summarize(state: GameState, content: Content, policy: Policy) -> GameSummary
         for a in f.authors:
             true_contrib[a.character_id] = true_contrib.get(a.character_id, 0.0) + revealed_contribution(f, a.credit_share)
     published_all = [f for f in state.findings.values() if f.published]
+    appointments = [e for e in state.log if e.kind == "appointment" and " is appointed to " in e.text]
     refutation_terms = Counter(f.refuted_term for f in published_all if f.refuted)
     weights = content.balance.prestige.lineage_weights
     lineage_score = sum(v * weights[min(depth[cid], len(weights) - 1)] for cid, v in true_contrib.items() if cid in depth)
@@ -122,7 +128,11 @@ def summarize(state: GameState, content: Content, policy: Policy) -> GameSummary
         founder_doctorates=sum(1 for c in founder_students if c.doctorate_term is not None),
         lineage_doctorates=sum(1 for c in lineage if c.doctorate_term is not None),
         lineage_chairs_at_end=sum(1 for c in lineage if c.alive and c.position.value == "ordinarius"),
-        lineage_score_true=round(lineage_score, 2),
+        lineage_appointments=sum(1 for e in appointments if e.character_ids and e.character_ids[0] in depth),
+        player_moves=sum(1 for e in appointments if "called from" in e.text and e.character_ids[0] in state.player_history),
+        calls_total=sum(1 for e in appointments if "called from" in e.text),
+        outsiders_total=sum(1 for e in appointments if "(from outside)" in e.text),
+        catchup_chairs=sum(1 for e in state.log if e.kind == "institution" and e.text.startswith("Not to fall behind")),        lineage_score_true=round(lineage_score, 2),
         total_chairs_at_end=sum(len(u.chairs) for u in state.universities.values()),
         unsound_share=round(sum(not f.sound_true for f in published_all) / len(published_all), 3) if published_all else 0.0,
         refuted_total=sum(f.refuted for f in published_all),

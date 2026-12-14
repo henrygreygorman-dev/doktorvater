@@ -279,49 +279,6 @@ def privatdozent_attrition(state: GameState, content: Content) -> None:
             leave_academia(state, c, "gives up waiting for a chair and leaves for a Gymnasium post")
 
 
-def fill_empty_chairs(state: GameState, content: Content) -> None:
-    """Placeholder appointments until M4: the best-regarded Privatdozent in the field, or an outsider."""
-    cb = content.balance.careers
-    nb = content.balance.npc
-    rng = state.rng
-    for uid in sorted(state.universities):
-        uni = state.universities[uid]
-        for chair in uni.chairs:
-            if chair.holder_id is not None:
-                continue
-            pool = [
-                c for c in state.living_characters()
-                if c.position in (Position.PRIVATDOZENT, Position.EXTRAORDINARIUS) and c.discipline_id == chair.discipline_id
-            ]
-            appointee: Character | None = None
-            if pool and not rng.bernoulli(cb.outsider_chance):
-                appointee = max(
-                    pool,
-                    key=lambda c: c.prestige + 0.5 * c.stats_true.respectability + rng.normal(0.0, cb.chair_score_noise),
-                )
-                appointee.position = Position.ORDINARIUS
-                if appointee.university_id != uid:
-                    appointee.university_id = uid
-            if appointee is None:
-                age = rng.randint(nb.replacement_age_min, nb.replacement_age_max)
-                appointee = generate_character(
-                    state, content,
-                    university=content.universities[uid],
-                    discipline_id=chair.discipline_id,
-                    position=Position.ORDINARIUS,
-                    birth_year=state.date.year - age,
-                )
-                appointee.prestige = round(rng.uniform(5.0, 20.0), 1)
-                state.characters[appointee.id] = appointee
-            appointee.allocation = appointee.allocation or dict(content.balance.default_allocation)
-            chair.holder_id = appointee.id
-            state.add_log(
-                f"{appointee.name} is appointed to the chair of {content.disciplines[chair.discipline_id].name} at {uni.name}.",
-                kind="appointment",
-                character_ids=[appointee.id],
-            )
-
-
 def npc_student_allocation(content: Content) -> dict[ActionType, float]:
     total = sum(content.balance.student_allocation.values())
     return {a: content.balance.student_allocation.get(a, 0.0) / total for a in ActionType}

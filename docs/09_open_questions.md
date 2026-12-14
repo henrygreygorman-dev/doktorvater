@@ -17,8 +17,6 @@ Add to this list as decisions come up during implementation. When something is d
 - **Paradigm shift resolution.** Fully systemic, or some hand-authored historical shifts (e.g. atomism, energy conservation, quantum theory) with systemic timing?
 - **Discipline splitting.** When and how does a program become a new discipline with its own chairs?
 
-- **Correspondence as its own action?** Correspondence should drive what you know about rivals' work (see 03 and 08). Is it part of Cultivate (one social action) or a separate action with its own allocation slider? Leaning separate: it trades against research directly and is easy to read.
-
 ## Calibration (to settle with the headless simulator)
 - **Importance scale and difficulty.** How big is `importance_true` (prestige on publish is `importance_estimate × 10`, and an audit petition costs 15 prestige)? How much difficulty makes a dissertation take ~9–15 terms? Both are in `balance.yaml`; sweep them.
 - **Hidden-stat estimates.** 08 only says advising shrinks the sd. Current choice: each advising month is a noisy observation (`true + normal(0, obs_sd)`) folded in with a standard Bayesian (Kalman) update, so the mean moves as the sd shrinks. `obs_sd` is a balance value.
@@ -48,7 +46,7 @@ Add to this list as decisions come up during implementation. When something is d
 - **Student problem choice.** Students choose with the NPC chooser (importance, staleness, off-discipline penalty) unless the player assigns a problem. Assigned problems are kept until solved or scooped.
 - **First M2 balance read** (20 games per policy, medians). Reaching 1914: school_builder 19/20, prodigy_hunter 19/20, cautious 17/20, max_research 10/20, null 0/20. True lineage score (importance of sound published work, weighted by depth): max_research 120, school_builder 112, prodigy_hunter 103, cautious 96, null 60. So pure research still scores as well as building a school; only survival rewards students. Levers to try: a larger teacher share, co-authorship, a stricter lost-student rule, or weighting students' work more in the score.
 - **Second balance read** (after the loyalty discount, higher teacher credit, lineage weights 1 / 0.75 / 0.5 / 0.25, and chair growth; 20 games each). Reaching 1914: cautious 19/20, prodigy_hunter 18/20, school_builder 16/20, max_research 7/20, null 0/20. True lineage score: school_builder 188, prodigy_hunter 153, cautious 121, max_research 101, null 46. Students now pay off in score as well as survival.
-- **Chair growth is a placeholder.** New chairs are full chairs (ordinarius). Historically much of the growth was in Extraordinarius posts and institutes; M4 should decide whether growth creates junior posts first. Poaching and state catch-up programmes (a ministry that funds chairs when its universities fall behind rival states') are planned for M4.
+- **Chair growth.** Decided in M4: growth creates Extraordinarius posts 60% of the time; ministries' catch-up chairs are full chairs.
 - **Simulation speed.** Bigger lineages and more chairs mean more active researchers: about 25 s per game for the student-heavy policies. Worth profiling again before M4 adds more systems.
 
 ## M3 decisions (provisional)
@@ -60,3 +58,22 @@ Add to this list as decisions come up during implementation. When something is d
   - **Error rates:** about 18% of published findings are unsound. Roughly 45 refutations a game, of which about 10 hit sound work. About 200 unsound findings are never caught. Cascades are small (at most 2 refutations in a term).
   - **What's open:** the design wants errors to sit undetected for a generation, and they do; whether too few are ever caught is a question for playtesting. Levers: `testing.npc_replication_chance`, `build_fail_chance`, and how many minor problems build on earlier ones.
   - **Lineage scores** now count unsound work at −0.5: school_builder 199, prodigy_hunter 131, max_research 122, cautious 93 (the cautious policy holds results and spends time replicating).
+
+## M4 decisions (provisional)
+
+- **Correspondence is its own action** (an allocation row, counted as scutwork). It decides how often you hear about rivals working on problems you can see, and how accurate the rumor is. It also slows the fading of friendships at a distance. Colleagues at your own university are always known.
+- **The faculty is every full professor of the university**, across disciplines (the Philosophische Fakultät, roughly). Extraordinarii and Privatdozenten have no vote. Ministry intervention, and the exclusion penalties for Jewish and women candidates, come with M5's events and content rules.
+- **Decided a term later.** A vacancy opens at the end of a term and is filled in the next term's institutions phase, so there is always one term to lobby. Chairs can therefore sit empty for a term.
+- **Lobbying spends everything.** Backing a candidate spends all your favor and influence, so you save up for the vacancies that matter. Lending your name costs 10% of your prestige. NPC teachers lobby for their own students with half their favor. Not modelled yet: lobbying *against* someone, and rivals on the faculty voting down your candidates (their friendship term does that only weakly).
+- **The standing shown to the player** includes the faculty's friendships with each candidate. These are NPC–NPC values the player can't otherwise see, but a professor of that university would know who the faculty likes. Other people's lobbying and the noise stay hidden.
+- **Declining a call** gives +10 prestige and +5 influence, standing in for the home university's counter-offer (salary is not yet modelled).
+- **Followers.** Only students with affinity ≥ 50 follow a professor who moves; the rest stay, still advised from afar.
+- **Outsiders** are created at decision time and discarded if not appointed. About 7% of appointments go to an outsider.
+- **No co-authorship.** Friends in the same program speed each other's research (+5% each), but there are no joint papers.
+- **Performance.** `player_view` is the biggest cost in long games: it builds a view of every published finding, about 1,300 by 1900. A cache, or paging the Literature tab, would help if the UI feels slow late in the game.
+- **First M4 read** (20 games per policy, medians):
+  - **Reaching 1914:** school_builder 19/20, prodigy_hunter 19/20, cautious 19/20, max_research 7/20, null 0/20.
+  - **True lineage score:** school_builder 192, prodigy_hunter 184, cautious 124, max_research 93, null 41.
+  - **Appointments:** the lineage wins about 40–65 appointments a game and holds about 10 chairs at the end (school_builder, prodigy_hunter). Played characters accept 4–5 calls a game.
+  - **Across the system:** about 225 appointments a game move a professor between universities, about 17 go to outsiders, about 16 chairs are catch-up chairs, and about 60 chairs exist by 1914.
+  - **Open:** mobility of two calls a year in a ~50-chair system may be high, though German professors did move often. Levers: `appointments.npc_accept_call_chance` and `poach_prestige_ratio`.

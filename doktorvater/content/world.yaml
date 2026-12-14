@@ -1,20 +1,21 @@
 # Places, confessions and political camps for the MVP (German states, 1810-1914).
 
 polities:
-  - {id: hanover, name: Kingdom of Hanover}
-  - {id: prussia, name: Kingdom of Prussia}
-  - {id: baden, name: Grand Duchy of Baden}
-  - {id: saxony, name: Kingdom of Saxony}
-  - {id: hesse_kassel, name: Electorate of Hesse}
+  # generosity: how much the state gives (funding growth, catch-up chairs).
+  - {id: hanover, name: Kingdom of Hanover, generosity: 1.0}
+  - {id: prussia, name: Kingdom of Prussia, generosity: 1.3}
+  - {id: baden, name: Grand Duchy of Baden, generosity: 1.1}
+  - {id: saxony, name: Kingdom of Saxony, generosity: 1.0}
+  - {id: hesse_kassel, name: Electorate of Hesse, generosity: 0.8}
 
 # Registered confession, i.e. what the state sees.
 religions: [protestant, catholic, jewish]
 
 ideologies:
-  - {id: liberal, name: Liberal, weight: 3}
-  - {id: conservative, name: Conservative, weight: 4}
+  - {id: liberal, name: Liberal, weight: 3, opposes: [conservative, political_catholic]}
+  - {id: conservative, name: Conservative, weight: 4, opposes: [liberal]}
   - {id: state_reformer, name: State Reformer, weight: 2}
-  - {id: political_catholic, name: Political Catholic, weight: 3, religions: [catholic]}
+  - {id: political_catholic, name: Political Catholic, weight: 3, religions: [catholic], opposes: [liberal]}
 
 # prestige_by_discipline is on a 0-100 scale. funding is marks per year for
 # the faculty's discretionary use. equipment is in levels (experimental

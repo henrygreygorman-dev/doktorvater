@@ -56,6 +56,7 @@ class ActionType(StrEnum):
     LECTURE = "lecture"
     FUNDRAISE = "fundraise"
     CULTIVATE = "cultivate"
+    CORRESPOND = "correspond"
     ADMINISTRATION = "administration"
 
 
@@ -127,6 +128,7 @@ class Character(Model):
     advised_months_last_term: float = 0.0
     replicating_finding_id: str | None = None  # a replication in progress takes research months first
     replication_months_left: float = 0.0
+    correspond_months: float = 0.0  # last term's correspondence (keeps distant friendships alive)
     prestige: float = 0.0
     allocation: dict[ActionType, float] = Field(default_factory=dict)
     money: float = 0.0
@@ -145,6 +147,21 @@ class Character(Model):
 class Chair(Model):
     discipline_id: str
     holder_id: str | None = None
+    rank: Literal["ordinarius", "extraordinarius"] = "ordinarius"
+
+
+class Vacancy(Model):
+    """An empty chair the faculty will fill next term (08 'Chairs and appointments')."""
+
+    id: str
+    university_id: str
+    chair_index: int
+    discipline_id: str
+    rank: Literal["ordinarius", "extraordinarius"]
+    opened_term: int
+    candidate_ids: list[str]
+    lobby: dict[str, float] = Field(default_factory=dict)  # candidate id -> lobbying bonus
+    declined_ids: list[str] = Field(default_factory=list)  # called, but said no
 
 
 class University(Model):
@@ -298,6 +315,7 @@ class GameState(Model):
     recruitment_pools: dict[str, list[str]] = Field(default_factory=dict)
     # Public reputation of each discipline: recent published importance, decaying yearly. Drives new chairs.
     discipline_reputation: dict[str, float] = Field(default_factory=dict)
+    vacancies: list[Vacancy] = Field(default_factory=list)
     player_history: list[str] = Field(default_factory=list)  # every character the player has played, in order
     event_flags: list[str] = Field(default_factory=list)  # kept sorted; see add_flag
     log: list[LogEntry] = Field(default_factory=list)

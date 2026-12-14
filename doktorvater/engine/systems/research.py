@@ -374,9 +374,10 @@ def tick_held_findings(state: GameState, content: Content) -> None:
 
 def run_research(state: GameState, content: Content, research_months: dict[str, float]) -> None:
     """Progress for every researching character, in a shuffled order."""
-    from . import testing  # testing builds on this module
+    from . import relationships, testing  # both build on this module
 
     r = content.balance.research
+    social = relationships.program_multipliers(state, content, research_months)
     nb = content.balance.npc
     player_id = state.player_character_id
     completed_this_term: set[str] = set()
@@ -394,7 +395,7 @@ def run_research(state: GameState, content: Content, research_months: dict[str, 
         if not is_open(state, p):
             c.current_problem_id = None
             continue
-        gain = months * expected_progress_per_month(state, content, c, p) * state.rng.lognormal_noise(r.noise_sd)
+        gain = months * expected_progress_per_month(state, content, c, p) * social.get(cid, 1.0) * state.rng.lognormal_noise(r.noise_sd)
         progress = p.progress_true.get(c.id, 0.0) + gain
         if p.id in completed_this_term:
             progress = min(progress, p.difficulty * 0.999)
@@ -418,19 +419,45 @@ def run_research(state: GameState, content: Content, research_months: dict[str, 
 
 
 def update_rumors(state: GameState, content: Content) -> None:
-    """What the player hears about who is working on what, and how far along they are."""
-    sd = content.balance.problems.rumor_noise_sd
+    """What the player hears about who is working on what, and how far along they are.
+
+    Correspondence decides it (03, 08): colleagues at your own university are
+    always known; others are heard of by chance, more often with more months of
+    letters and if they're friends. Letters also make estimates sharper; rivals
+    write less, or mislead. Someone you heard of before but not this term keeps
+    their last (stale) estimate.
+    """
+    from .relationships import friendship
+
+    cb = content.balance.correspondence
+    rb = content.balance.relationships
+    sd0 = content.balance.problems.rumor_noise_sd
+    pl = state.player
+    letters = pl.correspond_months if pl.alive else 0.0
+    sharpen = (1.0 + cb.noise_reduction_per_month * letters) ** 0.5
     for pid in sorted(state.problems):
         p = state.problems[pid]
         if p.closed:
             continue
-        p.progress_rumor = {}
+        heard: dict[str, float] = {}
         for cid in sorted(p.progress_true):
             c = state.characters[cid]
-            if not c.alive or c.current_problem_id != p.id:
+            if cid == pl.id or not c.alive or c.current_problem_id != p.id:
                 continue
-            frac = p.progress_true[cid] / p.difficulty
-            p.progress_rumor[cid] = round(min(0.99, frac * state.rng.lognormal_noise(sd)), 3)
+            f = friendship(state, pl.id, cid)
+            if pl.university_id is not None and c.university_id == pl.university_id:
+                chance = 1.0
+            else:
+                chance = cb.base_hear_chance + cb.hear_per_month * letters
+                if f >= rb.friend_threshold:
+                    chance += cb.friend_hear_bonus
+            if state.rng.bernoulli(min(1.0, chance)):
+                sd = sd0 * (cb.rival_noise_multiplier if f <= rb.rival_threshold else 1.0) / sharpen
+                frac = p.progress_true[cid] / p.difficulty
+                heard[cid] = round(min(0.99, frac * state.rng.lognormal_noise(sd)), 3)
+            elif cid in p.progress_rumor:
+                heard[cid] = p.progress_rumor[cid]
+        p.progress_rumor = heard
 
 
 def is_researcher(c: Character) -> bool:

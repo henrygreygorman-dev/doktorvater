@@ -21,12 +21,12 @@ def test_founder_budget(content):
     assert b.scutwork_multiplier == pytest.approx(1.5 - 0.05 * 5)
     assert b.teaching_months == pytest.approx(1.0)
     remaining = b.total_months - 1.0 * b.scutwork_multiplier
-    scut_budget = remaining * sum(p.allocation[a] for a in (A.LECTURE, A.FUNDRAISE, A.CULTIVATE, A.ADMINISTRATION))
+    scut_budget = remaining * sum(p.allocation[a] for a in (A.LECTURE, A.FUNDRAISE, A.CULTIVATE, A.CORRESPOND, A.ADMINISTRATION))
     assert b.slipped_months == pytest.approx(scut_budget * 0.15)
     # No students: advising time goes to research.
     assert b.months[A.ADVISE] == 0.0
     total_budget = b.months[A.RESEARCH] + sum(
-        b.months[a] * b.scutwork_multiplier for a in (A.LECTURE, A.FUNDRAISE, A.CULTIVATE, A.ADMINISTRATION)
+        b.months[a] * b.scutwork_multiplier for a in (A.LECTURE, A.FUNDRAISE, A.CULTIVATE, A.CORRESPOND, A.ADMINISTRATION)
     )
     assert total_budget == pytest.approx(remaining)
 
@@ -70,19 +70,6 @@ def test_aging_happens_at_year_end(content):
     lifecycle.year_end(state, content)
     assert p.stats_true.rigor == pytest.approx(rigor0 + 0.2)
     assert p.stats_true.insight == insight0
-
-
-def test_death_vacates_and_refills_the_chair(content):
-    state = new_game(content, 1)
-    npc = next(c for c in state.living_characters() if c.id != state.player_character_id)
-    uni = state.universities[npc.university_id]
-    idx = next(i for i, ch in enumerate(uni.chairs) if ch.holder_id == npc.id)
-    lifecycle.die(state, content, npc)
-    assert not npc.alive and uni.chairs[idx].holder_id is None
-    students.fill_empty_chairs(state, content)
-    successor = state.characters[uni.chairs[idx].holder_id]
-    assert successor.alive and successor.position == Position.ORDINARIUS
-    assert successor.discipline_id == uni.chairs[idx].discipline_id
 
 
 def test_very_old_characters_die(content):

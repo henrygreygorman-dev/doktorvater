@@ -233,23 +233,6 @@ def test_alumni_credit_travels_up_the_lineage(content):
     assert p.prestige == pytest.approx(before_p + full * pb.teacher_share_student * pb.teacher_share_decay)
 
 
-def test_empty_chairs_go_to_privatdozenten_in_the_field(content):
-    strict = load_content(overrides={"balance.careers.outsider_chance": 0.0})
-    state = new_game(strict, 1)
-    holder = next(c for c in state.living_characters() if c.id != state.player_character_id)
-    pd = _new_student(state, strict, holder)
-    pd.position = Position.PRIVATDOZENT
-    pd.prestige = 500  # clearly the best candidate
-    uni = state.universities[holder.university_id]
-    idx = next(i for i, ch in enumerate(uni.chairs) if ch.holder_id == holder.id)
-    uni.chairs[idx].holder_id = None
-    students.fill_empty_chairs(state, strict)
-    assert uni.chairs[idx].holder_id == pd.id and pd.position == Position.ORDINARIUS
-
-
-# --- lineage and succession ----------------------------------------------------------------------
-
-
 def test_heir_eligibility_follows_the_affinity_chain(content):
     state = new_game(content, 1)
     p = state.player

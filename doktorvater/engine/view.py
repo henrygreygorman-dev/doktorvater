@@ -86,7 +86,18 @@ class PlayerCharacterView(CharacterView):
 class ChairView(V):
     discipline_id: str
     holder_id: str | None
+    rank: str  # ordinarius | extraordinarius
 
+
+class VacancyView(V):
+    id: str
+    university_id: str
+    university_name: str
+    discipline_id: str
+    rank: str
+    opened_term: int
+    candidate_ids: list[str]
+    player_lobbied_for: list[str]
 
 class UniversityView(V):
     id: str
@@ -249,7 +260,8 @@ class PlayerView(V):
     universities: dict[str, UniversityView]
     problems: dict[str, ProblemView]
     findings: dict[str, FindingView]
-    friendships: dict[str, float]  # relationship key -> friendship
+    friendships: dict[str, float]  # other character id -> the player's friendship with them
+    vacancies: list[VacancyView]  # chairs the faculties will fill next term
     students: list[StudentView]
     student_capacity: int
     candidates: list[CandidateView]  # the player's recruitment pool, while open
@@ -441,7 +453,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
             prestige_by_discipline={d: round(v, 2) for d, v in u.prestige_by_discipline.items()},
             funding=u.funding,
             equipment_by_discipline=dict(u.equipment_by_discipline),
-            chairs=[ChairView(discipline_id=ch.discipline_id, holder_id=ch.holder_id) for ch in u.chairs],
+            chairs=[ChairView(discipline_id=ch.discipline_id, holder_id=ch.holder_id, rank=ch.rank) for ch in u.chairs],
         )
         for uid, u in sorted(state.universities.items())
     }
@@ -510,6 +522,12 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
         # Unpublished work is secret to everyone but its authors.
         if f.published or any(a.character_id == p.id for a in f.authors)
     }
+    friendships = {}
+    for key in sorted(state.relationships):
+        a, b = key.split("|")
+        other = b if a == p.id else a if b == p.id else None
+        if other is not None and other in characters:
+            friendships[other] = round(state.relationships[key].friendship, 1)
     log = state.log if log_tail is None else state.log[-log_tail:] if log_tail > 0 else []
     return PlayerView(
         date=state.date,
@@ -521,7 +539,16 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
         universities=universities,
         problems=problem_views,
         findings=findings,
-        friendships={k: round(r.friendship, 1) for k, r in sorted(state.relationships.items())},
+        friendships=friendships,
+        vacancies=[
+            VacancyView(
+                id=vac.id, university_id=vac.university_id, university_name=state.universities[vac.university_id].name,
+                discipline_id=vac.discipline_id, rank=vac.rank, opened_term=vac.opened_term,
+                candidate_ids=[c for c in vac.candidate_ids if c in characters],
+                player_lobbied_for=sorted(vac.lobby),  # only the player's lobbying is stored on the vacancy
+            )
+            for vac in state.vacancies
+        ],
         students=student_views,
         student_capacity=students.capacity(p, content),
         candidates=candidates,

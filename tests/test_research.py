@@ -175,6 +175,7 @@ def test_view_shows_rumors_not_true_progress(content):
     player = state.player
     p = state.problems[player.current_problem_id]
     rival = _npc_in(state, p.discipline_id)
+    rival.university_id = player.university_id  # colleagues down the hall are always known
     rival.current_problem_id = p.id
     p.progress_true[rival.id] = p.difficulty * 0.3
     play(state, content, 1)

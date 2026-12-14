@@ -37,17 +37,55 @@ def chair_growth_chance(state: GameState, content: Content, uid: str, discipline
 def year_end(state: GameState, content: Content) -> None:
     """New chairs, then the yearly decay of disciplines' public reputation."""
     ib = content.balance.institutions
+    ab = content.balance.appointments
     for uid in sorted(state.universities):
         uni = state.universities[uid]
         for d in sorted(content.disciplines):
             if sum(1 for ch in uni.chairs if ch.discipline_id == d) >= ib.max_chairs_per_discipline:
                 continue
             if state.rng.bernoulli(chair_growth_chance(state, content, uid, d)):
-                uni.chairs.append(Chair(discipline_id=d))
-                n = sum(1 for ch in uni.chairs if ch.discipline_id == d)
-                state.add_log(
-                    f"{uni.name} founds a new chair of {content.disciplines[d].name} (now {n}).",
-                    kind="institution",
-                )
+                junior = state.rng.bernoulli(ab.extraordinarius_share)
+                uni.chairs.append(Chair(discipline_id=d, rank="extraordinarius" if junior else "ordinarius"))
+                what = "an extraordinary professorship" if junior else "a new chair"
+                state.add_log(f"{uni.name} founds {what} of {content.disciplines[d].name}.", kind="institution")
+    catch_up(state, content)
+    grow_funding(state, content)
     for d in sorted(state.discipline_reputation):
         state.discipline_reputation[d] = round(state.discipline_reputation[d] * ib.reputation_decay, 4)
+
+def catch_up(state: GameState, content: Content) -> None:
+    """A ministry whose universities fall behind in a field funds a full chair at its strongest one."""
+    ab = content.balance.appointments
+    ib = content.balance.institutions
+    for d in sorted(content.disciplines):
+        leader = max(u.prestige_by_discipline.get(d, 0.0) for u in state.universities.values())
+        if leader <= 0:
+            continue
+        for pid in sorted(content.polities):
+            unis = [state.universities[u] for u in sorted(state.universities) if state.universities[u].state == pid]
+            if not unis:
+                continue
+            best = max(unis, key=lambda u: (u.prestige_by_discipline.get(d, 0.0), u.id))
+            standing = best.prestige_by_discipline.get(d, 0.0) / leader
+            if standing >= ab.catchup_threshold:
+                continue
+            if sum(1 for ch in best.chairs if ch.discipline_id == d) >= ib.max_chairs_per_discipline:
+                continue
+            chance = ab.catchup_base * content.polities[pid].generosity * (1.0 - standing)
+            if state.rng.bernoulli(chance):
+                best.chairs.append(Chair(discipline_id=d, rank="ordinarius"))
+                state.add_log(
+                    f"Not to fall behind, the {content.polities[pid].name} funds a new chair of "
+                    f"{content.disciplines[d].name} at {best.name}.",
+                    kind="institution",
+                )
+
+
+def grow_funding(state: GameState, content: Content) -> None:
+    """Funding grows a little every year, more at prestigious universities in generous states."""
+    ab = content.balance.appointments
+    for uid in sorted(state.universities):
+        u = state.universities[uid]
+        gen = content.polities[u.state].generosity if u.state in content.polities else 1.0
+        avg = sum(u.prestige_by_discipline.values()) / max(1, len(u.prestige_by_discipline))
+        u.funding = round(u.funding * (1 + gen * (ab.funding_growth + ab.funding_prestige_growth * avg / 100)), 2)

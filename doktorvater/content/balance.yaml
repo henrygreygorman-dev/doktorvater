@@ -178,8 +178,6 @@ succession:
 careers:
   pd_attrition_after_years: 6      # Privatdozenten without a chair start leaving academia
   pd_attrition_chance: 0.15        # per year, after that
-  outsider_chance: 0.3             # placeholder appointments (until M4)
-  chair_score_noise: 5
   relationship_inheritance: 0.3
 
 institutions:
@@ -191,6 +189,56 @@ institutions:
   reputation_decay: 0.9            # per year
   reputation_smoothing: 5          # added to every discipline's reputation when comparing them
 
+relationships:                     # friendship is -100..100 (08 "Relationships")
+  same_ideology_drift: 2           # per year, colleagues at the same university
+  opposed_ideology_drift: -3
+  familiarity_drift: 0.5
+  distance_decay: 0.06             # friendships at a distance fade 6% a year...
+  correspondence_retention: 0.05   # ...less with a month of letters per term
+  cultivate_friendship_per_month: 3
+  cultivate_contacts: 3
+  correspond_friendship_per_month: 2
+  correspond_contacts: 2
+  friend_threshold: 40
+  rival_threshold: -20
+  rival_research_bonus: 0.10       # a rival in your program keeps you sharp
+  rival_research_cap: 0.30
+  friend_research_bonus: 0.05      # a friend in your program shares ideas
+  friend_research_cap: 0.15
+  prune_below: 1
+
+correspondence:                    # what you hear about rivals' progress
+  base_hear_chance: 0.15           # per term, per rival on a problem you're watching
+  hear_per_month: 0.4
+  friend_hear_bonus: 0.4
+  noise_reduction_per_month: 1.5
+  rival_noise_multiplier: 2
+
+appointments:                      # 08 "Chairs and appointments"
+  max_outside_candidates: 6
+  max_candidate_age: 65
+  faculty_friendship_weight: 0.15  # x friendship, per faculty member
+  recommendation_weight: 0.05      # x friendship between faculty and the candidate's advisors
+  respectability_weight: 0.5
+  score_noise: 10
+  lobby_favor_weight: 3
+  lobby_influence_weight: 4
+  lobby_prestige_share: 0.1
+  lobby_prestige_weight: 1
+  npc_lobby_share: 0.5
+  poach_prestige_ratio: 1.25
+  npc_accept_call_chance: 0.6
+  decline_call_prestige: 10
+  decline_call_influence: 5
+  move_prestige_share: 0.1
+  move_prestige_cap: 0.05
+  students_follow_affinity: 50
+  extraordinarius_share: 0.6
+  catchup_base: 0.03
+  catchup_threshold: 0.6
+  funding_growth: 0.005             # yearly, x the state's generosity...
+  funding_prestige_growth: 0.005    # ...plus this per 100 points of average discipline prestige
+
 student_allocation:
   research: 0.9
   cultivate: 0.1
@@ -200,5 +248,6 @@ default_allocation:               # advising time goes to research while you hav
   advise: 0.15
   lecture: 0.1
   fundraise: 0.05
-  cultivate: 0.1
+  cultivate: 0.05
+  correspond: 0.05
   administration: 0.05

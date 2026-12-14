@@ -165,6 +165,9 @@ class DoktorvaterApp(App):
                         yield Static(id="reckoning")
                 with TabPane("Colleagues", id="tab-colleagues"):
                     yield DataTable(id="colleagues", cursor_type="row", zebra_stripes=True)
+                with TabPane("Universities", id="tab-universities"):
+                    yield Static(id="universities-header")
+                    yield DataTable(id="universities", cursor_type="row", zebra_stripes=True)
                 with TabPane("Log", id="tab-log"):
                     yield RichLog(id="log", wrap=True, markup=False)
         yield Footer()
@@ -187,7 +190,10 @@ class DoktorvaterApp(App):
             "Status", "Finding", "Authors", "Published", "Confidence", "Importance≈", "Tested", "Rests on", "Discipline"
         )
         self.query_one("#colleagues", DataTable).add_columns(
-            "Name", "Age", "Position", "University", "Discipline", "Prestige", "Insight≈", "Rigor≈", "Traits"
+            "Name", "Age", "Position", "University", "Discipline", "Prestige", "Friendship", "Ideology", "Insight≈", "Rigor≈", "Traits"
+        )
+        self.query_one("#universities", DataTable).add_columns(
+            "University", "Discipline", "Prestige", "Chairs", "Vacant", "Holders"
         )
         self.refresh_all(full=True)
         self.fill_allocation_inputs()
@@ -218,6 +224,7 @@ class DoktorvaterApp(App):
             self._fill_literature(v)
             self.query_one("#reckoning", Static).update(render.reckoning_text(v))
             self._fill_colleagues(v)
+            self._fill_universities(v)
 
     def _can_rush(self, v: PlayerView) -> bool:
         pid = v.player.current_problem_id
@@ -437,11 +444,31 @@ class DoktorvaterApp(App):
                 v.universities[c.university_id].name if c.university_id else "—",
                 c.discipline_id,
                 f"{c.prestige:.0f}",
+                render.friendship_text(v.friendships.get(c.id, 0.0)),
+                c.ideology.replace("_", " "),
                 f"{ins.mean:.0f} ± {ins.sd:.0f}" if ins else "?",
                 f"{rig.mean:.0f} ± {rig.sd:.0f}" if rig else "?",
                 ", ".join(c.traits),
                 key=c.id,
             )
+
+    def _fill_universities(self, v: PlayerView) -> None:
+        self.query_one("#universities-header", Static).update(render.universities_header(v))
+        table = self.query_one("#universities", DataTable)
+        table.clear()
+        for u in v.universities.values():
+            for d in sorted(u.prestige_by_discipline):
+                chairs = [ch for ch in u.chairs if ch.discipline_id == d]
+                full = sum(ch.rank == "ordinarius" for ch in chairs)
+                holders = [v.characters[ch.holder_id].name for ch in chairs if ch.holder_id in v.characters]
+                vacant = [vac for vac in v.vacancies if vac.university_id == u.id and vac.discipline_id == d]
+                table.add_row(
+                    u.name, d, f"{u.prestige_by_discipline[d]:.0f}",
+                    f"{full} + {len(chairs) - full} extr." if len(chairs) > full else str(full),
+                    str(len(vacant)) if vacant else "",
+                    ", ".join(holders),
+                    key=f"{u.id}:{d}",
+                )
 
     def fill_allocation_inputs(self) -> None:
         alloc = self.view_.player.allocation

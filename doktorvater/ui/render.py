@@ -27,6 +27,7 @@ ACTION_LABELS = {
     ActionType.LECTURE: "Lecture (extra)",
     ActionType.FUNDRAISE: "Fundraise",
     ActionType.CULTIVATE: "Cultivate",
+    ActionType.CORRESPOND: "Correspondence",
     ActionType.ADMINISTRATION: "Administration",
 }
 
@@ -219,3 +220,31 @@ def reckoning_text(view: PlayerView) -> Group | Text:
         flist("Errors the world still believes:", r.undetected_errors, "red"),
         flist("Your lineage's errors:", [f for f in r.lineage_findings if not f.sound], "red"),
     )
+
+def friendship_text(f: float) -> str:
+    if f >= 40:
+        return f"friend {f:+.0f}"
+    if f <= -20:
+        return f"rival {f:+.0f}"
+    return f"{f:+.0f}" if abs(f) >= 1 else ""
+
+
+def universities_header(v: PlayerView) -> str:
+    lines = [
+        "Chairs are filled by each university's full professors, the term after they fall vacant: by reputation, "
+        "Respectability, friendships with them and with the candidate's teachers, and lobbying. Strong universities "
+        "call professors away from weaker ones; ministries fund chairs where their universities fall behind.",
+    ]
+    if v.vacancies:
+        lines.append("")
+        lines.append("Open now (decided next term; best-known candidates first):")
+        for vac in v.vacancies:
+            rank = "chair" if vac.rank == "ordinarius" else "extraordinary professorship"
+            people = sorted((v.characters[c] for c in vac.candidate_ids if c in v.characters), key=lambda c: -c.prestige)
+            names = ", ".join(c.name for c in people[:5]) + (f" and {len(people) - 5} more" if len(people) > 5 else "")
+            backed = [v.characters[c].name for c in vac.player_lobbied_for if c in v.characters]
+            lines.append(
+                f"  {vac.university_name}, {rank} of {vac.discipline_id}: {names or 'no candidates yet'}"
+                + (f" — you backed {', '.join(backed)}" if backed else "")
+            )
+    return "\n".join(lines)

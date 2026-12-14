@@ -212,8 +212,6 @@ class SuccessionBalance(C):
 class CareersBalance(C):
     pd_attrition_after_years: int
     pd_attrition_chance: float  # per year, after that
-    outsider_chance: float  # chance an empty chair goes to a generated outsider despite candidates
-    chair_score_noise: float
     relationship_inheritance: float  # share of the advisor's friendships a graduate inherits
 
 
@@ -225,6 +223,59 @@ class InstitutionsBalance(C):
     max_chairs_per_discipline: int
     reputation_decay: float  # yearly decay of a discipline's public reputation
     reputation_smoothing: float  # added to each discipline's reputation when comparing them
+
+
+class RelationshipsBalance(C):
+    same_ideology_drift: float  # per year, colleagues at the same university
+    opposed_ideology_drift: float
+    familiarity_drift: float  # other colleagues at the same university
+    distance_decay: float  # yearly decay toward zero for friends at different universities...
+    correspondence_retention: float  # ...reduced by up to this much with a month of letters per term
+    cultivate_friendship_per_month: float  # spread over a few colleagues, x Charm/10
+    cultivate_contacts: int
+    correspond_friendship_per_month: float  # with scholars in your field elsewhere, x Charm/10
+    correspond_contacts: int
+    friend_threshold: float
+    rival_threshold: float
+    rival_research_bonus: float  # per active rival in the same program
+    rival_research_cap: float
+    friend_research_bonus: float  # per friend in the same program
+    friend_research_cap: float
+    prune_below: float  # drop near-neutral relationships at year end
+
+
+class CorrespondenceBalance(C):
+    base_hear_chance: float  # per term, per rival on a problem you work on
+    hear_per_month: float  # added per month of correspondence
+    friend_hear_bonus: float
+    noise_reduction_per_month: float  # rumor noise / sqrt(1 + this x months)
+    rival_noise_multiplier: float  # rivals write less, or mislead
+
+
+class AppointmentsBalance(C):
+    max_outside_candidates: int
+    max_candidate_age: int
+    faculty_friendship_weight: float  # per point of friendship, per faculty member
+    recommendation_weight: float  # per point of friendship between the faculty and the candidate's advisors
+    respectability_weight: float
+    score_noise: float
+    lobby_favor_weight: float
+    lobby_influence_weight: float
+    lobby_prestige_share: float  # share of your prestige spent when you back someone with your name
+    lobby_prestige_weight: float
+    npc_lobby_share: float  # share of an NPC advisor's favor spent on their student's behalf
+    poach_prestige_ratio: float  # a sitting professor is a candidate if the new place is this much stronger
+    npc_accept_call_chance: float
+    decline_call_prestige: float  # prestige for turning down a call (the home university matches it)
+    decline_call_influence: float
+    move_prestige_share: float  # share of the old university's discipline prestige a famous leaver takes along
+    move_prestige_cap: float  # x the mover's prestige
+    students_follow_affinity: float
+    extraordinarius_share: float  # of new chairs from growth (catch-up chairs are full chairs)
+    catchup_base: float  # yearly chance scale for a ministry's catch-up chair
+    catchup_threshold: float  # a polity catches up when its best university is below this share of the leader
+    funding_growth: float  # yearly, plus...
+    funding_prestige_growth: float  # extra yearly growth per 100 points of average discipline prestige
 
 
 class Balance(C):
@@ -245,6 +296,9 @@ class Balance(C):
     succession: SuccessionBalance
     careers: CareersBalance
     institutions: InstitutionsBalance
+    relationships: RelationshipsBalance
+    correspondence: CorrespondenceBalance
+    appointments: AppointmentsBalance
     default_allocation: dict[ActionType, float]
     student_allocation: dict[ActionType, float]
 
@@ -322,6 +376,7 @@ class ProgramDef(C):
 class Polity(C):
     id: str
     name: str
+    generosity: float = 1.0  # how much the state gives: funding growth and catch-up chairs
 
 
 class UniversityDef(C):
@@ -378,6 +433,7 @@ class Ideology(C):
     name: str
     weight: float = 1.0
     religions: list[str] | None = None
+    opposes: list[str] = []  # colleagues of these ideologies drift apart
 
 
 class FounderDef(C):

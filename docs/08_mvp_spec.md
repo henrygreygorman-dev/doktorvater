@@ -207,8 +207,7 @@ Problems are shared objects in one discovery tree that everyone (player lineage 
 - **Favor and influence are mana.** They have no historical unit; their values are set by balance testing.
 - **In debt** (money below zero), worry costs a fraction of work-months (`balance.money.debt_work_penalty`). NPCs in debt shift time to lecturing and fundraising. (M1 choice; see 09.)
 
-### Placeholders until M4
-- Empty chairs are filled at once: usually by the best-regarded Privatdozent or Extraordinarius in the discipline (prestige + ½ Respectability + noise, from anywhere), sometimes (`careers.outsider_chance`) by a generated outsider. M4 replaces this with faculty scoring and lobbying.
+### Careers outside appointments
 - NPC ordinarii past `npc.retirement_age` retire with some chance each year and become emeriti.
 - Privatdozenten (not the player) who wait more than `careers.pd_attrition_after_years` for a chair leave academia with some chance each year.
 
@@ -217,8 +216,10 @@ Problems are shared objects in one discovery tree that everyone (player lineage 
   - **reputation_factor:** the discipline's public reputation (published importance, decaying 10% a year) relative to the average discipline;
   - **prestige_factor:** the university's prestige in the discipline relative to the average university;
   - **funding_factor:** the university's funding relative to the average.
-- So success compounds: a discipline that publishes gets chairs, and the universities already strong in it get most of them. New chairs are filled like any empty chair. 23 chairs in 1810 become about 45 by 1914 in simulated games.
-- **Planned for M4:** universities poaching prominent scholars, and state sponsors funding catch-up chairs when their universities fall behind rival states'.
+- So success compounds: a discipline that publishes gets chairs, and the universities already strong in it get most of them. New chairs are filled like any empty chair. Since M4, 60% of them are Extraordinarius posts (`appointments.extraordinarius_share`).
+- **Catch-up chairs (M4):** each year, a state whose best university in a discipline has under 60% of the leader's prestige may fund a full chair there. The chance is `catchup_base × generosity × (1 − standing)`, where generosity is a polity value in `world.yaml` (Prussia 1.3, Hesse 0.8).
+- **Funding (M4)** grows 0.5% a year × generosity, plus 0.5% per 100 points of the university's average discipline prestige.
+- 23 chairs in 1810 become about 55–60 by 1914 in simulated games, about 15 of them catch-up chairs.
 
 ### M2 as built
 - **Pools:** every vacation term, each university gets 2–6 candidates per discipline (more with university prestige in that discipline). Candidates are 18–23 with lower Rigor, Erudition, Breadth, Inspiration and Respectability than adults. Each shows an exam signal and a letter from a professor there; letters are inflated by +4 a third of the time. The player's estimate starts at the exam.
@@ -270,6 +271,29 @@ Neglect: each term a student gets less than 0.5 months of advising, affinity −
 - The player can lobby (spend prestige or favor) for their candidates.
 - Ministry can intervene (event) to impose a candidate.
 
+### M4 as built
+- **Chairs have a rank:** ordinarius (a full chair) or extraordinarius. An extraordinary professorship takes only Privatdozenten (and a returning lost student); a full chair also takes Extraordinarii and sitting professors.
+- **Vacancies:** at the end of each term every empty chair opens a vacancy. The faculty decides it the next term, so there is a term in which to lobby. Candidates are:
+  - everyone eligible in the discipline at that university or in the player's lineage;
+  - the six best-known others;
+  - sitting ordinarii at a university whose prestige in the field is at most 1/1.25 of this one's (poaching);
+  - one generated outsider (Vienna, Zurich, a Gymnasium), created at decision time.
+  Candidates over 65 are not considered.
+- **The faculty** is the university's full professors (all disciplines). Score:
+  `prestige + 0.5·Respectability + 0.15·Σ faculty friendship + 0.05·Σ faculty friendship with the candidate's advisors + lobbying + normal(0, 10)`.
+  NPC advisors spend half their favor on their students (×3). The best score is called. A sitting professor called away accepts 60% of the time; otherwise the call goes down the list.
+- **Lobbying (player):** if the chair is at your university (and you're a professor there), or you or your lineage are candidates, a dialog lists candidates by estimated standing (everything but others' lobbying and the noise). You can back one with all your favor (×3) and influence (×4). For your lineage you can also lend your name: 10% of your prestige, added 1:1.
+- **Calls (player):** when the player is called away, they choose. Accepting moves you; students with affinity ≥ 50 follow; equipment stays. Declining gives +10 prestige and +5 influence, standing in for the counter-offer.
+- **Moves:** a professor who leaves takes up to 10% of the old university's prestige in the discipline with them (capped at 5% of their own prestige). Their chair opens a vacancy, so calls chain.
+
+## Relationships as built (M4)
+- **Colleagues at one university** drift every year: +2 if their ideologies match, −3 if opposed (`opposes` in `world.yaml`: liberals against conservatives and political Catholics), +0.5 otherwise.
+- **Friends at a distance** fade 6% a year, or 1% with a month of correspondence a term.
+- **Cultivate** (per month): +3 × Charm/10 with three random colleagues at your university. **Correspondence** (per month): +2 × Charm/10 with two scholars in your discipline elsewhere.
+- **Research:** each rival (≤ −20) active in the same program gives +10% progress (up to +30%); each friend (≥ 40) gives +5% (up to +15%).
+- **Correspondence and rumors:** colleagues at your own university are always known. Anyone else working on a problem you can see is heard of each term with chance 0.15 + 0.4 × correspondence months (+0.4 for friends). The noise shrinks by √(1 + 1.5 × months), and doubles for rivals. Someone not heard of this term keeps their last (stale) estimate.
+- Earlier sources of friendship still apply: priority losses, failed replications, refutations, inheritance at graduation.
+
 ## Succession
 
 - When the player character dies or chooses to retire (age ≥ 60), the player picks an heir from the lineage.
@@ -284,7 +308,7 @@ Neglect: each term a student gets less than 0.5 months of advising, affinity −
 - Publish immediately unless Perfectionist (hold 1–3 terms).
 - Take students at a rate depending on position and traits.
 
-## Relationships (MVP)
+## Relationships (MVP, original sketch)
 
 - Pairwise `friendship` in [−100, 100].
 - Changes from: shared university (+small drift for similar ideology, −for opposed), co-authorship (+), priority loss (−20 toward winner), refutation (−30 toward refuter; −5 more if hatchet job), events.

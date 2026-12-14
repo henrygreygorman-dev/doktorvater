@@ -28,7 +28,7 @@ def test_ui_only_talks_to_session_view_and_commands():
 
 def test_play_a_few_terms(tmp_path, content):
     async def run():
-        session = Session.new(3, content)
+        session = Session.new(1, content)
         app = DoktorvaterApp(session, save_path=tmp_path / "save.json")
         async with app.run_test(size=(160, 50)) as pilot:
             await pilot.pause(0.3)

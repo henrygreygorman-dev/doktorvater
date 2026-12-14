@@ -19,7 +19,19 @@ from dataclasses import dataclass, field
 from .content import Content
 from .model import ActionType, GameOver, GameState, Position
 from .calendar import Term
-from .systems import advising, economy, institutions, lifecycle, problems, research, students, succession, testing
+from .systems import (
+    advising,
+    appointments,
+    economy,
+    institutions,
+    lifecycle,
+    problems,
+    relationships,
+    research,
+    students,
+    succession,
+    testing,
+)
 from .systems.budget import TermBudget, compute_budget, npc_allocation
 
 
@@ -53,6 +65,7 @@ def phase_allocation(ctx: TermContext) -> None:
             c.allocation = student_alloc if c.position == Position.STUDENT else npc_allocation(c, content)
         b = compute_budget(c, content, state.date, has_students=bool(index.get(c.id)))
         ctx.budgets[c.id] = b
+        c.correspond_months = round(b.months.get(ActionType.CORRESPOND, 0.0), 3)
         if c.id != state.player_character_id and c.current_problem_id is None:
             candidates = [p for p in open_now if p.id not in held.get(c.id, ())]
             research.choose_problem_for_npc(state, content, c, b.months[ActionType.RESEARCH], candidates)
@@ -86,6 +99,7 @@ def phase_testing(ctx: TermContext) -> None:
 def phase_prestige_and_money(ctx: TermContext) -> None:
     economy.apply_actions_and_money(ctx.state, ctx.content, ctx.budgets)
     students.pay_stipends(ctx.state, ctx.content)
+    relationships.term_update(ctx.state, ctx.content, ctx.budgets)
     economy.decay_prestige(ctx.state, ctx.content)
 
 
@@ -93,6 +107,7 @@ def phase_institutions(ctx: TermContext) -> None:
     """Graduation; NPCs recruit from last vacation's pools; new pools each vacation."""
     state, content = ctx.state, ctx.content
     students.graduation(state, content)
+    appointments.resolve_vacancies(state, content)
     if state.recruitment_pools:
         students.npc_recruitment(state, content)
         students.dispose_pools(state)
@@ -107,7 +122,8 @@ def phase_aging_and_mortality(ctx: TermContext) -> None:
     if ctx.state.date.is_year_end:
         students.privatdozent_attrition(ctx.state, ctx.content)
         institutions.year_end(ctx.state, ctx.content)
-    students.fill_empty_chairs(ctx.state, ctx.content)
+        relationships.year_end(ctx.state, ctx.content)
+    appointments.open_vacancies(ctx.state, ctx.content)  # the faculty decides next term
 
 
 def phase_succession(ctx: TermContext) -> None:

@@ -28,14 +28,18 @@ def descendants(state: GameState, root_id: str) -> list[LineageEntry]:
     """Depth-first walk of the academic family tree below ``root_id`` (root included, depth 0)."""
     out: list[LineageEntry] = []
     seen: set[str] = set()
+    children: dict[str, list[str]] = {}
+    for k in sorted(state.characters):  # one pass, in id order
+        for a in state.characters[k].advisor_ids:
+            children.setdefault(a, []).append(k)
 
     def walk(cid: str, depth: int, parent: str | None) -> None:
         if cid in seen:
             return
         seen.add(cid)
         out.append(LineageEntry(cid, depth, parent))
-        for s in students_of_any(state, cid):
-            walk(s.id, depth + 1, cid)
+        for s in children.get(cid, []):
+            walk(s, depth + 1, cid)
 
     walk(root_id, 0, None)
     return out
