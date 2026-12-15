@@ -9,6 +9,8 @@ Universities hold their own resources: **prestige (by field), funding, equipment
 - **Recruitment pool:** each university has a catchment and a reputation by field. Göttingen draws mathematicians from across Europe; a provincial place gets local boys and the occasional prodigy who couldn't get in elsewhere. Religion, language and admission rules filter the pool, so moving to a more open university changes who walks through your door.
 - **Moving:** personal prestige travels; equipment and library mostly don't; only some students follow. A big fish leaving visibly damages the place.
 - **Momentum:** greatness persists for a while after its builders are gone. Players can coast on inherited prestige until the best applicants start going to Berlin.
+- **Institutes and libraries** are the commons that matter most: won from the ministry, directed by a chair holder, maintained or left to decay (04 "Equipment and institutes").
+- **Chairs have denominations,** broad early and narrow later, so who counts as a candidate changes over the century (04 "Disciplines are porous").
 - **Concentration vs. cross-pollination:** clustering a lineage at one place builds power and a commons; spreading it out gives networks, refuges and new ideas.
 
 ## States

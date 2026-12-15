@@ -18,8 +18,8 @@ The goal of the MVP is to find out whether the core loop is fun: **allocate a sc
 ### Out (later milestones)
 - Other countries, America, emigration and cadet lines.
 - WWI service, war research, 1933 and after.
-- Paradigm shifts (stubbed: anomaly counters accumulate but no shift mechanic until M6).
-- Journals, conferences, grant committees as offices.
+- Paradigm shifts (stubbed: anomaly counters accumulate but no shift mechanic until M7).
+- Journals, academies and prize committees as offices (M8); conferences and grant committees later.
 - Conditions (illness, neurotype), sexuality exposure.
 - Commercialization and industry.
 - Discipline splitting.
@@ -418,9 +418,66 @@ Controls: next term, auto-advance until interrupt, save, load.
 | **M3** | Truth and posterity | Hidden soundness, confidence log-odds, building-on and replication updates, cascades, estimated vs. true contribution, end screen. |
 | **M4** | The institution | Five universities, chairs, appointments, faculty scoring, lobbying, university prestige commons, NPC professors and their lineages, friend/rival scores. |
 | **M5** | History | Event system and the ~15 events; ideology, conviction, Rationalist–Romantic drift; exclusion rules as content; ledger entries and the Reckoning's ledger column; shattering events. |
-| **M6** | Paradigm shifts | Anomaly pressure, crank/too-late timing, adoption campaign across chairs, Erudition discount, winners and losers. |
+| **M6** | The workshop | Programs tab and stake; equipment kinds, upkeep and institutes; joint work and credit splits; students as hands; appointments across adjacent fields. |
+| **M7** | Paradigm shifts | Anomaly pressure, crank/too-late timing, adoption campaign across chairs, Erudition discount, winners and losers. |
+| **M8** | Offices | Journals (venues, editors, the editor's desk), academies and prize questions, the Nobel from 1901. |
 
-After M6: other countries, America and cadet lines, offices (journals/conferences/grants), conditions, commercialization, WWI, and the 1933 endgame.
+After M8: other countries, America and cadet lines, conferences and grant committees, conditions, commercialization, WWI, and the 1933 endgame.
+
+**Why this order (decided after M5 play).** Research and advising feel finished; everything else feels thin, and money has nowhere to go. The workshop comes first because paradigm shifts need stakes and equipment to devalue, and offices come after paradigms because journals steer them.
+
+### M6: the workshop (draft)
+Goal: make money, students and colleagues pay off in research, and make programs something the player plans around.
+- **Programs tab:** each program's problems as a dependency tree, milestones, who is known to be working in it, and the lineage's stake. The choose-problem dialog groups problems by program.
+- **Stake:** the lineage's credit-weighted share of a program's published findings. Milestone rewards are paid by stake.
+- **Equipment kinds** (`content/equipment.yaml`): id, name, discipline, programs served, multiplier per level, cost per level (rising), upkeep. Problems may have a `min_equipment: {kind: level}`.
+  - A university's equipment becomes `{kind: level}`.
+  - The player buys levels with money and setup months.
+  - Upkeep is due at year end; unpaid levels decay.
+  - NPC professors buy too, from their own money and university funding.
+- **Institutes:** a petition to the ministry (favor, influence, Respectability check; activism and generosity by polity). Success adds equipment levels, a yearly budget, and 1–3 assistant posts. The posts are salaried places for doctors, which also eases the Privatdozent queue.
+- **Joint work:** invite a student or colleague (friendship ≥ 20, or your own student) onto your problem.
+  - Progress is shared; the team uses the best Insight and a blended Rigor.
+  - The senior author chooses the credit split at publication: generous, by contribution, or self-serving. Each has affinity and prestige consequences.
+  - NPC friends in the same program collaborate on their own.
+- **Students as hands:** in experimental disciplines, an assigned student's months add to the advisor's progress at an efficiency set by Rigor and equipment. Whether this counts toward the student's doctorate is an open question (09).
+- **Adjacent fields:**
+  - `disciplines.yaml` gains `adjacency: {other: [[year, value], ...]}`.
+  - Candidate fit = max(1 if same discipline, adjacency at the current year, share of credited work in the chair's discipline).
+  - The faculty score is multiplied by fit, and candidates under `appointments.min_fit` aren't considered.
+  - Accepting a chair changes the character's discipline.
+- **Sim targets:** money no longer piles up; experimental lineages need labs to keep pace; adjacency doesn't let one discipline's stars sweep every chair.
+
+### M7: paradigm shifts (draft)
+- **`content/paradigms.yaml`:** id, name, disciplines, programs, hinge problems, successor, and what it devalues (equipment kinds; Erudition of old-school specialists).
+- **Pressure (hidden):** unresolved anomaly problems, failed building-on and refutations in the paradigm's programs. High-Insight characters perceive a noisy estimate; high-Rigor characters can tell whether it's real.
+- **The new foundation** is a hinge problem.
+  - It can be attempted early at a crank penalty (low starting confidence, a Respectability hit); normally it opens once pressure passes a threshold.
+  - Someone else may get there first.
+- **Adoption campaign:** each chair holder in the field resists, waits or converts. They re-decide yearly, from:
+  - evidence (sound findings in the new paradigm; from M8, what journals print);
+  - their stake in the old programs;
+  - age, friendships and lineage loyalty.
+
+  Placed students lean with their teacher's stake, so lineage building pays here.
+- **Scramble,** once the new paradigm holds most chairs:
+  - old programs degenerate, and their importance estimates fall;
+  - the equipment kinds the old paradigm depended on lose levels;
+  - old-school specialists over 45 have their Erudition discounted;
+  - new problems open.
+- **The dynasty on top:** an event when your own student works on the new foundation: back them, or block them.
+
+### M8: offices (draft)
+- **Journals** as content, with NPC editors. Each finding has a venue: prestige and confidence multipliers, possible delays.
+- **Editorship,** offered as an event at high prestige:
+  - the editor's desk (only submissions involving the lineage, rivals or a paradigm hinge surface);
+  - steady months each term;
+  - early sight of results;
+  - the journal's reputation;
+  - influence on paradigm adoption.
+- **Academies:** membership by election; prize questions on real open problems; committee votes; favoritism visible to posterity.
+- **The Nobel Prize** from 1901, as a yearly event with nominations.
+- **Refusing an office** can hand it to a rival.
 
 ## Balance testing
 

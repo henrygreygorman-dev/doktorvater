@@ -99,3 +99,13 @@ Add to this list as decisions come up during implementation. When something is d
   - **True lineage score:** school_builder 174 (192 in M4), prodigy_hunter 151 (184), cautious 117 (124), max_research 122 (93), null 41. History costs something: deaths, dismissals, grief. Twenty games is noisy.
   - **Per game** (6 school_builder games): 55–124 event outcomes logged, 0–3 shattering deaths, 3–7 baptisms, 1–3 women's doctorates.
   - **Lineage ledger:** 0–4 acts and 1–48 omissions per lineage, mostly members keeping their heads down in 1880 and not signing in 1837. That is the historical norm, but a lineage of 200 makes a long list. The Reckoning may need to group repeated omissions ("12 members kept their heads down in 1880").
+## After M5: design questions for M6–M8
+
+- **Milestone order.** Workshop (M6), then paradigms (M7), then offices (M8): paradigm shifts need stakes and equipment to scramble, and journals steer paradigms. The alternative is paradigms first, since programs and anomaly flags are already in the content.
+- **Discipline adjacency values** by period need first guesses (mathematics–physics 0.8 in 1810 falling to 0.4 by 1900?). Should faculties also differ in breadth by university?
+- **Does a cross-field chair change the character's discipline?** Simplest: yes, entirely. Alternative: a secondary discipline.
+- **Credit splits.** Does the player choose only for joint work with their own students, or also negotiate with colleagues? NPCs split by contribution, with trait noise.
+- **Students as hands vs. their own dissertation.** Does work on the advisor's problem count toward the doctorate? Historically, often yes, with credit fights.
+- **Equipment granularity.** Per kind per university (simplest), with institutes as bundles of levels plus posts and a budget.
+- **Editor's desk volume.** How many submissions should surface per term to be interesting and not a chore? Probably only those involving the lineage, rivals or a paradigm hinge.
+- **Using an editor's early sight to scoop.** A ledger entry, or a reputational risk only? The ledger is for harm to people, so probably the latter.

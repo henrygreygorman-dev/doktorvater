@@ -40,7 +40,8 @@
 - **Publish / rush to publish**: priority vs. error risk.
 - **Replicate** someone's finding: unglamorous; tests soundness.
 - **Attack** a rival's finding: careful refutation vs. hatchet job (see 05).
-- **Build/maintain equipment**.
+- **Build/maintain equipment**: buy levels of an equipment kind, pay upkeep, petition the ministry for an institute (see 04 "Equipment and institutes").
+- **Collaborate**: invite a student or colleague onto your problem; decide the credit split when it's published (see 04 "Collaboration").
 - **Write a textbook / edition / catalogue** (corpus findings; long; high contribution, modest prestige).
 
 ### Students
@@ -66,6 +67,30 @@ These change what kind of power you have: you become a gatekeeper.
 - **Edit a textbook or encyclopedia:** quietly decide what the next generation thinks is settled.
 
 The catch: these are offered exactly when you're most capable. Refusing keeps you at the bench and may hand the journal to your enemy. Accepting may mean your last great work never gets finished. A low-Forbearance genius who says yes may run it badly enough to damage everyone.
+
+#### Journals
+- **Journals are world objects** (content). Each has an editor (a character), a discipline, a reputation, and a paradigm its editor favors. Examples:
+  - Crelle's *Journal für die reine und angewandte Mathematik* (1826)
+  - Poggendorff's *Annalen der Physik* (1824)
+  - Liebig's *Annalen der Chemie* (1832)
+  - the *Rheinisches Museum* (1827)
+  - Kuhn's *Zeitschrift für vergleichende Sprachforschung* (1852)
+  - *Hermes* (1866)
+- **Venue matters.** A finding appears in a journal. A good one raises the prestige and starting confidence a finding earns. Editors can delay or reject, and a delay can let someone else publish first.
+- **Being the editor:**
+  - It costs months every term.
+  - You work a desk of notable submissions; routine ones are handled automatically. For each you can accept, reject, ask for revisions (a Rigor check that may catch an unsound result before it's printed) or sit on it.
+  - You see results before anyone else. That is information about who is close on what, and the temptation to use it.
+  - The journal's reputation rises with what it printed that held up. It falls with refutations, and with famous rejections later vindicated (Mayer).
+- **Steering a paradigm.** What a journal prints is evidence in an adoption campaign (04).
+- **Founding a journal** takes prestige and money, and makes you its first editor.
+
+#### Academies and prizes
+- **Academies** (Berlin, the Göttingen Society of Sciences, Munich, Leipzig) elect members by vote of the members, like a faculty. Membership is an honor and an office: a vote on new members and on prizes.
+- **Prize questions** (*Preisfragen*). An academy poses a real open problem with a deadline and a prize. Anyone can enter, and the committee judges. Prizes pull effort toward chosen problems. Sitting on the committee means judging rivals' and students' work.
+- **Favoritism works until it's noticed.** Voting for your lineage over a better entry is a Respectability gamble, and posterity sees the entries.
+- **The Nobel Prize** (from 1901, physics and chemistry). Professors nominate; Stockholm decides, abstracted as a yearly event weighted by nominations and importance estimates. It brings huge prestige, and a sharp lesson in who was passed over.
+- **Hiring committees** already exist as the faculty vote. As an office, the player votes explicitly when on the faculty, and can sit on the commission that draws up the list.
 
 ### Career
 - **Accept/decline an offer** (chair elsewhere, America, industry).

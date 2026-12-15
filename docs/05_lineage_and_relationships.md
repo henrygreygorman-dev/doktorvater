@@ -100,6 +100,7 @@ Form through play: shared student days, a duel, a long correspondence.
 - **Benefits:** letters of recommendation, early warning of results, somewhere to flee.
 - **Upkeep:** needs maintenance; distance weakens it; Charm builds faster and repairs, Generous/Honest sustain over decades.
 - **Entanglement:** if your friend signs the wrong manifesto or has a scandal, do you stand by him? Credit can sour a great partnership into your worst feud.
+- **Co-authorship** (04 "Collaboration"): joint findings, credit splits and the quarrels that follow. A long collaboration between two lineages works like a weaker co-advising: shared methods, inherited friendship.
 
 ## Rivals
 
