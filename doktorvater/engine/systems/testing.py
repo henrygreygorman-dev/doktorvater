@@ -269,6 +269,11 @@ def estimated_contribution(f: Finding, credit: float) -> float:
     return f.importance_estimate * confidence(f) * credit
 
 
+def true_share(a) -> float:
+    """Posterity's share for an author: who really did the work, whatever the byline says."""
+    return a.work_share if a.work_share is not None else a.credit_share
+
+
 def revealed_contribution(f: Finding, credit: float, unsound_weight: float = -0.5) -> float:
     """The truth (08): sound work counts in full, unsound work counts against you."""
     if not f.published:

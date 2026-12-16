@@ -35,6 +35,7 @@ def instantiate_programs(state: GameState, content: Content) -> None:
                 requires=list(p.requires),
                 earliest_year=p.earliest_year,
                 is_anomaly=p.is_anomaly,
+                min_equipment=dict(p.min_equipment),
             )
 
 
@@ -78,12 +79,17 @@ def held_problems_by_character(state: GameState) -> dict[str, set[str]]:
 
 
 def attemptable_by(state: GameState, character_id: str) -> list[Problem]:
+    """Open problems this character knows of, has the apparatus for, and isn't already holding a result on."""
+    from .awareness import knows
+    from .equipment import lacking
+
+    c = state.characters[character_id]
     held = {
         f.problem_id
         for f in state.findings.values()
         if f.held and any(a.character_id == character_id for a in f.authors)
     }
-    return [p for p in open_problems(state) if p.id not in held]
+    return [p for p in open_problems(state) if p.id not in held and knows(c, p) and not lacking(state, c, p)]
 
 
 def generate_minor_problem(state: GameState, content: Content, prog: ProgramDef, discipline_id: str) -> Problem:
@@ -123,12 +129,15 @@ def generate_minor_problem(state: GameState, content: Content, prog: ProgramDef,
 
 
 def ensure_minimum_problems(state: GameState, content: Content) -> None:
-    """Procedurally top up each discipline so there is always work."""
+    """Procedurally top up each discipline so there is always work.
+
+    Only minor problems count: they're the ones everyone in the field knows (04 "Finding problems").
+    """
     minimum = content.balance.problems.open_min_per_discipline
     for disc_id in sorted(content.disciplines):
         programs = [content.programs[k] for k in sorted(content.programs) if disc_id in content.programs[k].discipline_ids]
         if not programs:
             continue
-        missing = minimum - len(open_problems(state, disc_id))
+        missing = minimum - sum(1 for p in open_problems(state, disc_id) if p.minor)
         for _ in range(max(0, missing)):
             generate_minor_problem(state, content, state.rng.choice(programs), disc_id)

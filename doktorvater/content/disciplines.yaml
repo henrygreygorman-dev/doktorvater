@@ -1,15 +1,25 @@
 # Disciplines for the MVP. stat_weights decide which stats drive research
 # progress: mathematics leans on Insight, philology on Erudition.
+#
+# adjacency: how close two fields are, by year (04 "Disciplines are porous"):
+# who reads whose problems, who can be called to whose chair. Give each pair
+# once; unlisted pairs are 0.05. Early on a mathematician teaches astronomy
+# and natural philosophy; by 1900 the fields have their own chairs and journals.
 
 - id: mathematics
   name: Mathematics
   stat_weights: {insight: 0.6, erudition: 0.1, rigor: 0.3}
   experimental: false
+  adjacency:
+    physics: [[1810, 0.8], [1870, 0.6], [1914, 0.4]]
+    chemistry: [[1810, 0.1]]
 
 - id: physics
   name: Physics
   stat_weights: {insight: 0.45, erudition: 0.15, rigor: 0.4}
   experimental: true
+  adjacency:
+    chemistry: [[1810, 0.3], [1880, 0.5], [1914, 0.6]]   # physical chemistry draws them together
 
 - id: chemistry
   name: Chemistry

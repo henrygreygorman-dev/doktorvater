@@ -47,7 +47,6 @@ research:
   noise_sd: 0.3                    # lognormal noise on progress
   breadth_base: 0.5                # off-discipline multiplier = base + per_point * breadth
   breadth_per_point: 0.025
-  equipment_per_level: 0.05        # experimental disciplines only
   inspiration_per_point: 0.02      # advisor's Inspiration, if alive and at the same university
   erudition_per_month: 0.05
   soundness_rigor_pivot: 8         # P(sound) = sigmoid((rigor - pivot) / scale)
@@ -214,7 +213,53 @@ correspondence:                    # what you hear about rivals' progress
   noise_reduction_per_month: 1.5
   rival_noise_multiplier: 2
 
+awareness:                         # 04 "Finding problems": who knows which problems
+  read_rate: 0.08                  # chance per problem = 1 - exp(-months x rate x skill x field)
+  insight_weight: 0.6              # skill = 0.6 x Insight/10 x importance/reference + 0.4 x Erudition/10
+  erudition_weight: 0.4
+  importance_reference: 6
+  off_field: 0.4                   # outside your discipline: x this x the Breadth multiplier
+  program_bonus: 1.5               # in a program you've published in
+  teach_per_month: 0.5             # questions an advisor passes on per advising month
+  seminar_share: 0.15              # per year, per question a colleague in your field at your university knows
+  seminar_current_share: 0.4       # ...if they're working on it
+  friend_share: 0.1                # per year, per question a friend knows
+  friend_current_share: 0.4
+  initial_known_scholar: 0.6       # an established scholar knows this share of their field's open questions
+
+collaboration:                     # 04 "Collaboration"
+  hands_experimental: 0.8          # a student on the advisor's own problem: x (0.5 + Rigor/20)
+  hands_theoretical: 0.4
+  colleague_efficiency: 0.9        # a colleague's progress that counts for the team
+  remote_efficiency: 0.5           # partners at different universities work by correspondence
+  invite_friendship_min: 20
+  accept_base: 0.2                 # + friendship/100, + 0.15 same field, +/- traits, - 0.25 deep in own work
+  accept_same_field: 0.15
+  generous_lead_factor: 0.5        # generous: the lead keeps half their own share
+  self_serving_gain: 0.5           # self-serving: the lead takes half of everyone else's
+  generous_friendship: 15
+  generous_affinity: 10
+  self_serving_friendship: -20
+  self_serving_affinity: -15
+  grudge_friendship: -30           # extra, from a Vain or Ambitious collaborator
+  npc_team_friendship: 40
+  npc_team_chance: 0.1
+  npc_hands_chance: 0.25
+
+equipment:                         # 04 "Equipment and institutes"; kinds and institutes in equipment.yaml
+  university_share: 0.06           # of yearly funding into the apparatus fund (upkeep first, then purchases)
+  fund_cap_years: 4                # the fund holds at most four years' share
+  max_purchases_per_year: 2
+  wanted_bonus: 3                  # preference for apparatus that an open problem needs
+  unpaid_decay_chance: 0.5         # yearly, when upkeep can't be paid: a level is lost
+  institute_base_chance: 0.015     # yearly, per university and discipline, x generosity x standing / mean
+  petition_prestige: 20            # spent on a petition for an institute
+  petition_difficulty: 14          # chance = generosity x sigmoid((Respectability + favor/2 + influence/2 - 14) / 2)
+  petition_favor_weight: 0.5
+  petition_influence_weight: 0.5
+
 appointments:                      # 08 "Chairs and appointments"
+  min_fit: 0.3                     # fit = 1 in your field, else max(adjacency, share of your credited work in the chair's field)
   max_outside_candidates: 6
   max_candidate_age: 65
   faculty_friendship_weight: 0.15  # x friendship, per faculty member
@@ -268,7 +313,8 @@ student_allocation:
   cultivate: 0.1
 
 default_allocation:               # advising time goes to research while you have no students
-  research: 0.55
+  research: 0.5
+  read: 0.05
   advise: 0.15
   lecture: 0.1
   fundraise: 0.05

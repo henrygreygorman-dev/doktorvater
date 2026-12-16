@@ -5,6 +5,7 @@ from __future__ import annotations
 from ..content import Content
 from ..decisions import open_decision, register_resolver
 from ..model import Character, DecisionOption, GameOver, GameState, Position
+from . import awareness
 from .lineage import HeirCandidate, heir_candidates
 from .research import open_choose_problem, reading_flag
 
@@ -77,6 +78,7 @@ def hand_over(state: GameState, content: Content, heir: Character, *, retiring: 
         state.event_flags.remove(reading_flag(old.id))
     state.player_character_id = heir.id
     state.player_history.append(heir.id)
+    awareness.inherit(state, heir, old)  # the heir takes over the working agenda
     if not heir.allocation:
         heir.allocation = dict(content.balance.default_allocation)
     state.add_log(f"{heir.name} carries on the work of {old.name}.", kind="milestone", character_ids=[heir.id, old.id])

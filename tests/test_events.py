@@ -319,7 +319,7 @@ def test_events_are_deterministic_and_saves_keep_the_ledger(content):
     from doktorvater.engine import to_json
     from doktorvater.engine.save import from_json
 
-    a, b = _through_1848(content, 21), _through_1848(content, 21)
+    a, b = _through_1848(content, 22), _through_1848(content, 22)
     assert to_json(a) == to_json(b)
     assert any(e.kind == "event" for e in a.log)
     E.add_ledger(a, a.player, "omission", "Kept quiet.", [], revealed=False)

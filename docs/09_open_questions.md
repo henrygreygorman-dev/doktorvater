@@ -108,4 +108,28 @@ Add to this list as decisions come up during implementation. When something is d
 - **Students as hands vs. their own dissertation.** Does work on the advisor's problem count toward the doctorate? Historically, often yes, with credit fights.
 - **Equipment granularity.** Per kind per university (simplest), with institutes as bundles of levels plus posts and a budget.
 - **Editor's desk volume.** How many submissions should surface per term to be interesting and not a chore? Probably only those involving the lineage, rivals or a paradigm hinge.
-- **Using an editor's early sight to scoop.** A ledger entry, or a reputational risk only? The ledger is for harm to people, so probably the latter.
+- **Using an editor's early sight to scoop.** A ledger entry, or a reputational risk only? The ledger is for harm to people, so probably the latter.- **Problem awareness tuning.** How fast should a strong founder find the important problems, so that awareness gates without starving? The target: a good reader finds most of their own program's newly conceivable problems within a few years, and an outsider rarely finds them without a friend or advisor. Should NPC professors read more than students?
+- **Inherited agendas.** Does an heir learn every problem the old player character knew (simplest), or only those passed on through advising?
+
+## M6 decisions (provisional)
+
+- **A cross-field chair changes the character's discipline entirely** (no secondary discipline). They keep knowing the problem they were working on; other minor problems of the old field fall out of sight.
+- **Hands count toward the doctorate.** A student who works as the advisor's hands is a co-author when the work is published, and any publication satisfies the doctorate. Historically often true, and it keeps experimental schools from starving their students. The risk is a slow advisor: a student whose advisor's problem drags on can run out of time.
+- **Students as hands in every field,** at half the efficiency outside experimental ones (a philologist's student collating manuscripts).
+- **Credit splits are chosen by the player only as lead.** NPCs never invite the player onto their work yet; the player can't be on the receiving end of a self-serving split. That would be the natural next step (05 feuds).
+- **The player can't negotiate a split with a colleague.** The lead proposes, and the colleague's friendship moves.
+- **Equipment is bought with money only,** no setup months. NPC professors don't buy from their own pockets; their universities do, from the apparatus fund. Universities with institutes are carried by the institutes' fixed budgets, which matter most to poor universities (Marburg reaches ~30 of 43 levels by 1880 mostly on them). Budgets may need to scale with funding.
+- **Apparatus saturates at the rich universities by about 1880–1890** (Berlin, Göttingen reach their maxima). After that, money has nowhere to go there. Later kinds (and the M7 paradigm shifts that devalue old apparatus) should open new sinks.
+- **Five gated problems** only. More would make equipment matter more, but every gate is a possible stall: if no university buys the kind, nobody can attempt the problem. Universities prefer kinds an open problem needs (×3).
+- **Institute start years are historical guesses** (philological seminars from the 1810s, chemical laboratories after Giessen in 1825, mathematical seminars after Königsberg in 1834, physical institutes from the 1840s).
+- **The player's petition doesn't need the ministry's ideology** yet; activism and favored ideologies (M5) don't enter the chance.
+- **Program health** is a placeholder for M7: built-on and refutation shares over 20 years, with arbitrary thresholds.
+- **The view is the sim's bottleneck** (about 60% of a headless game, already true before M6). A lighter view for policies, or caching per term, would roughly halve sim time.
+- **First M6 read** (12 games per policy, medians; M5 in brackets, from 20 games):
+  - **Reaching 1914:** school_builder 12/12 (20/20), prodigy_hunter 12/12 (18/20), cautious 12/12 (19/20), max_research 6/12 (8/20), null 0/12 (0/20).
+  - **True lineage score:** school_builder 373 (174), prodigy_hunter 339 (151), cautious 267 (117), max_research 161 (122), null 58 (41). The order is unchanged, but **everything roughly doubled**: published findings per game rose from about 1,450 to about 2,280. The main cause is apparatus: every university now multiplies research on the programs it equips, and the rich ones saturate by 1880. Hands and joint work add more. **This needs retuning before M7**, e.g. a higher `research.difficulty_scale`, lower `per_level`, or multipliers that count only above a period norm, so that equipment separates universities instead of inflating everyone.
+  - **Lineages are large:** school_builder 292 members (6 generations), 18 chairs at the end.
+  - **The workshop verbs get used:** school_builder buys 5 levels of apparatus a game and wins 1 institute in 2 petitions; cautious 4.5 levels and 1 institute; prodigy_hunter (no petitions in its policy) 3 levels. All five gated problems are solved in every policy that keeps a lineage alive; null solves 2.
+  - **Player discoveries:** 25–32 questions over a game.
+  - **The founder still publishes little under school-building policies:** a median of 2.5 findings (1 in M5) against 14.5 for max_research. That's the time budget: advising and lecturing crowd out research. It's intended, but the founder's own Programs stake is small as a result.
+  - Sim time: about 2.5 minutes a game for school_builder, with five policies running at once.

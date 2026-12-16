@@ -45,6 +45,22 @@ Each finding has:
 - **Publishing** sets priority. Rushing gets priority at higher error risk. **Holding** raises value at risk of being scooped.
 - Near-ties produce **priority disputes**: friends and journals take sides.
 
+## Finding problems
+
+Knowing what's worth working on is half of academic work. Nobody sees the whole tree: each character knows some of the open questions, and learns more by reading, talking and being taught.
+
+- **Known problems.** A problem must be conceivable (its `requires` solved, its `earliest_year` reached) *and* known to a character before they can work on it. Everyone always knows the routine minor problems in their own field, so nobody is ever left with nothing to do. The hand-authored, important questions have to be found.
+- **Reading** is an allocation, like correspondence. Each month of it gives a chance to notice conceivable problems:
+  - Insight finds the deep, important ones early.
+  - Erudition finds more of them, especially corpus and method problems and loose ends in the literature.
+  - Breadth sets how well you read outside your own field. That's how a mathematician finds a physics problem.
+- **Publication opens questions.** When a finding is published, its authors immediately know the problems it makes possible. Others find them by reading, more easily if they work in that program.
+- **Teaching passes them on.** Advising months pass the advisor's known problems to the student, the most promising first, and the advisor's importance estimate comes with them. A school is a shared sense of what's worth doing. An heir inherits a working agenda, and a lineage that loses its elders loses its map.
+- **Friends talk.** Correspondence and cultivation leak some of a friend's known problems (what they're working on first). Collaborators pool what they know. Colleagues in the same discipline at the same university share a little each term (the seminar).
+- **Anomalies** are found the same way. Noticing that they are piling up is the paradigm pressure of "Paradigm shifts": high-Insight characters notice sooner.
+- **Same rules for everyone.** NPCs have known problems too and read a little by default, so the shared discovery tree stays fair. A rival who found a question before you has a head start you can't see.
+- **What the player sees.** Only known problems are listed. Discoveries arrive as notices ("Reading X's paper on Y, you see a question no one has asked: …"), never as decisions. The Programs view shows the rest of a program as unknown, or as rumor ("others are said to be working on something in this program").
+
 ## Experimental vs. theoretical work
 
 Different playstyles:

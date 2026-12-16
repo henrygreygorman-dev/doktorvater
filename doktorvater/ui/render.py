@@ -23,6 +23,7 @@ STAT_LABELS = {
 
 ACTION_LABELS = {
     ActionType.RESEARCH: "Research",
+    ActionType.READ: "Reading",
     ActionType.ADVISE: "Advise",
     ActionType.LECTURE: "Lecture (extra)",
     ActionType.FUNDRAISE: "Fundraise",
@@ -107,8 +108,19 @@ def current_problem_text(view: PlayerView) -> Text:
     t.append(pr.name, style="bold")
     t.append(f"\n{pr.program_name} · {pr.discipline_id} · {pr.type} · importance ≈ {pr.importance_estimate:.1f}\n")
     t.append(f"{bar(pr.player_progress, 30)} {pr.player_progress:.0%}")
+    if pr.needs_equipment:
+        t.append(f"\nYour university lacks {', '.join(pr.needs_equipment)}: no progress here.", style="bold red")
+    elif pr.equipment_multiplier > 1.0:
+        t.append(f"\nApparatus here: research ×{pr.equipment_multiplier:.2f}", style="dim")
     if pr.player_months_left is not None:
         t.append(f"   ~{max(0.0, pr.player_months_left):.0f} research-months to go")
+    if p.team:
+        t.append("\nWorking with you: ")
+        t.append(", ".join(
+            f"{m.name} ({'hands' if m.role == 'hands' else 'colleague'}"
+            + ("" if m.same_university else ", by letter") + f", {m.work_share:.0%} of the work)"
+            for m in p.team
+        ), style="cyan")
     if pr.rumors:
         t.append("\nAlso said to be working on it: ")
         t.append(
@@ -246,6 +258,47 @@ def ledger_cell(entries) -> Text:
         t.append(f"{e.text}{who}\n", style=style)
     t.rstrip()
     return t
+
+
+def stake_text(s: float) -> Text:
+    if s <= 0:
+        return Text("")
+    return Text(f"{s:.0%} " + bar(s, 6), style="bold green" if s >= 0.5 else "green" if s >= 0.2 else "")
+
+
+def health_text(h: str) -> Text:
+    return Text(h, style={"progressive": "green", "degenerating": "red", "young": "dim", "quiet": "dim"}.get(h, ""))
+
+
+def program_detail(v: PlayerView, pr) -> Group:
+    """A program's questions as the player knows them, as a dependency tree (04 "Programs in play")."""
+    head = Text()
+    head.append(f"{pr.name}\n", style="bold")
+    head.append(f"Health: ")
+    head.append_text(health_text(pr.health))
+    if pr.health not in ("young", "quiet"):
+        head.append(f" — of the last twenty years' results, {pr.built_on_share:.0%} have been built on, "
+                    f"{pr.refuted_share:.0%} refuted.")
+    head.append("\nOnly questions you know of are listed; others may be out there. Reading, your students, "
+                "colleagues and friends bring more to light.\n", style="dim italic")
+    if pr.solved_minor:
+        head.append(f"{pr.solved_minor} minor results in this program are not listed one by one.\n", style="dim")
+    lines = Text()
+    for q in pr.problems:
+        indent = "  " * min(q.depth, 4)
+        if q.status == "solved":
+            style = "green" if q.lineage else "dim"
+            who = ", ".join(n.split()[-1] for n in q.authors)
+            conf = f", {q.confidence:.0%} confidence" if q.confidence is not None else ""
+            lines.append(f"{indent}✓ {q.name}", style=style)
+            lines.append(f"  ({who}{conf}, importance ≈ {q.importance_estimate:.1f})\n", style="dim")
+        else:
+            lines.append(f"{indent}○ {q.name}", style="bold" if not q.minor else "")
+            extra = f"  importance ≈ {q.importance_estimate:.1f}"
+            if q.working:
+                extra += " · working on it: " + ", ".join(q.working)
+            lines.append(extra + "\n", style="cyan" if q.working else "dim")
+    return Group(head, lines)
 
 
 def friendship_text(f: float) -> str:

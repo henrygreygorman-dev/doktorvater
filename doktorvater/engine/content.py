@@ -13,7 +13,7 @@ import copy
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -72,7 +72,6 @@ class ResearchBalance(C):
     noise_sd: float
     breadth_base: float
     breadth_per_point: float
-    equipment_per_level: float
     inspiration_per_point: float
     erudition_per_month: float
     soundness_rigor_pivot: float
@@ -244,6 +243,60 @@ class RelationshipsBalance(C):
     prune_below: float  # drop near-neutral relationships at year end
 
 
+class EquipmentBalance(C):
+    """04 "Equipment and institutes"."""
+
+    university_share: float  # of a university's yearly funding put into its apparatus fund
+    fund_cap_years: float  # the fund holds at most this many years' share
+    max_purchases_per_year: int
+    wanted_bonus: float  # a university prefers apparatus some open problem needs
+    unpaid_decay_chance: float  # yearly, when upkeep can't be paid: one level lost
+    institute_base_chance: float  # yearly, per university and discipline, x generosity x relative standing
+    petition_prestige: float  # spent on a petition for an institute
+    petition_difficulty: float  # chance = generosity x sigmoid((Respectability + weights - difficulty) / 2)
+    petition_favor_weight: float
+    petition_influence_weight: float
+
+
+class CollaborationBalance(C):
+    """04 "Collaboration"."""
+
+    hands_experimental: float  # a student on the advisor's problem: x (0.5 + Rigor/20)
+    hands_theoretical: float
+    colleague_efficiency: float
+    remote_efficiency: float  # partners at different universities
+    invite_friendship_min: float
+    accept_base: float  # + friendship/100, + same field, +/- Gregarious/Solitary, - deep in own work
+    accept_same_field: float
+    generous_lead_factor: float  # the lead keeps this share of their own contribution
+    self_serving_gain: float  # the lead takes this share of the others' contribution
+    generous_friendship: float
+    generous_affinity: float
+    self_serving_friendship: float
+    self_serving_affinity: float
+    grudge_friendship: float  # extra, from a Vain or Ambitious collaborator
+    npc_team_friendship: float
+    npc_team_chance: float  # yearly, per eligible pair of NPC friends in the same program
+    npc_hands_chance: float  # yearly, per student of an NPC professor in an experimental field
+
+
+class AwarenessBalance(C):
+    """04 "Finding problems": who knows which problems."""
+
+    read_rate: float  # per reading month, x skill x field
+    insight_weight: float
+    erudition_weight: float
+    importance_reference: float  # Insight's pull scales with true importance / this
+    off_field: float  # x the Breadth multiplier, outside your own discipline
+    program_bonus: float  # in a program you've published in
+    teach_per_month: float  # problems an advisor passes on per advising month
+    seminar_share: float  # per year, per problem a colleague in your field at your university knows
+    seminar_current_share: float  # ...if they're working on it
+    friend_share: float
+    friend_current_share: float
+    initial_known_scholar: float  # an established scholar knows this share of their field's open problems
+
+
 class CorrespondenceBalance(C):
     base_hear_chance: float  # per term, per rival on a problem you work on
     hear_per_month: float  # added per month of correspondence
@@ -253,6 +306,7 @@ class CorrespondenceBalance(C):
 
 
 class AppointmentsBalance(C):
+    min_fit: float  # a candidate from another field needs at least this fit (04 "Disciplines are porous")
     max_outside_candidates: int
     max_candidate_age: int
     faculty_friendship_weight: float  # per point of friendship, per faculty member
@@ -325,6 +379,9 @@ class Balance(C):
     institutions: InstitutionsBalance
     relationships: RelationshipsBalance
     correspondence: CorrespondenceBalance
+    awareness: AwarenessBalance
+    equipment: EquipmentBalance
+    collaboration: CollaborationBalance
     appointments: AppointmentsBalance
     events: EventsBalance
     ideology: IdeologyBalance
@@ -349,9 +406,6 @@ class Economy(C):
     salary: dict[Position, float]  # marks per year
     lecture_fee_per_month: float
     student_stipend: float  # marks per year for a student without means
-    equipment_level_cost: float
-    equipment_level_cost_growth: float
-    equipment_upkeep_per_level: float  # marks per year
 
 
 # --- world content -----------------------------------------------------------
@@ -368,6 +422,9 @@ class Discipline(C):
     name: str
     stat_weights: StatWeights
     experimental: bool
+    # How close another discipline is (0..1), by year; linear between points, flat outside them.
+    # Symmetric: give each pair once. Unlisted pairs use Content.DEFAULT_ADJACENCY (04 "Disciplines are porous").
+    adjacency: dict[str, list[tuple[int, float]]] = Field(default_factory=dict)
 
 
 FINDING_TYPES = ("result", "method", "instrument", "corpus")
@@ -383,6 +440,32 @@ class ProblemDef(C):
     type: str = "result"
     discipline: str | None = None
     is_anomaly: bool = False
+    min_equipment: dict[str, int] = Field(default_factory=dict)  # kind -> level needed at your university
+
+
+class EquipmentKind(C):
+    """04 "Equipment and institutes": apparatus (or a library) that serves particular programs."""
+
+    id: str
+    name: str
+    description: str = ""
+    disciplines: list[str]  # whose professors buy it and pay its upkeep
+    programs: list[str]  # research on these programs' problems is multiplied by 1 + per_level x level
+    per_level: float
+    cost: float  # marks for the first level
+    cost_growth: float  # the next level costs cost x cost_growth ^ level
+    upkeep: float  # marks per level per year
+    max_level: int
+    earliest_year: int | None = None
+
+
+class InstituteDef(C):
+    discipline: str
+    name: str
+    grants: dict[str, int]  # equipment kind -> levels
+    budget: float  # marks a year toward the upkeep of the discipline's equipment
+    assistants: int  # salaried posts for doctors waiting for a chair
+    earliest_year: int
 
 
 class MilestoneDef(C):
@@ -417,7 +500,7 @@ class UniversityDef(C):
     state: str
     prestige_by_discipline: dict[str, float]
     funding: float
-    equipment_by_discipline: dict[str, float]
+    equipment: dict[str, int] = Field(default_factory=dict)  # kind -> level
     chairs: list[str]  # discipline ids, one entry per chair
     catchment_religion: dict[str, float]
     catchment_origin: dict[str, float]
@@ -606,7 +689,26 @@ class Content(C):
     programs: dict[str, ProgramDef]
     events: dict[str, EventDef] = Field(default_factory=dict)
     exclusion_rules: list[ExclusionRule] = []
+    equipment: dict[str, EquipmentKind] = {}
+    institutes: dict[str, InstituteDef] = {}  # by discipline
     fingerprint: str = ""
+
+    DEFAULT_ADJACENCY: ClassVar[float] = 0.05
+
+    def adjacency(self, a: str, b: str, year: int) -> float:
+        """How close two disciplines are in a given year: 1 for the same one (04 "Disciplines are porous")."""
+        if a == b:
+            return 1.0
+        points = self.disciplines[a].adjacency.get(b) or self.disciplines[b].adjacency.get(a)
+        if not points:
+            return self.DEFAULT_ADJACENCY
+        points = sorted(points)
+        if year <= points[0][0]:
+            return points[0][1]
+        for (y0, v0), (y1, v1) in zip(points, points[1:]):
+            if year <= y1:
+                return v0 + (v1 - v0) * (year - y0) / (y1 - y0)
+        return points[-1][1]
 
     def problem_def(self, problem_id: str) -> tuple[ProgramDef, ProblemDef] | None:
         for prog in self.programs.values():
@@ -619,6 +721,14 @@ class Content(C):
     def _cross_check(self) -> Content:
         errors: list[str] = []
         discs = set(self.disciplines)
+        for d in self.disciplines.values():
+            for other, points in d.adjacency.items():
+                if other not in discs or other == d.id:
+                    errors.append(f"discipline {d.id}: bad adjacency partner {other}")
+                if not points or any(not 0.0 <= v <= 1.0 for _, v in points):
+                    errors.append(f"discipline {d.id}: adjacency to {other} needs points with values in 0..1")
+                if d.id in self.disciplines.get(other, d).adjacency and other != d.id:
+                    errors.append(f"disciplines {d.id} and {other}: give their adjacency once")
         all_problem_ids: list[str] = [p.id for prog in self.programs.values() for p in prog.problems]
         if len(all_problem_ids) != len(set(all_problem_ids)):
             errors.append("problem ids must be unique across all programs")
@@ -637,10 +747,29 @@ class Content(C):
                 for r in p.requires:
                     if r not in known_problems:
                         errors.append(f"problem {p.id}: requires unknown problem {r}")
+                for k in p.min_equipment:
+                    if k not in self.equipment:
+                        errors.append(f"problem {p.id}: unknown equipment {k}")
+        for k in self.equipment.values():
+            for d in k.disciplines:
+                if d not in discs:
+                    errors.append(f"equipment {k.id}: unknown discipline {d}")
+            for pr in k.programs:
+                if pr not in self.programs:
+                    errors.append(f"equipment {k.id}: unknown program {pr}")
+        for d, inst in self.institutes.items():
+            if d not in discs or inst.discipline != d:
+                errors.append(f"institute {inst.name}: unknown discipline {d}")
+            for k in inst.grants:
+                if k not in self.equipment:
+                    errors.append(f"institute {inst.name}: unknown equipment {k}")
         for u in self.universities.values():
             if u.state not in self.polities:
                 errors.append(f"university {u.id}: unknown state {u.state}")
-            for d in [*u.chairs, *u.prestige_by_discipline, *u.equipment_by_discipline]:
+            for k in u.equipment:
+                if k not in self.equipment:
+                    errors.append(f"university {u.id}: unknown equipment {k}")
+            for d in [*u.chairs, *u.prestige_by_discipline]:
                 if d not in discs:
                     errors.append(f"university {u.id}: unknown discipline {d}")
             for r in u.catchment_religion:
@@ -756,6 +885,8 @@ def load_raw_content(content_dir: Path = DEFAULT_CONTENT_DIR) -> dict[str, Any]:
         "programs": _index(_read_yaml(d / "programs.yaml"), "program"),
         "events": _index(_read_yaml(d / "events.yaml"), "event"),
         "exclusion_rules": _read_yaml(d / "rules.yaml")["exclusion_rules"],
+        "equipment": _index(_read_yaml(d / "equipment.yaml")["kinds"], "equipment kind"),
+        "institutes": {i["discipline"]: i for i in _read_yaml(d / "equipment.yaml")["institutes"]},
     }
 
 

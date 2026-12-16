@@ -7,7 +7,7 @@ import math
 from .. import formulas as F
 from ..content import Content
 from ..model import ActionType, Character, GameState
-from . import rules
+from . import awareness, rules
 from .budget import TermBudget
 
 TRAINABLE = (("rigor", "rigor_per_month"), ("breadth", "breadth_per_month"), ("charm", "charm_per_month"))
@@ -31,6 +31,9 @@ def advise_student(state: GameState, content: Content, advisor: Character, stude
             obs = student.stats_true.get(stat) + state.rng.normal(0.0, obs_sd) + (bias if stat == "insight" else 0.0)
             mean, sd = F.bayes_update(est.mean, est.sd, obs, obs_sd, eb.sd_floor)
             est.mean, est.sd = round(mean, 3), round(sd, 3)
+
+    # An advisor knows more questions than a beginner (04 "Finding problems").
+    awareness.teach(state, content, advisor, student, months)
 
     # You can only teach what you're better at.
     for stat, rate_name in TRAINABLE:

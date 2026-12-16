@@ -48,8 +48,8 @@ class Session:
     def content(self) -> Content:
         return self._content
 
-    def view(self, log_tail: int | None = 200) -> PlayerView:
-        return player_view(self._state, self._content, log_tail=log_tail)
+    def view(self, log_tail: int | None = 200, programs: bool = True) -> PlayerView:
+        return player_view(self._state, self._content, log_tail=log_tail, programs=programs)
 
     def command(self, cmd: Command) -> None:  # type: ignore[valid-type]
         apply_command(self._state, self._content, cmd)

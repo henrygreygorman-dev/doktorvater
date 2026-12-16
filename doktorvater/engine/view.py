@@ -17,7 +17,7 @@ from . import formulas as F
 from .calendar import GameDate
 from .content import Content
 from .model import HIDDEN_STATS, STAT_NAMES, ActionType, Decision, GameState, LogEntry, Position
-from .systems import economy, lineage, problems, research, students, testing
+from .systems import awareness, collaboration, economy, equipment, lineage, problems, programs, research, students, testing
 from .systems.budget import compute_budget
 from .systems.events import LOOKED_AWAY, SEEN, SHATTERING  # noqa: F401  (decision kinds the UI stages differently)
 
@@ -82,6 +82,15 @@ class PlayerCharacterView(CharacterView):
     budget: BudgetView | None
     replicating_finding_id: str | None
     replication_months_left: float
+    team: list["TeamMemberView"] = []  # working on the player's problem (04 "Collaboration")
+
+
+class TeamMemberView(V):
+    id: str
+    name: str
+    role: str  # hands (your student) | colleague
+    same_university: bool
+    work_share: float  # of the work done so far on the current problem
 
 
 class ChairView(V):
@@ -106,8 +115,36 @@ class UniversityView(V):
     state: str
     prestige_by_discipline: dict[str, float]
     funding: float
-    equipment_by_discipline: dict[str, float]
+    equipment: dict[str, int]  # kind -> level
+    institutes: list[str]  # discipline ids
     chairs: list[ChairView]
+
+
+class EquipmentOfferView(V):
+    """Apparatus at the player's university, and whether the player can buy the next level."""
+
+    kind_id: str
+    name: str
+    description: str
+    level: int
+    max_level: int
+    per_level: float
+    program_names: list[str]
+    upkeep_per_level: float
+    next_cost: float | None  # None at the maximum
+    locked_reason: str | None  # why the player can't buy it now
+
+
+class WorkshopView(V):
+    """04 "Equipment and institutes": the player's university's apparatus."""
+
+    university_name: str
+    offers: list[EquipmentOfferView]
+    institutes: list[str]  # names of institutes at the player's university
+    petition_locked_reason: str | None
+    petition_chance: float
+    petition_prestige: float
+    institute_name: str | None  # the one the player could petition for
 
 
 class FindingView(V):
@@ -194,9 +231,46 @@ class ProblemView(V):
     closed: bool
     finding_id: str | None
     attemptable: bool  # by the player character, now
+    equipment_multiplier: float  # research speed from apparatus at the player's university
+    needs_equipment: list[str]  # what the player's university lacks for it, e.g. "Spectroscope 1"
     player_progress: float  # fraction 0..1
     player_months_left: float | None  # research-months at the player's current rate
     rumors: dict[str, float]  # other character id -> fraction of the way, as heard
+
+
+class ProgramProblemView(V):
+    """One question in a program, as the player knows it."""
+
+    problem_id: str
+    name: str
+    depth: int  # in the dependency tree
+    minor: bool
+    status: str  # solved | open | refuted (solved, then refuted: open again)
+    importance_estimate: float
+    finding_id: str | None
+    authors: list[str]  # names, if solved
+    lineage: bool  # solved by someone in the player's lineage
+    confidence: float | None
+    working: list[str]  # names of those known to be on it (rumor), or the player
+
+
+class ProgramView(V):
+    """04 "Programs in play": a program as the player sees it."""
+
+    id: str
+    name: str
+    discipline_ids: list[str]
+    milestones: list[int]  # findings needed for each
+    milestones_reached: int
+    published: int
+    lineage_stake: float  # 0..1 of everyone's visible contribution
+    player_stake: float
+    health: str  # young | quiet | progressive | steady | degenerating
+    built_on_share: float
+    refuted_share: float
+    known_open: int
+    solved_minor: int  # minor results, not listed one by one
+    problems: list[ProgramProblemView]
 
 
 class StudentView(V):
@@ -268,9 +342,11 @@ class PlayerView(V):
     characters: dict[str, CharacterView]  # academics, lineage members and current candidates
     universities: dict[str, UniversityView]
     problems: dict[str, ProblemView]
+    programs: dict[str, ProgramView]
     findings: dict[str, FindingView]
     friendships: dict[str, float]  # other character id -> the player's friendship with them
     vacancies: list[VacancyView]  # chairs the faculties will fill next term
+    workshop: WorkshopView | None  # None without a university post
     students: list[StudentView]
     student_capacity: int
     candidates: list[CandidateView]  # the player's recruitment pool, while open
@@ -328,7 +404,8 @@ def _budget_view(state: GameState, content: Content) -> BudgetView | None:
     )
 
 
-def player_view(state: GameState, content: Content, log_tail: int | None = 200) -> PlayerView:
+def player_view(state: GameState, content: Content, log_tail: int | None = 200, programs: bool = True) -> PlayerView:
+    """Everything the player may see. ``programs=False`` leaves out the Programs tab (headless policies don't read it)."""
     p = state.player
     budget = _budget_view(state, content)
     player = PlayerCharacterView(
@@ -345,6 +422,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
         budget=budget,
         replicating_finding_id=p.replicating_finding_id,
         replication_months_left=round(p.replication_months_left, 2),
+        team=_team(state),
     )
     sb = content.balance.students
     now = state.date.index
@@ -461,7 +539,8 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
             state=u.state,
             prestige_by_discipline={d: round(v, 2) for d, v in u.prestige_by_discipline.items()},
             funding=u.funding,
-            equipment_by_discipline=dict(u.equipment_by_discipline),
+            equipment=dict(sorted(u.equipment.items())),
+            institutes=list(u.institutes),
             chairs=[ChairView(discipline_id=ch.discipline_id, holder_id=ch.holder_id, rank=ch.rank) for ch in u.chairs],
         )
         for uid, u in sorted(state.universities.items())
@@ -477,6 +556,8 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
             continue  # not yet conceivable: unknown to the world
         if pr.closed and pr.minor and pid not in own_problems:
             continue  # closed minor problems are history nobody needs on screen
+        if not pr.closed and not awareness.knows(p, pr):
+            continue  # open questions the player hasn't found yet (04 "Finding problems")
         own = pr.progress_true.get(p.id, 0.0)
         months_left = None
         if not pr.closed and p.alive:
@@ -496,6 +577,8 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
             closed=pr.closed,
             finding_id=pr.finding_id,
             attemptable=pid in attemptable,
+            equipment_multiplier=1.0 if pr.closed else round(equipment.multiplier(state, content, p.university_id, pr.program_id), 3),
+            needs_equipment=[] if pr.closed else [f"{content.equipment[k].name} {lvl}" for k, lvl in equipment.lacking(state, p, pr).items()],
             player_progress=round(own / pr.difficulty, 4),
             player_months_left=months_left,
             rumors={cid: v for cid, v in sorted(pr.progress_rumor.items()) if cid != p.id and cid in characters},
@@ -549,6 +632,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
         problems=problem_views,
         findings=findings,
         friendships=friendships,
+        workshop=_workshop(state, content),
         vacancies=[
             VacancyView(
                 id=vac.id, university_id=vac.university_id, university_name=state.universities[vac.university_id].name,
@@ -570,10 +654,107 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200) 
             and p.age(state.date.year) >= content.balance.succession.retire_min_age
             and p.position not in (Position.EMERITUS, Position.STUDENT)
         ),
+        programs=_programs(state, content, problem_views, characters, {e.character_id for e in tree}) if programs else {},
         reckoning=_reckoning(state, content, tree) if state.game_over is not None else None,
         log=[e.model_copy() for e in log],
         pending_decisions=[d.model_copy(deep=True) for d in state.pending_decisions],
     )
+
+def _team(state: GameState) -> list[TeamMemberView]:
+    p = state.player
+    pr = state.problems.get(p.current_problem_id or "")
+    shares = collaboration.work_shares(pr, p.id) if pr is not None else {}
+    out = []
+    for m in collaboration.members(state, p):
+        if not m.alive:
+            continue
+        out.append(TeamMemberView(
+            id=m.id, name=m.name, role="hands" if collaboration.is_student_of(m, p) else "colleague",
+            same_university=m.university_id == p.university_id, work_share=round(shares.get(m.id, 0.0), 3),
+        ))
+    return out
+
+
+def _workshop(state: GameState, content: Content) -> WorkshopView | None:
+    p = state.player
+    if p.university_id is None or not p.alive or p.position in (Position.NONE, Position.STUDENT):
+        return None
+    uni = state.universities[p.university_id]
+    offers = []
+    for k in sorted(content.equipment.values(), key=lambda k: k.id):
+        level = uni.equipment.get(k.id, 0)
+        if p.discipline_id not in k.disciplines and level == 0:
+            continue
+        offers.append(EquipmentOfferView(
+            kind_id=k.id, name=k.name, description=k.description, level=level, max_level=k.max_level,
+            per_level=k.per_level, program_names=[content.programs[x].name for x in k.programs],
+            upkeep_per_level=k.upkeep,
+            next_cost=equipment.level_cost(k, level) if level < k.max_level else None,
+            locked_reason=equipment.purchase_status(state, content, p, k),
+        ))
+    why, chance = equipment.petition_status(state, content, p)
+    inst = content.institutes.get(p.discipline_id)
+    return WorkshopView(
+        university_name=uni.name, offers=offers,
+        institutes=[content.institutes[d].name for d in uni.institutes if d in content.institutes],
+        petition_locked_reason=why, petition_chance=chance,
+        petition_prestige=content.balance.equipment.petition_prestige,
+        institute_name=inst.name if inst else None,
+    )
+
+
+def _programs(state: GameState, content: Content, problem_views: dict, characters: dict, lineage_ids: set[str]) -> dict:
+    p = state.player
+    out = {}
+    published = programs.published_by_program(state)
+    by_prog: dict[str, list[str]] = {}
+    for pid, pr in state.problems.items():
+        if pid in problem_views:
+            by_prog.setdefault(pr.program_id, []).append(pid)
+    for prog_id in sorted(content.programs):
+        prog = content.programs[prog_id]
+        ps = state.programs[prog_id]
+        pub = published.get(prog_id, [])
+        depth = programs.depths(state, prog_id, by_prog.get(prog_id, []))
+        label, built, refuted, _ = programs.health(state, prog_id, pub)
+        rows = []
+        solved_minor = 0
+        for pid in sorted(depth, key=lambda k: (depth[k], k)):
+            pr = state.problems[pid]
+            pv = problem_views.get(pid)
+            if pv is None:
+                continue  # unknown to the player, or not yet conceivable
+            f = state.findings.get(pr.finding_id or "")
+            if pr.minor and pr.closed:
+                solved_minor += 1
+                if not (f and any(a.character_id in lineage_ids for a in f.authors)):
+                    continue
+            working = [characters[c].name for c in pv.rumors if c in characters]
+            if not pr.closed and p.current_problem_id == pid:
+                working.insert(0, p.name)
+            rows.append(ProgramProblemView(
+                problem_id=pid, name=pr.name, depth=depth[pid], minor=pr.minor,
+                status="solved" if pr.closed else "open",
+                importance_estimate=round(f.importance_estimate if f else pr.importance_estimate, 2),
+                finding_id=pr.finding_id,
+                authors=[state.characters[a.character_id].name for a in f.authors] if f else [],
+                lineage=bool(f and any(a.character_id in lineage_ids for a in f.authors)),
+                confidence=round(F.sigmoid(f.confidence_logodds), 3) if f else None,
+                working=working,
+            ))
+        out[prog_id] = ProgramView(
+            id=prog_id, name=prog.name, discipline_ids=list(prog.discipline_ids),
+            milestones=[m.n_findings for m in prog.milestones], milestones_reached=ps.milestones_reached,
+            published=len(pub),
+            lineage_stake=round(programs.share(state, prog_id, lineage_ids, pub), 3),
+            player_stake=round(programs.share(state, prog_id, {p.id}, pub), 3),
+            health=label, built_on_share=built, refuted_share=refuted,
+            known_open=sum(1 for r in rows if r.status == "open"),
+            solved_minor=solved_minor,
+            problems=rows,
+        )
+    return out
+
 
 def _reckoning(state: GameState, content: Content, tree: list) -> Reckoning:
     """The end-of-game reveal. Only ever built once the game is over."""
@@ -583,7 +764,7 @@ def _reckoning(state: GameState, content: Content, tree: list) -> Reckoning:
     for f in state.findings.values():
         for a in f.authors:
             est[a.character_id] = est.get(a.character_id, 0.0) + testing.estimated_contribution(f, a.credit_share)
-            rev[a.character_id] = rev.get(a.character_id, 0.0) + testing.revealed_contribution(f, a.credit_share)
+            rev[a.character_id] = rev.get(a.character_id, 0.0) + testing.revealed_contribution(f, testing.true_share(a))
     ledger: dict[str, list[LedgerEntryView]] = {}
     for entry in state.ledger:
         ledger.setdefault(entry.character_id, []).append(LedgerEntryView(

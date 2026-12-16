@@ -13,6 +13,7 @@ from .. import formulas as F
 from ..content import Content
 from ..decisions import open_decision, register_resolver
 from ..model import Authorship, Character, Decision, DecisionOption, EventHook, Finding, GameState, Position, Problem
+from . import awareness, collaboration, equipment
 from .problems import attemptable_by, is_open
 
 NOTICE = "notice"
@@ -36,16 +37,16 @@ def expected_progress_per_month(state: GameState, content: Content, c: Character
     """Progress per research month without noise (also used for NPC planning)."""
     disc = content.disciplines[p.discipline_id]
     s = c.stats_true
+    insight, in_field = collaboration.team_insight_and_field(state, c, p)  # a team works with its best Insight
     skill = F.effective_skill(
-        s.insight, s.erudition, s.rigor, disc.stat_weights,
-        off_discipline=p.discipline_id != c.discipline_id, breadth=s.breadth, balance=content.balance,
+        insight, s.erudition, s.rigor, disc.stat_weights,
+        off_discipline=not in_field, breadth=s.breadth, balance=content.balance,
     )
-    level = 0.0
-    if c.university_id is not None:
-        level = state.universities[c.university_id].equipment_by_discipline.get(p.discipline_id, 0.0)
+    if equipment.lacking(state, c, p):
+        return 0.0  # moved away from the apparatus, or it fell into disrepair
     return (
         skill
-        * F.equipment_multiplier(level, disc.experimental, content.balance)
+        * equipment.multiplier(state, content, c.university_id, p.program_id)
         * F.inspiration_multiplier(advisor_inspiration(state, c), content.balance)
     )
 
@@ -59,10 +60,14 @@ def create_finding(
     rng = state.rng
     r = content.balance.research
     s = c.stats_true
+    shares = collaboration.work_shares(p, c.id)  # joint work: who did how much
+    team = [c, *(state.characters[x] for x in shares if x != c.id)]
+    rigor = collaboration.blended_rigor(team) if len(team) > 1 else s.rigor
+    insight = max(x.stats_true.insight for x in team)
     # Romantics make bigger leaps and more errors; Rationalists are slower and sturdier (02 "Cultural axis").
     ib = content.balance.ideology
-    sound = rng.bernoulli(F.soundness_probability(s.rigor - rigor_penalty - ib.romantic_rigor * c.romantic_axis, content.balance))
-    importance = p.importance_true * (r.importance_insight_base + s.insight / r.importance_insight_divisor)
+    sound = rng.bernoulli(F.soundness_probability(rigor - rigor_penalty - ib.romantic_rigor * c.romantic_axis, content.balance))
+    importance = p.importance_true * (r.importance_insight_base + insight / r.importance_insight_divisor)
     importance *= 1.0 + ib.romantic_importance * c.romantic_axis
     importance *= rng.lognormal_noise(r.importance_noise_sd)
     apparent_rigor = c.stats_estimate["rigor"].mean if "rigor" in c.stats_estimate else s.rigor
@@ -71,7 +76,11 @@ def create_finding(
         problem_id=p.id,
         program_id=p.program_id,
         type=p.type,
-        authors=[Authorship(character_id=c.id, credit_share=1.0)],
+        authors=[
+            Authorship(character_id=x.id, credit_share=round(shares[x.id], 4),
+                       work_share=round(shares[x.id], 4) if len(team) > 1 else None)
+            for x in team
+        ],
         completed_term=state.date.index,
         held=True,
         rushed=rushed,
@@ -86,6 +95,7 @@ def create_finding(
     p.progress_rumor.pop(c.id, None)
     if c.current_problem_id == p.id:
         c.current_problem_id = None
+    collaboration.after_finding(state, c, p)
     return f
 
 
@@ -128,6 +138,7 @@ def publish(state: GameState, content: Content, f: Finding) -> None:
     if p.closed or f.scooped:
         raise ValueError(f"finding {f.id} can no longer be published")
     pb = content.balance.prestige
+    collaboration.settle_pending_split(state, content, f)
     f.held = False
     f.hold_until_term = None
     f.published_term = state.date.index
@@ -156,6 +167,7 @@ def publish(state: GameState, content: Content, f: Finding) -> None:
 
     _resolve_race(state, content, f, p, author_ids)
     _check_milestones(state, content, p.program_id)
+    awareness.on_publish(state, content, p.id, author_ids)
 
 
 def _resolve_race(state: GameState, content: Content, f: Finding, p: Problem, winners: list[str]) -> None:
@@ -207,8 +219,11 @@ def _resolve_race(state: GameState, content: Content, f: Finding, p: Problem, wi
     for c in state.living_characters():
         if c.current_problem_id == p.id:
             c.current_problem_id = None
+            collaboration.leave(state, c)
+            collaboration.disband(state, c)
     p.progress_true.clear()
     p.progress_rumor.clear()
+    p.team_work.clear()
 
 
 def _check_milestones(state: GameState, content: Content, program_id: str) -> None:
@@ -249,7 +264,7 @@ def problem_label(state: GameState, content: Content, c: Character, p: Problem) 
     off = "" if p.discipline_id == c.discipline_id else f", {content.disciplines[p.discipline_id].name}"
     remaining = p.difficulty - p.progress_true.get(c.id, 0.0)
     months = remaining / rate if rate > 0 else float("inf")
-    return f"{p.name} (importance ≈ {p.importance_estimate:.1f}, ~{months:.0f} research-months{off})"
+    return f"{p.name} · {content.programs[p.program_id].name} (importance ≈ {p.importance_estimate:.1f}, ~{months:.0f} research-months{off})"
 
 
 def open_choose_problem(state: GameState, content: Content) -> None:
@@ -281,6 +296,9 @@ def reading_flag(character_id: str) -> str:
 
 
 def set_current_problem(state: GameState, c: Character, problem_id: str | None) -> None:
+    if problem_id != c.current_problem_id:
+        collaboration.disband(state, c)  # a lead who changes course releases the team
+        collaboration.leave(state, c)
     flag = reading_flag(c.id)
     if problem_id is None:
         state.add_flag(flag)
@@ -291,6 +309,9 @@ def set_current_problem(state: GameState, c: Character, problem_id: str | None) 
         if p is None or not is_open(state, p):
             raise ValueError(f"problem {problem_id} cannot be attempted now")
         if problem_id not in {x.id for x in attemptable_by(state, c.id)}:
+            missing = equipment.lacking(state, c, p)
+            if missing:
+                raise ValueError(f"{p.name} needs apparatus your university lacks: {', '.join(missing)}")
             raise ValueError(f"{c.name} already holds a result on {p.name}")
     c.current_problem_id = problem_id
     # Choosing a problem by command also satisfies a pending choose-problem prompt.
@@ -402,22 +423,38 @@ def run_research(state: GameState, content: Content, research_months: dict[str, 
             continue
         if not is_open(state, p):
             c.current_problem_id = None
+            collaboration.leave(state, c)
             continue
+        lead = c
+        if c.joined_id is not None:
+            if not collaboration.still_valid(state, c):
+                collaboration.leave(state, c)  # the lead died, moved on, or changed course
+                c.current_problem_id = None
+                continue
+            lead = state.characters[c.joined_id]
         gain = months * expected_progress_per_month(state, content, c, p) * social.get(cid, 1.0) * state.rng.lognormal_noise(r.noise_sd)
-        progress = p.progress_true.get(c.id, 0.0) + gain
+        if lead is not c:
+            gain *= collaboration.efficiency(state, content, c, lead, p)
+        collaboration.record(state, lead, c, p, gain)
+        progress = p.progress_true.get(lead.id, 0.0) + gain
         if p.id in completed_this_term:
             progress = min(progress, p.difficulty * 0.999)
-        p.progress_true[c.id] = progress
+        p.progress_true[lead.id] = progress
         if progress >= p.difficulty:
-            if not testing.attempt_build(state, content, c, p):
+            if not testing.attempt_build(state, content, lead, p):
                 continue  # what it rested on was unsound, and the work failed
             completed_this_term.add(p.id)
-            new_findings.append(create_finding(state, content, c, p))
+            new_findings.append(create_finding(state, content, lead, p))
 
     update_rumors(state, content)
 
     for f in new_findings:
         author = state.characters[f.authors[0].character_id]
+        if len(f.authors) > 1:
+            if author.id == player_id:
+                collaboration.open_credit_split(state, content, f)
+            else:
+                collaboration.apply_split(state, content, f, collaboration.npc_split(author))
         if author.id == player_id:
             open_publish_or_hold(state, content, f)
         elif "perfectionist" in author.traits or "perfectionist" in author.hidden_traits:
@@ -460,6 +497,9 @@ def update_rumors(state: GameState, content: Content) -> None:
                 if f >= rb.friend_threshold:
                     chance += cb.friend_hear_bonus
             if state.rng.bernoulli(min(1.0, chance)):
+                # Hearing who is working on what is also how you hear of the question itself (in your own field).
+                if p.discipline_id == pl.discipline_id:
+                    awareness.learn(state, pl, p, f"You hear that {c.name} is working on a question")
                 sd = sd0 * (cb.rival_noise_multiplier if f <= rb.rival_threshold else 1.0) / sharpen
                 frac = p.progress_true[cid] / p.difficulty
                 heard[cid] = round(min(0.99, frac * state.rng.lognormal_noise(sd)), 3)

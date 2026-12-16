@@ -97,10 +97,6 @@ def effective_skill(
     return skill
 
 
-def equipment_multiplier(level: float, experimental: bool, balance: Balance) -> float:
-    return 1.0 + balance.research.equipment_per_level * level if experimental else 1.0
-
-
 def inspiration_multiplier(advisor_inspiration: float | None, balance: Balance) -> float:
     if advisor_inspiration is None:
         return 1.0

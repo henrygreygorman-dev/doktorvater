@@ -25,7 +25,7 @@ def test_founder_budget(content):
     assert b.slipped_months == pytest.approx(scut_budget * 0.15)
     # No students: advising time goes to research.
     assert b.months[A.ADVISE] == 0.0
-    total_budget = b.months[A.RESEARCH] + sum(
+    total_budget = b.months[A.RESEARCH] + b.months[A.READ] + sum(
         b.months[a] * b.scutwork_multiplier for a in (A.LECTURE, A.FUNDRAISE, A.CULTIVATE, A.CORRESPOND, A.ADMINISTRATION)
     )
     assert total_budget == pytest.approx(remaining)

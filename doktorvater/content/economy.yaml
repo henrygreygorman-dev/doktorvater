@@ -36,6 +36,4 @@ salary:
 lecture_fee_per_month: 150   # Kolleggeld per month of lecturing, before Inspiration and prestige
 student_stipend: 600         # yearly support for a student without means
 
-equipment_level_cost: 2000         # cost of the first equipment level in a discipline
-equipment_level_cost_growth: 0.25  # each existing level makes the next 25% dearer
-equipment_upkeep_per_level: 100    # per year
+# Equipment prices and upkeep are per kind, in equipment.yaml.

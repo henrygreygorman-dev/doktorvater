@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .content import Content
 from .decisions import resolver_for
 from .model import ActionType, GameState, Position
-from .systems import research, succession, testing
+from .systems import awareness, collaboration, equipment, research, succession, testing
 from .systems.lineage import current_students
 
 
@@ -81,6 +81,33 @@ class StopReplication(_Cmd):
     type: Literal["stop_replication"] = "stop_replication"
 
 
+class BuyEquipment(_Cmd):
+    """Buy the next level of an apparatus for your university, out of your own pocket."""
+
+    type: Literal["buy_equipment"] = "buy_equipment"
+    kind_id: str
+
+
+class PetitionInstitute(_Cmd):
+    """Petition the ministry for an institute in your field at your university (costs prestige)."""
+
+    type: Literal["petition_institute"] = "petition_institute"
+
+
+class InviteCollaborator(_Cmd):
+    """Invite a colleague (friendship 20 or more) to join your work on your current problem."""
+
+    type: Literal["invite_collaborator"] = "invite_collaborator"
+    character_id: str
+
+
+class EndCollaboration(_Cmd):
+    """Release someone working on your problem. What they did so far still counts at publication."""
+
+    type: Literal["end_collaboration"] = "end_collaboration"
+    character_id: str
+
+
 class Retire(_Cmd):
     """Retire as emeritus and hand the game to an heir (opens the succession choice)."""
 
@@ -89,7 +116,8 @@ class Retire(_Cmd):
 
 Command = Annotated[
     SetAllocation | ResolveDecision | ChooseProblem | PublishFinding | RushPublication
-    | AssignStudentProblem | SetAdvisingWeight | Retire | StartReplication | StopReplication,
+    | AssignStudentProblem | SetAdvisingWeight | Retire | StartReplication | StopReplication
+    | BuyEquipment | PetitionInstitute | InviteCollaborator | EndCollaboration,
     Field(discriminator="type"),
 ]
 
@@ -159,10 +187,36 @@ def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # 
                 raise CommandError("advising weight must be non-negative")
             player.advising_weights[student.id] = float(cmd.weight)
             return
+        p = state.problems.get(cmd.problem_id)
+        if p is None or not awareness.knows(player, p):
+            raise CommandError("you don't know of that problem")
+        awareness.learn(state, student, p)  # assigning a problem is teaching it
         try:
             research.set_current_problem(state, student, cmd.problem_id)
         except ValueError as e:
             raise CommandError(str(e)) from None
+        if cmd.problem_id == player.current_problem_id and player.joined_id is None:
+            collaboration.join(state, student, player)  # your own problem: they work as your hands
+        return
+
+    if isinstance(cmd, InviteCollaborator):
+        c = state.characters.get(cmd.character_id)
+        if c is None:
+            raise CommandError("no such person")
+        try:
+            collaboration.invite(state, content, player, c)
+        except ValueError as e:
+            raise CommandError(str(e)) from None
+        return
+
+    if isinstance(cmd, EndCollaboration):
+        c = state.characters.get(cmd.character_id)
+        if c is None or c.id not in player.team_ids:
+            raise CommandError("they aren't working with you")
+        collaboration.leave(state, c)
+        c.current_problem_id = None
+        state.add_log(f"{c.name} stops working on {player.name}'s problem.", kind="collaboration",
+                      character_ids=[player.id, c.id])
         return
 
     if isinstance(cmd, StartReplication):
@@ -179,6 +233,20 @@ def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # 
         if player.replicating_finding_id is None:
             raise CommandError("you aren't replicating anything")
         testing.stop_replication(player)
+        return
+
+    if isinstance(cmd, BuyEquipment):
+        try:
+            equipment.player_buy(state, content, player, cmd.kind_id)
+        except ValueError as e:
+            raise CommandError(str(e)) from None
+        return
+
+    if isinstance(cmd, PetitionInstitute):
+        try:
+            equipment.petition(state, content, player)
+        except ValueError as e:
+            raise CommandError(str(e)) from None
         return
 
     if isinstance(cmd, Retire):

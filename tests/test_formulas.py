@@ -88,9 +88,3 @@ def test_household_need_rises_with_station_and_age(content):
     ordinarius = F.yearly_household_need(Position.ORDINARIUS, 45, e)
     assert student < young_pd < mid_pd < ordinarius
     assert mid_pd == pytest.approx(e.household_need[Position.PRIVATDOZENT] + e.family_need.amount / 2)
-
-
-def test_equipment_cost_rises_with_level(content):
-    e = content.economy
-    assert F.equipment_level_cost(0, e) == e.equipment_level_cost
-    assert F.equipment_level_cost(4, e) > F.equipment_level_cost(1, e)

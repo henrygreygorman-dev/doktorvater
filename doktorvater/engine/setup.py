@@ -6,7 +6,7 @@ from .calendar import GameDate, Term
 from .characters import generate_character
 from .content import Content
 from .model import Chair, Character, Estimate, GameState, Position, Stats, University
-from .systems import problems
+from .systems import awareness, problems
 from .turn import prepare_next_term
 
 
@@ -19,8 +19,8 @@ def _build_universities(content: Content) -> dict[str, University]:
             state=u.state,
             prestige_by_discipline={d: u.prestige_by_discipline.get(d, 0.0) for d in sorted(content.disciplines)},
             funding=u.funding,
-            equipment_by_discipline={d: u.equipment_by_discipline.get(d, 0.0) for d in sorted(content.disciplines)},
             chairs=[Chair(discipline_id=d) for d in u.chairs],
+            equipment=dict(sorted(u.equipment.items())),
         )
     return out
 
@@ -104,5 +104,7 @@ def new_game(content: Content, seed: int) -> GameState:
         character_ids=[founder.id],
     )
     problems.instantiate_programs(state, content)
+    for cid in sorted(state.characters):  # established scholars know much of their field (04 "Finding problems")
+        awareness.seed(state, content, state.characters[cid])
     prepare_next_term(state, content)
     return state

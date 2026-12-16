@@ -52,6 +52,7 @@ class Position(StrEnum):
 
 class ActionType(StrEnum):
     RESEARCH = "research"
+    READ = "read"  # finding problems worth working on (04 "Finding problems")
     ADVISE = "advise"
     LECTURE = "lecture"
     FUNDRAISE = "fundraise"
@@ -60,7 +61,7 @@ class ActionType(StrEnum):
     ADMINISTRATION = "administration"
 
 
-INTERESTING_ACTIONS = frozenset({ActionType.RESEARCH, ActionType.ADVISE})
+INTERESTING_ACTIONS = frozenset({ActionType.RESEARCH, ActionType.READ, ActionType.ADVISE})
 SCUTWORK_ACTIONS = frozenset(set(ActionType) - INTERESTING_ACTIONS)
 
 
@@ -132,6 +133,10 @@ class Character(Model):
     modifiers: list[StatModifier] = Field(default_factory=list)
     chosen_by_player: bool = False  # recruited by a character the player was playing
     months_advised_by_player: float = 0.0
+    known_problem_ids: list[str] = Field(default_factory=list)  # beyond the minor problems of their own field
+    joined_id: str | None = None  # working on this lead's problem (04 "Collaboration")
+    team_ids: list[str] = Field(default_factory=list)  # those working on this character's problem
+    reading_months_year: float = 0.0  # NPCs read once a year, with what they set aside
     marks: list[str] = Field(default_factory=list)  # what events remember about someone (e.g. sided_liberal_1848)
     prestige: float = 0.0
     allocation: dict[ActionType, float] = Field(default_factory=dict)
@@ -211,8 +216,10 @@ class University(Model):
     state: str  # polity id, e.g. "hanover"
     prestige_by_discipline: dict[str, float]
     funding: float  # marks per year available to the faculty
-    equipment_by_discipline: dict[str, float]
     chairs: list[Chair]
+    equipment: dict[str, int] = Field(default_factory=dict)  # kind -> level (04 "Equipment and institutes")
+    equipment_fund: float = 0.0  # marks set aside for apparatus
+    institutes: list[str] = Field(default_factory=list)  # discipline ids
 
 
 FindingType = Literal["result", "method", "instrument", "corpus"]
@@ -240,13 +247,16 @@ class Problem(Model):
     progress_true: dict[str, float] = Field(default_factory=dict)  # character id -> progress
     progress_rumor: dict[str, float] = Field(default_factory=dict)  # character id -> fraction, as heard
     is_anomaly: bool = False
+    min_equipment: dict[str, int] = Field(default_factory=dict)  # kind -> level needed at the researcher's university
+    team_work: dict[str, dict[str, float]] = Field(default_factory=dict)  # lead id -> contributor id -> progress
     closed: bool = False
     finding_id: str | None = None  # the published finding that closed it
 
 
 class Authorship(Model):
     character_id: str
-    credit_share: float
+    credit_share: float  # as published
+    work_share: float | None = None  # who really did the work, for joint findings (posterity sees it)
 
 
 class Replication(Model):
@@ -267,6 +277,7 @@ class Finding(Model):
     held: bool = False
     scooped: bool = False  # someone else published first; never published
     rushed: bool = False
+    credit_split: str | None = None  # generous | contribution | self_serving, for joint findings
     hold_until_term: int | None = None  # NPC perfectionists
     sound_true: bool
     importance_true: float
@@ -362,6 +373,7 @@ class GameState(Model):
     event_history: dict[str, int] = Field(default_factory=dict)  # event id (or id:character) -> term last fired
     player_history: list[str] = Field(default_factory=list)  # every character the player has played, in order
     event_flags: list[str] = Field(default_factory=list)  # kept sorted; see add_flag
+    new_discoveries: list[str] = Field(default_factory=list)  # the player's, told once a term
     log: list[LogEntry] = Field(default_factory=list)
     pending_decisions: list[Decision] = Field(default_factory=list)
     game_over: GameOver | None = None

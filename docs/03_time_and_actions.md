@@ -35,6 +35,7 @@
 ## Action list
 
 ### Research
+- **Read** (months): explore the literature to find problems worth working on. Insight finds important ones, Erudition finds many, Breadth reaches outside your field (see 04 "Finding problems").
 - **Work on a problem** (months; produces findings; see 04).
 - **Hold a result** (Perfectionist-style): raises its value, risks being scooped.
 - **Publish / rush to publish**: priority vs. error risk.

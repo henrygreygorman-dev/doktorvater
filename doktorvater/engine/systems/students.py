@@ -317,10 +317,18 @@ def leave_academia(state: GameState, c: Character, how: str) -> None:
 
 def privatdozent_attrition(state: GameState, content: Content) -> None:
     """At year end, long-waiting Privatdozenten drift out of academia (Gymnasium, industry, the church)."""
+    from .equipment import assistant_ids
+
     cb = content.balance.careers
+    assistants = {
+        cid for uid in sorted(state.universities) for d in state.universities[uid].institutes
+        for cid in assistant_ids(state, content, state.universities[uid], d)
+    }
     for c in state.living_characters():
         if c.position != Position.PRIVATDOZENT or c.id == state.player_character_id or c.doctorate_term is None:
             continue
+        if c.id in assistants:
+            continue  # an institute's salaried assistant can afford to wait for a chair
         years = (state.date.index - c.doctorate_term) / 3
         if years >= cb.pd_attrition_after_years and state.rng.bernoulli(cb.pd_attrition_chance):
             leave_academia(state, c, "gives up waiting for a chair and leaves for a Gymnasium post")

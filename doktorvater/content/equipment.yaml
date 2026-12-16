@@ -1,0 +1,123 @@
+# Equipment and institutes (04 "Equipment and institutes").
+#
+# Equipment belongs to a university. Each kind serves particular programs:
+# research on their problems at that university is multiplied by
+# 1 + per_level x level. Levels cost money, cost x cost_growth ^ level: each
+# level dearer than the last, so rich universities pull ahead and poor ones plateau,
+# and upkeep is due every year: first from the university's budget and any
+# institute's, then from the professors of the kind's disciplines there.
+# Unpaid equipment decays. Some problems need a minimum level (programs.yaml
+# min_equipment): no stellar parallax without a heliometer.
+#
+# For philology, libraries and collections play the part of apparatus.
+
+kinds:
+  - id: astronomical_instruments
+    name: Observatory instruments
+    description: Meridian circle, refractor, and in time a heliometer.
+    disciplines: [mathematics, physics]
+    programs: [celestial_mechanics]
+    per_level: 0.07
+    cost: 2500
+    cost_growth: 1.7
+    upkeep: 150
+    max_level: 7
+
+  - id: galvanic_apparatus
+    name: Galvanic and electrical apparatus
+    description: Batteries, galvanometers, coils and wire; later induction coils and resonators.
+    disciplines: [physics]
+    programs: [electromagnetism]
+    per_level: 0.08
+    cost: 1200
+    cost_growth: 1.8
+    upkeep: 100
+    max_level: 8
+
+  - id: magnetic_observatory
+    name: Magnetic observatory
+    description: An iron-free hut, magnetometers, and observers through the night (Göttingen, 1834).
+    disciplines: [physics]
+    programs: [electromagnetism, celestial_mechanics]
+    per_level: 0.1
+    cost: 3000
+    cost_growth: 1.8
+    upkeep: 200
+    max_level: 4
+    earliest_year: 1832
+
+  - id: analytical_laboratory
+    name: Analytical laboratory
+    description: Benches, furnaces, balances and the combustion apparatus; places for students.
+    disciplines: [chemistry]
+    programs: [analytic_chemistry]
+    per_level: 0.08
+    cost: 1500
+    cost_growth: 1.7
+    upkeep: 150
+    max_level: 8
+
+  - id: spectroscope
+    name: Spectroscope
+    description: Prism, collimator and a Bunsen burner (Heidelberg, 1859).
+    disciplines: [physics, chemistry]
+    programs: [analytic_chemistry, electromagnetism]
+    per_level: 0.07
+    cost: 1500
+    cost_growth: 1.8
+    upkeep: 80
+    max_level: 4
+    earliest_year: 1859
+
+  - id: seminar_library
+    name: Seminar library
+    description: Editions, grammars, journals and a room to read them in.
+    disciplines: [philology, mathematics]
+    programs: [comparative_philology, textual_criticism, higher_arithmetic]
+    per_level: 0.04
+    cost: 800
+    cost_growth: 1.7
+    upkeep: 60
+    max_level: 7
+
+  - id: manuscript_collections
+    name: Manuscript collations and squeezes
+    description: Collations of the great manuscripts, paper squeezes of inscriptions, later photographs.
+    disciplines: [philology]
+    programs: [textual_criticism]
+    per_level: 0.07
+    cost: 1500
+    cost_growth: 1.8
+    upkeep: 100
+    max_level: 5
+    earliest_year: 1840
+
+# An institute is won from the ministry (a petition: favor, influence,
+# Respectability, the state's generosity). It brings equipment, a yearly
+# budget toward its upkeep, and salaried assistant posts for doctors waiting
+# for a chair. Its director is the chair holder who won it, then their successor.
+institutes:
+  - discipline: physics
+    name: Physical Institute
+    grants: {galvanic_apparatus: 2, magnetic_observatory: 1}
+    budget: 2000
+    assistants: 2
+    earliest_year: 1845
+  - discipline: chemistry
+    name: Chemical Laboratory
+    grants: {analytical_laboratory: 3}
+    budget: 2500
+    assistants: 3
+    earliest_year: 1830
+  - discipline: philology
+    name: Philological Seminar
+    grants: {seminar_library: 2, manuscript_collections: 1}
+    budget: 800
+    assistants: 1
+    earliest_year: 1810
+  - discipline: mathematics
+    name: Mathematical Seminar
+    grants: {seminar_library: 1, astronomical_instruments: 1}
+    budget: 600
+    assistants: 1
+    earliest_year: 1834

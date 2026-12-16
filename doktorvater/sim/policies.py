@@ -7,8 +7,12 @@ explore the balance space (docs/08, "Balance testing").
 
 from __future__ import annotations
 
-from doktorvater.engine.commands import Command, PublishFinding, Retire, SetAdvisingWeight, StartReplication
+from doktorvater.engine.commands import (
+    AssignStudentProblem, BuyEquipment, Command, InviteCollaborator, PetitionInstitute, PublishFinding, Retire,
+    SetAdvisingWeight, StartReplication,
+)
 from doktorvater.engine.model import ActionType, Decision
+from doktorvater.engine.systems.collaboration import CREDIT_SPLIT
 from doktorvater.engine.systems.research import CHOOSE_PROBLEM, PUBLISH_OR_HOLD, READ_OPTION
 from doktorvater.engine.systems.appointments import ACCEPT, APPOINTMENT, CALL, STAY_OUT
 from doktorvater.engine.systems.events import EVENT, SEEN, SHATTERING
@@ -27,7 +31,8 @@ def _normalized(alloc: dict[ActionType, float]) -> dict[ActionType, float]:
 class Policy:
     name = "base"
     allocation: dict[ActionType, float] = {
-        A.RESEARCH: 0.6,
+        A.RESEARCH: 0.55,
+        A.READ: 0.05,
         A.ADVISE: 0.1,
         A.LECTURE: 0.1,
         A.FUNDRAISE: 0.05,
@@ -68,6 +73,8 @@ class Policy:
             return self.choose_problem(view, decision)
         if decision.kind == PUBLISH_OR_HOLD:
             return "hold" if self.hold_terms > 0 else "publish"
+        if decision.kind == CREDIT_SPLIT:
+            return self.credit_split
         if decision.kind == RECRUIT:
             return self.recruit(view, decision)
         if decision.kind == SUCCESSION:
@@ -139,6 +146,54 @@ class Policy:
                 out.append(StartReplication(finding_id=target))
         if self.retire_age is not None and view.can_retire and view.player.age >= self.retire_age and view.date.term == 2:
             out.append(Retire())
+        out.extend(self.workshop(view))
+        out.extend(self.collaborate(view))
+        return out
+
+    credit_split = "contribution"  # generous | contribution | self_serving
+    use_hands = False  # set students to work on the player's own problem
+    invite_friends = False  # once a year, invite the friendliest colleague in the field onto the player's problem
+
+    def collaborate(self, view: PlayerView) -> list[Command]:  # type: ignore[valid-type]
+        pid = view.player.current_problem_id
+        if pid is None or view.date.term != 0:
+            return []
+        out: list[Command] = []  # type: ignore[valid-type]
+        team = {m.id for m in view.player.team}
+        if self.use_hands:
+            for s in view.students:
+                if s.id not in team and (s.current_problem_id is None or s.progress < 0.25):
+                    out.append(AssignStudentProblem(student_id=s.id, problem_id=pid))
+        if self.invite_friends and not any(m.role == "colleague" for m in view.player.team):
+            friends = [
+                (f, cid) for cid, f in view.friendships.items()
+                if f >= 20 and cid in view.characters and view.characters[cid].alive
+                and view.characters[cid].discipline_id == view.player.discipline_id
+                and view.characters[cid].position.value not in ("none", "student")
+            ]
+            if friends:
+                out.append(InviteCollaborator(character_id=max(friends)[1]))
+        return out
+
+    invest_reserve: float | None = None  # buy apparatus while money stays above this plus the price
+    petition_min_chance: float | None = None  # petition for an institute when the chance is at least this
+
+    def workshop(self, view: PlayerView) -> list[Command]:  # type: ignore[valid-type]
+        """Once a year: perhaps buy a level of apparatus for the current program, perhaps petition."""
+        w = view.workshop
+        if w is None or view.date.term != 0:
+            return []
+        out: list[Command] = []  # type: ignore[valid-type]
+        if self.petition_min_chance is not None and w.petition_locked_reason is None and w.petition_chance >= self.petition_min_chance:
+            out.append(PetitionInstitute())
+        if self.invest_reserve is not None:
+            cur = view.problems.get(view.player.current_problem_id or "")
+            program = cur.program_name if cur else None
+            buyable = [o for o in w.offers if o.locked_reason is None and o.next_cost is not None
+                       and view.player.money >= o.next_cost + self.invest_reserve]
+            buyable.sort(key=lambda o: (program not in o.program_names, -o.per_level / o.next_cost, o.kind_id))
+            if buyable:
+                out.append(BuyEquipment(kind_id=buyable[0].kind_id))
         return out
 
 
@@ -168,20 +223,29 @@ class NullPolicy(Policy):
 
 class MaxResearch(Policy):
     name = "max_research"
-    allocation = {A.RESEARCH: 1.0}
+    allocation = {A.RESEARCH: 0.9, A.READ: 0.1}
+    credit_split = "self_serving"
+    use_hands = True
+    invite_friends = True
     max_students = 1
 
 
 class SchoolBuilder(Policy):
     name = "school_builder"
-    allocation = {A.RESEARCH: 0.3, A.ADVISE: 0.4, A.LECTURE: 0.1, A.CULTIVATE: 0.1, A.CORRESPOND: 0.1}
+    allocation = {A.RESEARCH: 0.25, A.READ: 0.05, A.ADVISE: 0.4, A.LECTURE: 0.1, A.CULTIVATE: 0.1, A.CORRESPOND: 0.1}
+    invest_reserve = 6000.0
+    petition_min_chance = 0.4
+    credit_split = "generous"
+    invite_friends = True
     max_students = 8
     lobby_with_name = True
 
 
 class Cautious(Policy):
     name = "cautious"
-    allocation = {A.RESEARCH: 0.5, A.ADVISE: 0.2, A.LECTURE: 0.1, A.CULTIVATE: 0.05, A.CORRESPOND: 0.1, A.ADMINISTRATION: 0.05}
+    allocation = {A.RESEARCH: 0.45, A.READ: 0.05, A.ADVISE: 0.2, A.LECTURE: 0.1, A.CULTIVATE: 0.05, A.CORRESPOND: 0.1, A.ADMINISTRATION: 0.05}
+    invest_reserve = 10000.0
+    petition_min_chance = 0.6
     hold_terms = 2
     max_students = 2
     replicate_every = 6
@@ -189,7 +253,8 @@ class Cautious(Policy):
 
 class ProdigyHunter(Policy):
     name = "prodigy_hunter"
-    allocation = {A.RESEARCH: 0.45, A.ADVISE: 0.3, A.FUNDRAISE: 0.15, A.CULTIVATE: 0.1}
+    allocation = {A.RESEARCH: 0.4, A.READ: 0.05, A.ADVISE: 0.3, A.FUNDRAISE: 0.15, A.CULTIVATE: 0.1}
+    invest_reserve = 4000.0
     max_students = 3
     min_signal = 12.0
 

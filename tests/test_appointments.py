@@ -260,3 +260,45 @@ def test_without_letters_distant_rivals_may_go_unheard(content):
     state, prob, far, near = _rumor_setup(deaf, months=0.0)
     research.update_rumors(state, deaf)
     assert near.id in prob.progress_rumor and far.id not in prob.progress_rumor
+
+
+# --- M6: disciplines are porous -------------------------------------------------------------
+
+
+def _published(state, author, problem_id):
+    from doktorvater.engine.model import Authorship, Finding
+
+    pr = state.problems[problem_id]
+    f = Finding(id=state.new_id("f"), problem_id=pr.id, program_id=pr.program_id, type=pr.type,
+                authors=[Authorship(character_id=author.id, credit_share=1.0)], completed_term=0, published_term=0,
+                sound_true=True, importance_true=1.0, confidence_logodds=0.0, importance_estimate=1.0)
+    state.findings[f.id] = f
+    return f
+
+
+def test_fit_is_adjacency_or_the_share_of_your_work_in_the_field(quiet):
+    state = new_game(quiet, 1)
+    philologist = _person(state, quiet, "berlin", "philology", Position.PRIVATDOZENT)
+    mathematician = _person(state, quiet, "berlin", "mathematics", Position.PRIVATDOZENT)
+    assert AP.fit(state, quiet, mathematician, "mathematics") == 1.0
+    assert AP.fit(state, quiet, mathematician, "physics") == pytest.approx(quiet.adjacency("mathematics", "physics", 1810))
+    assert AP.fit(state, quiet, philologist, "physics") < quiet.balance.appointments.min_fit
+    _published(state, philologist, "cm_stellar_parallax")  # a physics problem, improbably
+    assert AP.fit(state, quiet, philologist, "physics") == 1.0
+
+
+def test_a_mathematician_can_be_called_to_physics_and_changes_fields(quiet):
+    state = new_game(quiet, 1)
+    idx = _vacate_npc_chair(state, quiet, "marburg", "physics")
+    for c in list(state.living_characters()):
+        if c.discipline_id == "physics" and c.position != Position.ORDINARIUS:
+            c.position = Position.NONE  # nobody in physics wants it
+            c.doctorate_term = None
+    star = _person(state, quiet, "marburg", "mathematics", Position.PRIVATDOZENT, prestige=200.0)
+    AP.open_vacancies(state, quiet)
+    vac = next(v for v in state.vacancies if v.university_id == "marburg" and v.chair_index == idx)
+    assert star.id in vac.candidate_ids
+    _resolve_next_term(state, quiet)
+    assert state.universities["marburg"].chairs[idx].holder_id == star.id
+    assert star.discipline_id == "physics" and star.position == Position.ORDINARIUS
+    assert any("turning from Mathematics to Physics" in e.text for e in state.log)

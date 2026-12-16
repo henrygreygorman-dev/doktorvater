@@ -15,7 +15,7 @@ from doktorvater.engine.model import GameState
 from doktorvater.engine.session import Session
 from doktorvater.engine.setup import new_game
 from doktorvater.engine.systems.lineage import descendants
-from doktorvater.engine.systems.testing import revealed_contribution
+from doktorvater.engine.systems.testing import revealed_contribution, true_share
 
 from .policies import Policy
 
@@ -68,6 +68,13 @@ class GameSummary:
     lineage_ledger_omissions: int
     women_doctorates: int
     baptisms: int
+    player_discoveries: int  # M6: questions the player character came to know of
+    equipment_levels_end: int  # across all universities
+    player_equipment_bought: int
+    institutes_end: int
+    player_institute_petitions: int
+    player_institutes_won: int
+    gated_problems_solved: int  # problems that need apparatus
 
 
 def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None = None) -> GameState:
@@ -78,14 +85,19 @@ def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None
         for _ in range(MAX_DECISIONS_PER_TERM):
             if not state.pending_decisions:
                 break
-            view = session.view(log_tail=0)
+            pending = state.pending_decisions[0]
+            only = [o.id for o in pending.options if o.enabled]
+            if len(only) == 1:  # a notice: nothing to decide, so no need to build a view
+                session.command(ResolveDecision(decision_id=pending.id, option_id=only[0]))
+                continue
+            view = session.view(log_tail=0, programs=False)
             decision = view.pending_decisions[0]
             session.command(ResolveDecision(decision_id=decision.id, option_id=policy.decide(view, decision)))
         else:
             raise RuntimeError(f"policy {policy.name} could not clear decisions at {state.date}")
         if state.game_over is not None:
             break
-        view = session.view(log_tail=0)
+        view = session.view(log_tail=0, programs=False)
         for cmd in policy.commands(view):
             try:
                 session.command(cmd)
@@ -110,7 +122,7 @@ def summarize(state: GameState, content: Content, policy: Policy) -> GameSummary
     true_contrib: dict[str, float] = {}
     for f in state.findings.values():
         for a in f.authors:
-            true_contrib[a.character_id] = true_contrib.get(a.character_id, 0.0) + revealed_contribution(f, a.credit_share)
+            true_contrib[a.character_id] = true_contrib.get(a.character_id, 0.0) + revealed_contribution(f, true_share(a))
     published_all = [f for f in state.findings.values() if f.published]
     appointments = [e for e in state.log if e.kind == "appointment" and " is appointed to " in e.text]
     refutation_terms = Counter(f.refuted_term for f in published_all if f.refuted)
@@ -164,6 +176,13 @@ def summarize(state: GameState, content: Content, policy: Policy) -> GameSummary
         lineage_ledger_omissions=sum(1 for e in state.ledger if e.character_id in depth and e.kind == "omission"),
         women_doctorates=sum(1 for c in state.characters.values() if c.sex == "female" and c.doctorate_term is not None),
         baptisms=sum(1 for e in state.log if " is baptized" in e.text),
+        player_discoveries=sum(1 for e in state.log if e.kind == "discovery"),
+        equipment_levels_end=sum(sum(u.equipment.values()) for u in state.universities.values()),
+        player_equipment_bought=sum(1 for e in state.log if "out of their own pocket" in e.text),
+        institutes_end=sum(len(u.institutes) for u in state.universities.values()),
+        player_institute_petitions=sum(1 for e in state.log if ("petition for a " in e.text or "at the petition of" in e.text) and e.kind in ("petition", "institution")),
+        player_institutes_won=sum(1 for e in state.log if "at the petition of" in e.text),
+        gated_problems_solved=sum(1 for p in state.problems.values() if p.min_equipment and p.closed),
     )
 
 

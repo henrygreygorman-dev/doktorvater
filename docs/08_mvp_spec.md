@@ -418,7 +418,7 @@ Controls: next term, auto-advance until interrupt, save, load.
 | **M3** | Truth and posterity | Hidden soundness, confidence log-odds, building-on and replication updates, cascades, estimated vs. true contribution, end screen. |
 | **M4** | The institution | Five universities, chairs, appointments, faculty scoring, lobbying, university prestige commons, NPC professors and their lineages, friend/rival scores. |
 | **M5** | History | Event system and the ~15 events; ideology, conviction, Rationalist–Romantic drift; exclusion rules as content; ledger entries and the Reckoning's ledger column; shattering events. |
-| **M6** | The workshop | Programs tab and stake; equipment kinds, upkeep and institutes; joint work and credit splits; students as hands; appointments across adjacent fields. |
+| **M6** ✓ | The workshop | Programs tab and stake; equipment kinds, upkeep and institutes; joint work and credit splits; students as hands; appointments across adjacent fields. |
 | **M7** | Paradigm shifts | Anomaly pressure, crank/too-late timing, adoption campaign across chairs, Erudition discount, winners and losers. |
 | **M8** | Offices | Journals (venues, editors, the editor's desk), academies and prize questions, the Nobel from 1901. |
 
@@ -428,6 +428,20 @@ After M8: other countries, America and cadet lines, conferences and grant commit
 
 ### M6: the workshop (draft)
 Goal: make money, students and colleagues pay off in research, and make programs something the player plans around.
+- **Problem awareness (first, since the rest builds on it):**
+  - `Character.known_problem_ids`.
+  - Minor problems in your own discipline are always known; hand-authored problems must be discovered.
+  - Each term there's a chance per conceivable, unknown problem to notice it, driven by a new READ allocation row: `p = 1 − exp(−months × rate × skill × field)`.
+    - skill is from Insight (weighted toward important problems) and Erudition;
+    - field is 1 in your discipline, scaled by Breadth outside it, with a bonus inside programs you've published in.
+  - Other sources:
+    - authors learn the problems their finding unlocks;
+    - advising passes the advisor's known problems to students (most promising first);
+    - correspondence and cultivation leak friends' known problems;
+    - a small per-term seminar share among same-discipline colleagues at one university;
+    - collaborators pool what they know.
+  - NPCs follow the same rules with a default reading share.
+  - The player sees discoveries as notices. Choose-problem and the Programs tab list only known problems.
 - **Programs tab:** each program's problems as a dependency tree, milestones, who is known to be working in it, and the lineage's stake. The choose-problem dialog groups problems by program.
 - **Stake:** the lineage's credit-weighted share of a program's published findings. Milestone rewards are paid by stake.
 - **Equipment kinds** (`content/equipment.yaml`): id, name, discipline, programs served, multiplier per level, cost per level (rising), upkeep. Problems may have a `min_equipment: {kind: level}`.
@@ -447,6 +461,39 @@ Goal: make money, students and colleagues pay off in research, and make programs
   - The faculty score is multiplied by fit, and candidates under `appointments.min_fit` aren't considered.
   - Accepting a chair changes the character's discipline.
 - **Sim targets:** money no longer piles up; experimental lineages need labs to keep pace; adjacency doesn't let one discipline's stars sweep every chair.
+
+### M6 as built
+- **Problem awareness** (`engine/systems/awareness.py`). Minor problems in your own field are always known; every other problem has to be found.
+  - A new **Reading** row in the allocation; research months with no current problem also count as reading.
+  - Discovery chance per term: `1 − exp(−months × read_rate × skill × field)`. Skill weighs Insight (scaled by the problem's true importance) and Erudition. Field is 1 in your discipline, otherwise `off_field × Breadth multiplier × adjacency`, with ×1.5 in programs you've published in.
+  - **Other sources:** authors learn the questions their finding opens; advisors pass on their most important questions first; the yearly seminar (same university and field) and friends share at a small rate, scaled by adjacency; an heir takes over the agenda; assigning a problem to a student teaches it; an invitation to collaborate teaches it.
+  - NPCs read the same way, once a year. Problems nobody knows are filtered out of `attemptable_by`, so nobody can work on them; the player's view leaves them out entirely.
+  - The player's discoveries arrive as one notice a term ("Questions worth working on:").
+- **Adjacency** (`disciplines.yaml`, `Content.adjacency(a, b, year)`): mathematics–physics 0.8 (1810) → 0.6 (1870) → 0.4 (1914); physics–chemistry 0.3 → 0.5 (1880) → 0.6; mathematics–chemistry 0.1. Linear between the points, flat outside them; unlisted pairs get 0.05.
+- **Programs tab.** One row per program: fields, published count, milestones reached and the next threshold, the lineage's stake and the player's, health, and how many open questions the player knows of. Selecting a program shows its known questions as a dependency tree: solved (green if by the lineage), open, and who is known to be working on each.
+  - **Stake** is a group's share of everyone's visible contribution (importance estimate × confidence × credit) in the program. Milestone rewards were already paid by credit-weighted share, so stake pays out through them.
+  - **Health** is judged on the last 20 years of published findings: progressive (≥ 35% built on, ≤ 10% refuted), degenerating (≥ 20% refuted, or < 15% built on with six or more results), otherwise steady; "young" or "quiet" with fewer than three. Paradigms (M7) will read it.
+  - **Milestones** now count every published finding, minor ones included: 10, 25, 50, 100, 175, 250.
+- **Equipment** (`content/equipment.yaml`): seven kinds. Observatory instruments, galvanic apparatus, a magnetic observatory (from 1832), an analytical laboratory, a spectroscope (from 1859), a seminar library, and manuscript collations (from 1840). Each serves named programs: research on them is ×(1 + per_level × level), summed over kinds.
+  - Prices rise geometrically (`cost × cost_growth ^ level`), so rich universities pull ahead and poor ones plateau.
+  - **Five problems need apparatus** at the researcher's university: stellar parallax (observatory 3), absolute magnetic intensity (magnetic observatory 1), electromagnetic waves (galvanic 4), spectral analysis (spectroscope 1), the Latin inscriptions corpus (collations 2). Problems with missing apparatus are listed greyed out with what's missing.
+  - **Universities** put 6% of their funding into an apparatus fund each year. Upkeep comes first, then up to two purchases: the best value for their chairs, preferring kinds that an open problem needs. Unpaid upkeep loses a level half the time.
+  - **The player** buys levels out of their own pocket (Equipment… on the Research tab). Apparatus belongs to the university and stays behind when you move.
+- **Institutes** (one per discipline, with start years: philology 1810, chemistry 1830, mathematics 1834, physics 1845). Each brings apparatus, a yearly budget toward upkeep, and 1–3 assistant posts.
+  - An Ordinarius can petition (Petition for an institute…), at a cost of 20 prestige. The chance is generosity × sigmoid((Respectability + favor/2 + influence/2 − 14) / 2). A refusal blocks a new petition for three years.
+  - Ministries also found institutes on their own: yearly chance 1.5% × generosity × standing.
+  - The longest-waiting Privatdozenten of the field at that university hold the assistant posts and don't drift out of academia.
+- **Collaboration** (`engine/systems/collaboration.py`). A team has a lead; members put their research months into the lead's progress, so a team races as one. `Problem.team_work` records who did how much.
+  - The team uses its best Insight, has no off-field penalty if anyone on it is in the problem's field, and its soundness uses Rigor blended from the team's mean and best.
+  - **Hands:** setting your own student to your problem makes them your hands. Efficiency 0.8 (experimental fields) or 0.4 (others), × (0.5 + Rigor/20).
+  - **Colleagues:** a colleague's work counts at 0.9; anyone at another university works by letter, at half that.
+  - **Invitations:** invite a colleague with friendship ≥ 20 from the Colleagues tab. They accept by friendship, field and traits (Gregarious more often, Solitary less), and less often if deep in their own work. A refusal holds for the year. End collaboration releases someone; their work so far still counts.
+  - **Credit split:** the lead proposes generous (lead keeps half their share), by contribution, or self-serving (lead takes half of everyone else's). Generosity raises friendship and a student's affinity. Self-serving lowers both, and Vain or Ambitious collaborators hold a grudge. Publishing before choosing means by contribution. NPC leads split by temperament (Generous / Possessive, Vain).
+  - **Posterity** uses the true work shares (`Authorship.work_share`), not the byline.
+  - **NPC teams:** NPC friends (friendship ≥ 40) in the same program team up (10% a year per pair, half at a distance). NPC professors in experimental fields take each student on as hands with a 25% chance a year.
+  - A lead who switches problems releases the team.
+- **Appointments across fields.** `fit = 1` in your field, else max(adjacency this year, the share of your credited published work in the chair's field). Candidates need `fit ≥ 0.3`, and the faculty weighs prestige and Respectability by fit. Accepting a chair moves you into its field (the call says so), and you keep knowing the problem you're working on.
+- **Headless policies** buy apparatus once a year above a money reserve and petition when the chance is good. school_builder is generous and invites friends; max_research uses students as hands, takes the lion's share, and invites friends. The runner resolves one-option notices without building a view, and asks for views without the Programs tab.
 
 ### M7: paradigm shifts (draft)
 - **`content/paradigms.yaml`:** id, name, disciplines, programs, hinge problems, successor, and what it devalues (equipment kinds; Erudition of old-school specialists).

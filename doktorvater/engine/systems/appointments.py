@@ -23,7 +23,7 @@ from ..characters import generate_character
 from ..content import Content
 from ..decisions import open_decision, register_resolver
 from ..model import Character, DecisionOption, EventHook, GameState, Position, Vacancy
-from . import rules
+from . import awareness, rules
 from .lineage import current_students, descendants
 from .relationships import friendship
 from .research import _notice
@@ -47,9 +47,42 @@ def barred(state: GameState, content: Content, c: Character, vac: Vacancy):
     return rules.blocking_rule(state, content, c, "posts", vac.university_id)
 
 
-def _eligible(state: GameState, content: Content, c: Character, vac: Vacancy, *, check_rules: bool = True) -> bool:
+def work_by_discipline(state: GameState) -> dict[str, dict[str, float]]:
+    """Each author's credited published work, by the discipline of the problems it answered."""
+    out: dict[str, dict[str, float]] = {}
+    for f in state.findings.values():
+        if f.published and not f.refuted:
+            d = state.problems[f.problem_id].discipline_id
+            for a in f.authors:
+                w = out.setdefault(a.character_id, {})
+                w[d] = w.get(d, 0.0) + a.credit_share
+    return out
+
+
+def fit(state: GameState, content: Content, c: Character, discipline_id: str,
+        work: dict[str, dict[str, float]] | None = None) -> float:
+    """How well a scholar fits a chair (04 "Disciplines are porous").
+
+    1 in their own field; otherwise the larger of how close the fields are this
+    year and how much of their published work lies in the chair's field: a
+    mathematician whose dissertation was celestial mechanics can be called to physics.
+    """
+    if c.discipline_id == discipline_id:
+        return 1.0
+    adj = content.adjacency(c.discipline_id, discipline_id, state.date.year)
+    if work is None:
+        work = {c.id: work_by_discipline(state).get(c.id, {})}
+    mine = work.get(c.id, {})
+    total = sum(mine.values())
+    return max(adj, mine.get(discipline_id, 0.0) / total if total > 0 else 0.0)
+
+
+def _eligible(state: GameState, content: Content, c: Character, vac: Vacancy, *, check_rules: bool = True,
+              work: dict[str, dict[str, float]] | None = None) -> bool:
     ab = content.balance.appointments
-    if not c.alive or c.discipline_id != vac.discipline_id or c.id in vac.declined_ids:
+    if not c.alive or c.id in vac.declined_ids:
+        return False
+    if c.discipline_id != vac.discipline_id and fit(state, content, c, vac.discipline_id, work) < ab.min_fit:
         return False
     if c.age(state.date.year) > ab.max_candidate_age:
         return False
@@ -82,12 +115,14 @@ def candidates_for(state: GameState, content: Content, vac: Vacancy) -> list[str
     ab = content.balance.appointments
     lineage = _lineage_ids(state)
     # The lineage is always listed, even when a rule bars them: the player may petition for an exception.
+    work = work_by_discipline(state)
     pool = [c for c in state.living_characters()
-            if _eligible(state, content, c, vac, check_rules=c.id not in lineage)]
+            if _eligible(state, content, c, vac, check_rules=c.id not in lineage, work=work)]
     must = {c.id for c in pool if c.university_id == vac.university_id or c.id in lineage}
     others = sorted(
         (c for c in pool if c.id not in must),
-        key=lambda c: (-(c.prestige + ab.respectability_weight * c.stats_true.respectability), c.id),
+        key=lambda c: (-(c.prestige + ab.respectability_weight * c.stats_true.respectability)
+                       * fit(state, content, c, vac.discipline_id, work), c.id),
     )
     return sorted(must) + [c.id for c in others[: ab.max_outside_candidates]]
 
@@ -99,14 +134,15 @@ def faculty_of(state: GameState, university_id: str) -> list[Character]:
     ]
 
 
-def visible_standing(state: GameState, content: Content, vac: Vacancy, c: Character, *, all_prejudice: bool = False) -> float:
+def visible_standing(state: GameState, content: Content, vac: Vacancy, c: Character, *, all_prejudice: bool = False,
+                     work: dict[str, dict[str, float]] | None = None) -> float:
     """What a well-informed observer could estimate: everything but NPC lobbying, noise and hidden prejudice.
 
     The faculty itself (``all_prejudice``) also votes its hidden prejudices.
     """
     ab = content.balance.appointments
     faculty = [f for f in faculty_of(state, vac.university_id) if f.id != c.id]
-    score = c.prestige + ab.respectability_weight * c.stats_true.respectability
+    score = (c.prestige + ab.respectability_weight * c.stats_true.respectability) * fit(state, content, c, vac.discipline_id, work)
     score -= rules.formal_penalty(state, content, c, vac.rank, vac.university_id)
     score -= rules.vote_penalty(content, faculty, c, visible_only=not all_prejudice)
     score += ab.faculty_friendship_weight * sum(friendship(state, f.id, c.id) for f in faculty)
@@ -198,7 +234,9 @@ def _maybe_open_lobbying(state: GameState, content: Content, vac: Vacancy) -> No
         desc = (f"{c.name}{mark}, {c.age(state.date.year)}, {c.position.value} at {where}, prestige {c.prestige:.0f}, "
                 f"standing ≈ {visible_standing(state, content, vac, c):.0f}"
                 + (f" (the climate costs {c.name.split()[0]} {penalty:.0f})" if penalty else "")
-                + (f", your friendship {f:+.0f}" if c.id != p.id and f else ""))
+                + (f", your friendship {f:+.0f}" if c.id != p.id and f else "")
+                + (f", from {content.disciplines[c.discipline_id].name} (fit {fit(state, content, c, vac.discipline_id):.0%})"
+                   if c.discipline_id != vac.discipline_id else ""))
         options.append(DecisionOption(
             id=f"favor:{c.id}",
             label=f"Back {desc}: spend your favor ({p.favor:.1f}) and influence ({p.influence:.1f}), ≈ +{mana_bonus:.0f} standing",
@@ -298,8 +336,9 @@ def resolve_vacancies(state: GameState, content: Content) -> None:
                 appoint(state, content, imposed, vac)
                 continue
             vac.imposed_id = None
+        work = work_by_discipline(state)
         cands = [state.characters[c] for c in vac.candidate_ids if c in state.characters]
-        cands = [c for c in cands if _eligible(state, content, c, vac)]
+        cands = [c for c in cands if _eligible(state, content, c, vac, work=work)]
         outsider = _outsider(state, content, vac)
         cands.append(outsider)
 
@@ -316,7 +355,7 @@ def resolve_vacancies(state: GameState, content: Content) -> None:
 
         scored = []
         for c in cands:
-            s = (visible_standing(state, content, vac, c, all_prejudice=True)
+            s = (visible_standing(state, content, vac, c, all_prejudice=True, work=work)
                  - vac.lobby.get(c.id, 0.0) + lobby.get(c.id, 0.0))
             scored.append((s + rng.normal(0.0, ab.score_noise), c.id))
         scored.sort(key=lambda x: (-x[0], x[1]))
@@ -406,6 +445,8 @@ def _offer_call(state: GameState, content: Content, vac: Vacancy) -> None:
         f"{there.prestige_by_discipline.get(vac.discipline_id, 0):.0f}; {here}'s: "
         f"{state.universities[p.university_id].prestige_by_discipline.get(p.discipline_id, 0):.0f}). "
         f"Your reputation travels with you; your equipment and library don't, and only students loyal to you will follow. "
+        + (f"The chair is in {content.disciplines[vac.discipline_id].name}: you would change fields. "
+           if vac.discipline_id != p.discipline_id else "") +
         f"Declining lets {here} keep you, with something to show for it.",
         [DecisionOption(id=ACCEPT, label=f"Accept the call to {there.name}"),
          DecisionOption(id=DECLINE, label=f"Decline and stay at {here}")],
@@ -451,6 +492,14 @@ def appoint(state: GameState, content: Content, c: Character, vac: Vacancy) -> N
         for s in current_students(state, c.id):
             if s.affinity_to_advisor >= ab.students_follow_affinity:
                 s.university_id = new.id
+    if old_id is None and c.id != state.player_character_id and not c.known_problem_ids:
+        awareness.seed(state, content, c)  # an outsider arrives knowing their field
+    if c.discipline_id != vac.discipline_id:  # called across the border between fields
+        called_from += f", turning from {content.disciplines[c.discipline_id].name} to {content.disciplines[vac.discipline_id].name}"
+        cur = state.problems.get(c.current_problem_id or "")
+        if cur is not None and cur.id not in c.known_problem_ids:
+            c.known_problem_ids.append(cur.id)  # they still know what they were working on
+        c.discipline_id = vac.discipline_id
     c.university_id = new.id
     c.position = RANK_POSITION[vac.rank]
     c.left_academia_term = None

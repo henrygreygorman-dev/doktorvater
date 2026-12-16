@@ -24,6 +24,10 @@ from .commands import (
     SetAllocation,
     StartReplication,
     StopReplication,
+    BuyEquipment,
+    PetitionInstitute,
+    InviteCollaborator,
+    EndCollaboration,
     apply_command,
 )
 from .content import Content, load_content
@@ -52,6 +56,10 @@ __all__ = [
     "SetAllocation",
     "StartReplication",
     "StopReplication",
+    "BuyEquipment",
+    "PetitionInstitute",
+    "InviteCollaborator",
+    "EndCollaboration",
     "TurnError",
     "advance_term",
     "apply_command",

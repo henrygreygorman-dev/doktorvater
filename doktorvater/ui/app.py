@@ -31,6 +31,10 @@ from doktorvater.engine import (
     SetAllocation,
     StartReplication,
     StopReplication,
+    BuyEquipment,
+    PetitionInstitute,
+    InviteCollaborator,
+    EndCollaboration,
 )
 from doktorvater.engine.model import ActionType, Decision, DecisionOption
 from doktorvater.engine.view import LOOKED_AWAY, SEEN, SHATTERING, PlayerView
@@ -61,7 +65,7 @@ class ChoiceScreen(ModalScreen[str | None]):
             yield Static(self.prompt if isinstance(self.prompt, Text) else Text(self.prompt), id="decision-prompt")
             for i, o in enumerate(self.options):
                 label = o.label if o.enabled else f"{o.label}  [{o.locked_reason}]"
-                yield Button(label, id=f"opt-{i}", classes="option", disabled=not o.enabled)
+                yield Button(Text(label), id=f"opt-{i}", classes="option", disabled=not o.enabled)
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         idx = int((event.button.id or "opt-0").split("-")[1])
@@ -141,11 +145,15 @@ class DoktorvaterApp(App):
     .alloc-row Input { width: 12; }
     #budget { padding: 1 0; }
     #student-buttons { height: auto; }
+    #colleague-buttons { height: auto; }
+    #colleague-buttons Button { margin-right: 1; }
     #student-buttons Button { margin-right: 1; }
     #students { height: 1fr; }
     #lineage { height: 1fr; }
     #literature-buttons { height: auto; }
     #literature { height: 1fr; }
+    #programs { height: auto; max-height: 12; }
+    #program-detail-box { height: 1fr; border-top: solid ; }
     """
 
     BINDINGS = [
@@ -177,8 +185,14 @@ class DoktorvaterApp(App):
                     with Horizontal(id="research-buttons"):
                         yield Button("Rush publication", id="rush", variant="warning")
                         yield Button("Read widely instead", id="read")
+                        yield Button("Equipment…", id="equipment")
+                        yield Button("Petition for an institute…", id="institute")
                     yield Label("Open problems — select a row to work on it (progress on others is kept):")
                     yield DataTable(id="problems", cursor_type="row", zebra_stripes=True)
+                with TabPane("Programs", id="tab-programs"):
+                    yield DataTable(id="programs", cursor_type="row", zebra_stripes=True)
+                    with VerticalScroll(id="program-detail-box"):
+                        yield Static(id="program-detail")
                 with TabPane("Results", id="tab-results"):
                     yield Label("Your results — select a held result to publish it:")
                     yield DataTable(id="findings", cursor_type="row", zebra_stripes=True)
@@ -210,6 +224,9 @@ class DoktorvaterApp(App):
                     with VerticalScroll():
                         yield Static(id="reckoning")
                 with TabPane("Colleagues", id="tab-colleagues"):
+                    with Horizontal(id="colleague-buttons"):
+                        yield Button("Invite onto your problem", id="invite", variant="primary")
+                        yield Button("End collaboration", id="end-collab")
                     yield DataTable(id="colleagues", cursor_type="row", zebra_stripes=True)
                 with TabPane("Universities", id="tab-universities"):
                     yield Static(id="universities-header")
@@ -221,6 +238,9 @@ class DoktorvaterApp(App):
     def on_mount(self) -> None:
         self.query_one("#problems", DataTable).add_columns(
             "Problem", "Importance≈", "Months left", "Yours", "Others", "Discipline", "Program", "Difficulty"
+        )
+        self.query_one("#programs", DataTable).add_columns(
+            "Program", "Fields", "Published", "Milestones", "Lineage stake", "Yours", "Health", "Known open"
         )
         self.query_one("#findings", DataTable).add_columns(
             "Status", "Problem", "Importance≈", "Confidence", "Tested", "Rivals (as heard)", "Type", "Completed", "Published"
@@ -261,9 +281,14 @@ class DoktorvaterApp(App):
         self.query_one("#budget", Static).update(render.budget_text(v))
         self.query_one("#rush", Button).disabled = not self._can_rush(v)
         self.query_one("#read", Button).disabled = v.player.current_problem_id is None or not v.player.alive
+        self.query_one("#equipment", Button).disabled = v.workshop is None or v.game_over is not None
+        self.query_one("#institute", Button).disabled = (
+            v.workshop is None or v.game_over is not None or v.workshop.petition_locked_reason is not None
+        )
         self._append_log(v)
         if full:
             self._fill_problems(v)
+            self._fill_programs(v)
             self._fill_findings(v)
             self._fill_students(v)
             self._fill_lineage(v)
@@ -283,7 +308,7 @@ class DoktorvaterApp(App):
         for e in v.log[self._log_seen:]:
             style = {
                 "publication": "green", "scooped": "bold red", "death": "bright_magenta", "milestone": "bold cyan",
-                "refutation": "red", "replication": "yellow", "institution": "blue",
+                "refutation": "red", "replication": "yellow", "institution": "blue", "discovery": "cyan",
             }.get(e.kind, "")
             log.write(Text(f"{render.term_label(e.term_index)}  {e.text}", style=style))
         self._log_seen = len(v.log)
@@ -291,13 +316,16 @@ class DoktorvaterApp(App):
     def _fill_problems(self, v: PlayerView) -> None:
         table = self.query_one("#problems", DataTable)
         table.clear()
-        rows = [p for p in v.problems.values() if p.attemptable]
+        rows = [p for p in v.problems.values() if p.attemptable or (p.needs_equipment and not p.closed)]
         rows.sort(key=lambda p: (p.id != v.player.current_problem_id, -p.player_progress, -p.importance_estimate))
         for p in rows:
             others = ", ".join(f"{v.characters[c].name.split()[-1]} {f:.0%}" for c, f in p.rumors.items())
             marker = "▶ " if p.id == v.player.current_problem_id else ""
+            name = Text(marker + p.name)
+            if p.needs_equipment:
+                name = Text(f"{p.name}  [needs {', '.join(p.needs_equipment)}]", style="dim")
             table.add_row(
-                marker + p.name,
+                name,
                 f"{p.importance_estimate:.1f}",
                 "—" if p.player_months_left is None else f"{max(0, p.player_months_left):.0f}",
                 f"{p.player_progress:.0%}" if p.player_progress else "",
@@ -307,6 +335,41 @@ class DoktorvaterApp(App):
                 f"{p.difficulty:.1f}",
                 key=p.id,
             )
+
+    def _fill_programs(self, v: PlayerView) -> None:
+        table = self.query_one("#programs", DataTable)
+        row = table.cursor_row
+        table.clear()
+        for pr in sorted(v.programs.values(), key=lambda x: (-x.lineage_stake, x.name)):
+            nxt = pr.milestones[pr.milestones_reached] if pr.milestones_reached < len(pr.milestones) else None
+            table.add_row(
+                pr.name,
+                ", ".join(d[:4] for d in pr.discipline_ids),
+                str(pr.published),
+                f"{pr.milestones_reached}/{len(pr.milestones)}" + (f" → {nxt}" if nxt else ""),
+                render.stake_text(pr.lineage_stake),
+                f"{pr.player_stake:.0%}" if pr.player_stake else "",
+                render.health_text(pr.health),
+                str(pr.known_open),
+                key=pr.id,
+            )
+        if v.programs:
+            table.move_cursor(row=min(row, len(v.programs) - 1))
+        self._show_program(v, self._selected_program())
+
+    def _selected_program(self) -> str | None:
+        table = self.query_one("#programs", DataTable)
+        if table.row_count == 0:
+            return None
+        return table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value
+
+    def _show_program(self, v: PlayerView, program_id: str | None) -> None:
+        pr = v.programs.get(program_id or "")
+        self.query_one("#program-detail", Static).update(render.program_detail(v, pr) if pr else "")
+
+    def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
+        if event.data_table.id == "programs" and event.row_key is not None:
+            self._show_program(self.view_, event.row_key.value)
 
     def _fill_findings(self, v: PlayerView) -> None:
         table = self.query_one("#findings", DataTable)
@@ -344,6 +407,7 @@ class DoktorvaterApp(App):
         table = self.query_one("#students", DataTable)
         row = table.cursor_row
         table.clear()
+        team = {m.id for m in v.player.team}
         for s in v.students:
             ins, rig = s.estimates.get("insight"), s.estimates.get("rigor")
             if s.terms_until_eligible > 0:
@@ -363,8 +427,8 @@ class DoktorvaterApp(App):
                 f"×{s.advising_weight:g}",
                 doctorate,
                 "own means" if s.self_funded else "stipend",
-                f"{s.progress:.0%}" if s.current_problem_id else "",
-                s.current_problem_name or "—",
+                f"{s.progress:.0%}" if s.current_problem_id and s.id not in team else "",
+                Text("your hands", style="cyan") if s.id in team else (s.current_problem_name or "—"),
                 key=s.id,
             )
         if v.students:
@@ -449,6 +513,49 @@ class DoktorvaterApp(App):
 
         self.push_screen(ChoiceScreen(prompt, options, cancellable=True), done)
 
+    def _offer_equipment(self) -> None:
+        w = self.view_.workshop
+        if w is None:
+            return
+        options = []
+        for o in w.offers:
+            serves = ", ".join(o.program_names)
+            if o.next_cost is None:
+                label = f"{o.name}: level {o.level} of {o.max_level} (serves {serves})"
+            else:
+                label = (f"{o.name}: level {o.level} → {o.level + 1} for {o.next_cost:,.0f} marks "
+                         f"(+{o.per_level:.0%} on {serves}; upkeep {o.upkeep_per_level:,.0f} a level a year)")
+            options.append(DecisionOption(id=o.kind_id, label=label, enabled=o.locked_reason is None,
+                                          locked_reason=o.locked_reason))
+        insts = f" Institutes here: {', '.join(w.institutes)}." if w.institutes else ""
+        prompt = (f"Apparatus at {w.university_name}. It belongs to the university: it speeds research on the "
+                  f"programs it serves, some questions can't be attempted without it, and it stays behind if you "
+                  f"move. The university pays upkeep from its apparatus fund; unpaid apparatus decays.{insts} "
+                  f"Buy the next level out of your own pocket? (Esc to cancel)")
+
+        def done(kind_id: str | None) -> None:
+            if kind_id is not None:
+                self._command(BuyEquipment(kind_id=kind_id))
+
+        self.push_screen(ChoiceScreen(prompt, options, cancellable=True), done)
+
+    def _offer_petition(self) -> None:
+        w = self.view_.workshop
+        if w is None or w.petition_locked_reason is not None:
+            return
+        prompt = (f"Petition the ministry for a {w.institute_name} at {w.university_name}? It costs "
+                  f"{w.petition_prestige:.0f} prestige whatever the answer. Your chance, given your Respectability, "
+                  f"favor and influence and the state's generosity: about {w.petition_chance:.0%}. An institute brings "
+                  f"apparatus, a yearly budget toward its upkeep, and salaried assistant posts that keep your doctors "
+                  f"in academia while they wait for a chair. (Esc to cancel)")
+        options = [DecisionOption(id="yes", label="Petition the ministry"), DecisionOption(id="no", label="Not now")]
+
+        def done(choice: str | None) -> None:
+            if choice == "yes":
+                self._command(PetitionInstitute())
+
+        self.push_screen(ChoiceScreen(prompt, options, cancellable=True), done)
+
     def _selected_student(self) -> str | None:
         table = self.query_one("#students", DataTable)
         if table.row_count == 0:
@@ -460,10 +567,18 @@ class DoktorvaterApp(App):
         v = self.view_
         s = next(s for s in v.students if s.id == student_id)
         disc = v.characters[student_id].discipline_id
-        open_ = [p for p in v.problems.values() if not p.closed and p.id != s.current_problem_id]
+        mine = v.player.current_problem_id
+        open_ = [p for p in v.problems.values() if not p.closed and p.id != s.current_problem_id and p.id != mine
+                 and not p.needs_equipment]
         open_.sort(key=lambda p: (p.discipline_id != disc, -p.importance_estimate))
+        open_ = sorted(open_[:15], key=lambda p: (p.program_name, -p.importance_estimate))  # grouped by program
         options = []
-        for p in open_[:15]:
+        if mine is not None and mine in v.problems and not any(m.id == student_id for m in v.player.team):
+            options.append(DecisionOption(
+                id=mine, label=f"▶ Your own problem, “{v.problems[mine].name}”: work as your hands. Their months add to "
+                               f"yours (more so in experimental fields, and with Rigor); they share the credit you give them.",
+            ))
+        for p in open_:
             others = ", ".join(f"{v.characters[c].name.split()[-1]} {f:.0%}" for c, f in p.rumors.items() if c != student_id)
             options.append(DecisionOption(
                 id=p.id,
@@ -481,10 +596,11 @@ class DoktorvaterApp(App):
         table = self.query_one("#colleagues", DataTable)
         table.clear()
         people = [c for c in v.characters.values() if c.alive and c.id != v.player.id]
-        for c in sorted(people, key=lambda c: -c.prestige):
+        team = {m.id for m in v.player.team}
+        for c in sorted(people, key=lambda c: (c.id not in team, -c.prestige)):
             ins, rig = c.estimates.get("insight"), c.estimates.get("rigor")
             table.add_row(
-                c.name,
+                Text("⚒ " + c.name, style="bold cyan") if c.id in team else c.name,
                 str(c.age),
                 c.position.value,
                 v.universities[c.university_id].name if c.university_id else "—",
@@ -641,6 +757,20 @@ class DoktorvaterApp(App):
             return
         if event.button.id == "stop-replication":
             self._command(StopReplication())
+            return
+        if event.button.id in ("invite", "end-collab"):
+            table = self.query_one("#colleagues", DataTable)
+            if table.row_count == 0:
+                return
+            cid = table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value
+            self._command(InviteCollaborator(character_id=cid) if event.button.id == "invite"
+                          else EndCollaboration(character_id=cid))
+            return
+        if event.button.id == "equipment":
+            self._offer_equipment()
+            return
+        if event.button.id == "institute":
+            self._offer_petition()
             return
         if event.button.id == "rush":
             self._command(RushPublication())

@@ -22,7 +22,10 @@ from .calendar import Term
 from .systems import (
     advising,
     appointments,
+    awareness,
+    collaboration,
     economy,
+    equipment,
     events,
     institutions,
     lifecycle,
@@ -68,7 +71,7 @@ def phase_allocation(ctx: TermContext) -> None:
         ctx.budgets[c.id] = b
         c.correspond_months = round(b.months.get(ActionType.CORRESPOND, 0.0), 3)
         if c.id != state.player_character_id and c.current_problem_id is None:
-            candidates = [p for p in open_now if p.id not in held.get(c.id, ())]
+            candidates = [p for p in open_now if p.id not in held.get(c.id, ()) and awareness.knows(c, p)]
             research.choose_problem_for_npc(state, content, c, b.months[ActionType.RESEARCH], candidates)
 
 
@@ -78,6 +81,7 @@ def phase_research(ctx: TermContext) -> None:
     months = {cid: b.months[ActionType.RESEARCH] for cid, b in ctx.budgets.items()}
     months = testing.consume_replication_months(ctx.state, months)  # replications in progress come first
     research.run_research(ctx.state, ctx.content, months)
+    awareness.term_update(ctx.state, ctx.content, ctx.budgets)  # reading; seminars and friends at year end
 
 
 def phase_advising(ctx: TermContext) -> None:
@@ -123,6 +127,8 @@ def phase_aging_and_mortality(ctx: TermContext) -> None:
     if ctx.state.date.is_year_end:
         students.privatdozent_attrition(ctx.state, ctx.content)
         institutions.year_end(ctx.state, ctx.content)
+        equipment.year_end(ctx.state, ctx.content)
+        collaboration.year_end(ctx.state, ctx.content)
         relationships.year_end(ctx.state, ctx.content)
     appointments.open_vacancies(ctx.state, ctx.content)  # the faculty decides next term
 
@@ -154,6 +160,7 @@ PHASES: tuple[Phase, ...] = (
 def prepare_next_term(state: GameState, content: Content) -> None:
     """Top up the problem pool and prompt the player if they have nothing to work on."""
     problems.ensure_minimum_problems(state, content)
+    awareness.flush_notice(state)
     p = state.player
     if p.alive and p.current_problem_id is None and not state.has_flag(research.reading_flag(p.id)):
         research.open_choose_problem(state, content)
