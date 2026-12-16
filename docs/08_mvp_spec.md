@@ -419,7 +419,7 @@ Controls: next term, auto-advance until interrupt, save, load.
 | **M4** | The institution | Five universities, chairs, appointments, faculty scoring, lobbying, university prestige commons, NPC professors and their lineages, friend/rival scores. |
 | **M5** | History | Event system and the ~15 events; ideology, conviction, Rationalist–Romantic drift; exclusion rules as content; ledger entries and the Reckoning's ledger column; shattering events. |
 | **M6** ✓ | The workshop | Programs tab and stake; equipment kinds, upkeep and institutes; joint work and credit splits; students as hands; appointments across adjacent fields. |
-| **M7** | Paradigm shifts | Anomaly pressure, crank/too-late timing, adoption campaign across chairs, Erudition discount, winners and losers. |
+| **M7** ✓ | Paradigm shifts | Anomaly pressure, crank/too-late timing, adoption campaign across chairs, Erudition discount, winners and losers. |
 | **M8** | Offices | Journals (venues, editors, the editor's desk), academies and prize questions, the Nobel from 1901. |
 
 After M8: other countries, America and cadet lines, conferences and grant committees, conditions, commercialization, WWI, and the 1933 endgame.
@@ -474,7 +474,7 @@ Goal: make money, students and colleagues pay off in research, and make programs
   - **Stake** is a group's share of everyone's visible contribution (importance estimate × confidence × credit) in the program. Milestone rewards were already paid by credit-weighted share, so stake pays out through them.
   - **Health** is judged on the last 20 years of published findings: progressive (≥ 35% built on, ≤ 10% refuted), degenerating (≥ 20% refuted, or < 15% built on with six or more results), otherwise steady; "young" or "quiet" with fewer than three. Paradigms (M7) will read it.
   - **Milestones** now count every published finding, minor ones included: 10, 25, 50, 100, 175, 250.
-- **Equipment** (`content/equipment.yaml`): seven kinds. Observatory instruments, galvanic apparatus, a magnetic observatory (from 1832), an analytical laboratory, a spectroscope (from 1859), a seminar library, and manuscript collations (from 1840). Each serves named programs: research on them is ×(1 + per_level × level), summed over kinds.
+- **Equipment** (`content/equipment.yaml`): seven kinds. Observatory instruments, galvanic apparatus, a magnetic observatory (from 1832), an analytical laboratory, a spectroscope (from 1859), a seminar library, and manuscript collations (from 1840). Each serves named programs: research on them is ×(1 + per_level × (level − the mean level of that kind across universities)), summed over kinds and floored at 0.7. Apparatus is judged against the period's norm, so it separates universities instead of speeding everyone up.
   - Prices rise geometrically (`cost × cost_growth ^ level`), so rich universities pull ahead and poor ones plateau.
   - **Five problems need apparatus** at the researcher's university: stellar parallax (observatory 3), absolute magnetic intensity (magnetic observatory 1), electromagnetic waves (galvanic 4), spectral analysis (spectroscope 1), the Latin inscriptions corpus (collations 2). Problems with missing apparatus are listed greyed out with what's missing.
   - **Universities** put 6% of their funding into an apparatus fund each year. Upkeep comes first, then up to two purchases: the best value for their chairs, preferring kinds that an open problem needs. Unpaid upkeep loses a level half the time.
@@ -488,12 +488,42 @@ Goal: make money, students and colleagues pay off in research, and make programs
   - **Hands:** setting your own student to your problem makes them your hands. Efficiency 0.8 (experimental fields) or 0.4 (others), × (0.5 + Rigor/20).
   - **Colleagues:** a colleague's work counts at 0.9; anyone at another university works by letter, at half that.
   - **Invitations:** invite a colleague with friendship ≥ 20 from the Colleagues tab. They accept by friendship, field and traits (Gregarious more often, Solitary less), and less often if deep in their own work. A refusal holds for the year. End collaboration releases someone; their work so far still counts.
+  - **NPCs invite the player:** once a year, with a 25% chance, a friend (friendship ≥ 20) working in the player's field (or a program the player has published in) asks the player to join their work. Accepting makes the player their hands, with progress on the player's own problem kept. Declining costs a little friendship. The player then learns the split the lead chose.
   - **Credit split:** the lead proposes generous (lead keeps half their share), by contribution, or self-serving (lead takes half of everyone else's). Generosity raises friendship and a student's affinity. Self-serving lowers both, and Vain or Ambitious collaborators hold a grudge. Publishing before choosing means by contribution. NPC leads split by temperament (Generous / Possessive, Vain).
   - **Posterity** uses the true work shares (`Authorship.work_share`), not the byline.
   - **NPC teams:** NPC friends (friendship ≥ 40) in the same program team up (10% a year per pair, half at a distance). NPC professors in experimental fields take each student on as hands with a 25% chance a year.
   - A lead who switches problems releases the team.
 - **Appointments across fields.** `fit = 1` in your field, else max(adjacency this year, the share of your credited published work in the chair's field). Candidates need `fit ≥ 0.3`, and the faculty weighs prestige and Respectability by fit. Accepting a chair moves you into its field (the call says so), and you keep knowing the problem you're working on.
 - **Headless policies** buy apparatus once a year above a money reserve and petition when the chance is good. school_builder is generous and invites friends; max_research uses students as hands, takes the lion's share, and invites friends. The runner resolves one-option notices without building a view, and asks for views without the Programs tab.
+
+### M7 as built
+- **`content/paradigms.yaml`:** nine paradigms, one per program family. Each has disciplines and anomalies (problem ids marked `relieves` or `deepens`). Three are challengers, each naming the paradigm it would replace, a hinge problem, a strain threshold and the apparatus it devalues:
+  - field theory against action at a distance (hinge `em_field_theory`, threshold 1.1);
+  - type and structure theory against electrochemical dualism (`ch_valence`, 1.0; devalues galvanic apparatus by 1);
+  - the Neogrammarians against the older comparative school (`ph_exceptionless`, 1.0).
+
+  Newtonian mechanics has an anomaly that relieves (Uranus, explained by Neptune). Two new anomalies (`em_induction_puzzle`, `ch_substitution`) and three challenger programs (Electrodynamics of Fields, Structural Chemistry, Neogrammarian Linguistics) were added; `em_waves`, `ch_benzene` and `ch_dyestuffs` moved into the challengers' programs. Every problem in a challenger's program rests on its hinge.
+- **Strain (hidden, `ParadigmState.strain_true`):** each open anomaly adds 0.4, growing 0.03 a year to 1.0. An anomaly solved the `deepens` way adds 1.0; one solved the `relieves` way adds nothing. Refutations in the paradigm's programs over 20 years add 0.1 each, up to 1.0.
+  - The player sees a reading, redrawn each year with noise of sd 0.8 × max(0.15, 1 − (Insight + Rigor)/30). It is shown as words relative to the threshold: quiet, murmurs, strained, in crisis.
+- **The foundation:** publishing a hinge opens the challenge, and the lead author is its founder.
+  - If the old paradigm's strain is below the threshold, the founder is taken for a crank: −1.5 log-odds of confidence, −3 Respectability for each author, and a stigma on every chair's stance that fades as the strain catches up.
+  - NPCs don't pick a premature hinge unless they are Courageous. The player can.
+  - If the founding result is refuted before adoption, the challenge collapses and the question reopens.
+- **The campaign:** once a year, each ordinarius in the field scores the challenger: −0.8 + 0.7·ln(1 + sound published findings in the new programs) + 0.3·strain − 0.5·own credit in the old programs (capped at 4) + 1.5·own credit in the new ones − 0.04 per year over 40, ± 0.8 toward their advisor's side, + friendship with the founder / 100, ±0.5 for Courageous or Cautious, plus noise of sd 0.6.
+  - A score of 1.0 or more converts, and converts stay converted. A score of −0.5 or less resists; anything between waits.
+  - A founder who reaches a chair counts as a convert.
+  - The player declares their own stand (a decision when the challenge opens, then the Programs tab) if they teach in the field. Only ordinarii count toward adoption.
+- **Adoption at half the chairs**, followed by the scramble:
+  - open problems of the old programs keep 60% of their importance;
+  - the old programs generate no new minor work, and neither does an unfounded challenger;
+  - devalued apparatus loses levels at every university;
+  - unconverted specialists over 45 in the field lose a quarter of their Erudition.
+  - Payoffs: the founding result's importance ×1.5, +80 prestige to the founder (and their Respectability restored if they were a crank), +30 × (1 − the share converted when they converted) to each convert, and −10 prestige to chairs still resisting.
+- **The dynasty on top:** when one of the player character's students takes up a hinge before it is founded, the player backs them or turns them away. The player is asked once per hinge.
+  - Backing adds 15% of the difficulty to their progress and +10 friendship.
+  - Turning them away goes on the ledger (an act), costs 25 friendship, and keeps them off that hinge while the player lives. A quarter of students (half if Courageous) go on anyway, at a further cost in friendship.
+- **UI:** a paradigm table on the Programs tab (status, your reading of the strain, chairs converted, your stand), with a detail pane listing every chair's stance and a "Declare your stand…" button. Hinges are marked ★ and anomalies ◆ in the problems table, and the current-problem panel warns about cranks.
+- **Headless policies:** each converts once a given share of chairs has (max_research and prodigy_hunter at once, school_builder at 20%, the default at a third, cautious at half). Cautious turns students away from hinges; the others back them.
 
 ### M7: paradigm shifts (draft)
 - **`content/paradigms.yaml`:** id, name, disciplines, programs, hinge problems, successor, and what it devalues (equipment kinds; Erudition of old-school specialists).

@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .content import Content
 from .decisions import resolver_for
 from .model import ActionType, GameState, Position
-from .systems import awareness, collaboration, equipment, research, succession, testing
+from .systems import awareness, collaboration, equipment, paradigms, research, succession, testing
 from .systems.lineage import current_students
 
 
@@ -94,6 +94,14 @@ class PetitionInstitute(_Cmd):
     type: Literal["petition_institute"] = "petition_institute"
 
 
+class DeclareStance(_Cmd):
+    """Take a side on a challenged paradigm (04 "Paradigm shifts"): converts | waits | resists."""
+
+    type: Literal["declare_stance"] = "declare_stance"
+    paradigm_id: str
+    stance: Literal["converts", "waits", "resists"]
+
+
 class InviteCollaborator(_Cmd):
     """Invite a colleague (friendship 20 or more) to join your work on your current problem."""
 
@@ -117,7 +125,7 @@ class Retire(_Cmd):
 Command = Annotated[
     SetAllocation | ResolveDecision | ChooseProblem | PublishFinding | RushPublication
     | AssignStudentProblem | SetAdvisingWeight | Retire | StartReplication | StopReplication
-    | BuyEquipment | PetitionInstitute | InviteCollaborator | EndCollaboration,
+    | BuyEquipment | PetitionInstitute | InviteCollaborator | EndCollaboration | DeclareStance,
     Field(discriminator="type"),
 ]
 
@@ -195,8 +203,9 @@ def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # 
             research.set_current_problem(state, student, cmd.problem_id)
         except ValueError as e:
             raise CommandError(str(e)) from None
-        if cmd.problem_id == player.current_problem_id and player.joined_id is None:
-            collaboration.join(state, student, player)  # your own problem: they work as your hands
+        lead = state.characters.get(player.joined_id or "") or player
+        if cmd.problem_id == player.current_problem_id and lead.current_problem_id == cmd.problem_id:
+            collaboration.join(state, student, lead)  # your problem: they work as your hands (or join your lead's team)
         return
 
     if isinstance(cmd, InviteCollaborator):
@@ -245,6 +254,13 @@ def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # 
     if isinstance(cmd, PetitionInstitute):
         try:
             equipment.petition(state, content, player)
+        except ValueError as e:
+            raise CommandError(str(e)) from None
+        return
+
+    if isinstance(cmd, DeclareStance):
+        try:
+            paradigms.declare(state, content, cmd.paradigm_id, cmd.stance)
         except ValueError as e:
             raise CommandError(str(e)) from None
         return

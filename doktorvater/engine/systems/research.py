@@ -13,7 +13,7 @@ from .. import formulas as F
 from ..content import Content
 from ..decisions import open_decision, register_resolver
 from ..model import Authorship, Character, Decision, DecisionOption, EventHook, Finding, GameState, Position, Problem
-from . import awareness, collaboration, equipment
+from . import awareness, collaboration, equipment, paradigms
 from .problems import attemptable_by, is_open
 
 NOTICE = "notice"
@@ -168,6 +168,7 @@ def publish(state: GameState, content: Content, f: Finding) -> None:
     _resolve_race(state, content, f, p, author_ids)
     _check_milestones(state, content, p.program_id)
     awareness.on_publish(state, content, p.id, author_ids)
+    paradigms.on_publish(state, content, f)
 
 
 def _resolve_race(state: GameState, content: Content, f: Finding, p: Problem, winners: list[str]) -> None:
@@ -287,7 +288,11 @@ def open_choose_problem(state: GameState, content: Content) -> None:
 
 @register_resolver(CHOOSE_PROBLEM)
 def _resolve_choose_problem(state: GameState, content: Content, d: Decision, option_id: str) -> None:
-    set_current_problem(state, state.player, None if option_id == READ_OPTION else option_id)
+    try:
+        set_current_problem(state, state.player, None if option_id == READ_OPTION else option_id)
+    except ValueError as e:  # the world moved since the options were drawn up (apparatus decayed, a rival published)
+        state.add_log(f"{state.player.name} can't take that up after all: {e}.", kind="research",
+                      character_ids=[state.player_character_id])
 
 
 def reading_flag(character_id: str) -> str:
@@ -353,6 +358,8 @@ def _resolve_publish_or_hold(state: GameState, content: Content, d: Decision, op
 def rush(state: GameState, content: Content, c: Character) -> Finding:
     """Publish early (at >= rush_threshold progress) with a Rigor penalty on soundness."""
     r = content.balance.research
+    if c.joined_id is not None:
+        raise ValueError("the lead decides when to publish joint work")
     p = state.problems.get(c.current_problem_id or "")
     if p is None or not is_open(state, p):
         raise ValueError("no open problem to rush")
@@ -372,6 +379,15 @@ def choose_problem_for_npc(
 ) -> None:
     if candidates is None:
         candidates = attemptable_by(state, c.id)
+    hinges = content.challenger_by_hinge()
+    if any(p.id in hinges for p in candidates):  # a premature foundation is a crank's work (04 "Paradigm shifts")
+        candidates = [
+            p for p in candidates
+            if p.id not in hinges or not (
+                ("courageous" not in c.traits and paradigms.premature(state, content, p.id))
+                or (state.player.alive and state.has_flag(paradigms.blocked_flag(c.id, p.id)))
+            )
+        ]
     if not candidates or research_months <= 0:
         return
     weights = []
@@ -382,6 +398,8 @@ def choose_problem_for_npc(
         if p.discipline_id != c.discipline_id:
             w *= F.off_discipline_multiplier(c.stats_true.breadth, content.balance) ** 2 * 0.5
         weights.append(w)
+    if sum(weights) <= 0:  # nothing they could make headway on (e.g. only far-off fields, no Breadth)
+        return
     c.current_problem_id = state.rng.weighted_choice(candidates, weights).id
 
 

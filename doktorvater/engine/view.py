@@ -14,10 +14,12 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict
 
 from . import formulas as F
-from .calendar import GameDate
+from .calendar import TERMS_PER_YEAR, GameDate
 from .content import Content
 from .model import HIDDEN_STATS, STAT_NAMES, ActionType, Decision, GameState, LogEntry, Position
-from .systems import awareness, collaboration, economy, equipment, lineage, problems, programs, research, students, testing
+from .systems import (
+    awareness, collaboration, economy, equipment, lineage, paradigms, problems, programs, research, students, testing,
+)
 from .systems.budget import compute_budget
 from .systems.events import LOOKED_AWAY, SEEN, SHATTERING  # noqa: F401  (decision kinds the UI stages differently)
 
@@ -83,6 +85,7 @@ class PlayerCharacterView(CharacterView):
     replicating_finding_id: str | None
     replication_months_left: float
     team: list["TeamMemberView"] = []  # working on the player's problem (04 "Collaboration")
+    joined_lead: str | None = None  # the name of the lead whose problem the player is working on
 
 
 class TeamMemberView(V):
@@ -233,6 +236,8 @@ class ProblemView(V):
     attemptable: bool  # by the player character, now
     equipment_multiplier: float  # research speed from apparatus at the player's university
     needs_equipment: list[str]  # what the player's university lacks for it, e.g. "Spectroscope 1"
+    founds: str | None = None  # the paradigm this problem would found (04 "Paradigm shifts")
+    anomaly_of: str | None = None  # the paradigm this open anomaly strains
     player_progress: float  # fraction 0..1
     player_months_left: float | None  # research-months at the player's current rate
     rumors: dict[str, float]  # other character id -> fraction of the way, as heard
@@ -266,11 +271,45 @@ class ProgramView(V):
     lineage_stake: float  # 0..1 of everyone's visible contribution
     player_stake: float
     health: str  # young | quiet | progressive | steady | degenerating
+    paradigm: str = ""  # its paradigm's name
+    paradigm_status: str = "reigning"  # reigning | dormant | challenging | adopted | superseded
     built_on_share: float
     refuted_share: float
     known_open: int
     solved_minor: int  # minor results, not listed one by one
     problems: list[ProgramProblemView]
+
+
+class StanceView(V):
+    name: str
+    university: str | None
+    stance: str  # converts | waits | resists
+    lineage: bool
+    founder: bool
+
+
+class ParadigmView(V):
+    """04 "Paradigm shifts": what the player can see of a paradigm. The strain is the player's own reading."""
+
+    id: str
+    name: str
+    disciplines: list[str]
+    status: str  # reigning | dormant | challenging | adopted | superseded
+    challenges: str | None  # the paradigm it would replace (name)
+    challenged_by: str | None  # the paradigm that would replace it (name)
+    strain_label: str | None  # quiet | murmurs | strained | in crisis: the player's reading (only where a challenger exists)
+    hinge: str | None  # the founding question, once the player knows of it (name)
+    hinge_problem_id: str | None
+    founder: str | None
+    founded_year: int | None
+    adopted_year: int | None
+    crank: bool
+    converts: int  # among the field's ordinarii
+    chairs: int
+    stances: list[StanceView]
+    player_stance: str | None
+    can_declare: bool
+    programs: list[str]
 
 
 class StudentView(V):
@@ -347,6 +386,7 @@ class PlayerView(V):
     friendships: dict[str, float]  # other character id -> the player's friendship with them
     vacancies: list[VacancyView]  # chairs the faculties will fill next term
     workshop: WorkshopView | None  # None without a university post
+    paradigms: list[ParadigmView] = []
     students: list[StudentView]
     student_capacity: int
     candidates: list[CandidateView]  # the player's recruitment pool, while open
@@ -423,6 +463,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
         replicating_finding_id=p.replicating_finding_id,
         replication_months_left=round(p.replication_months_left, 2),
         team=_team(state),
+        joined_lead=state.characters[p.joined_id].name if p.joined_id in state.characters else None,
     )
     sb = content.balance.students
     now = state.date.index
@@ -548,6 +589,8 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
 
     scale = content.balance.research.difficulty_scale
     attemptable = {x.id for x in problems.attemptable_by(state, p.id)} if p.alive else set()
+    hinges = content.challenger_by_hinge()
+    anomalies = {a: pd.name for pd in content.paradigms.values() for a in pd.anomalies}
     problem_views = {}
     own_problems = {f.problem_id for f in state.findings.values() if any(a.character_id == p.id for a in f.authors)}
     for pid in sorted(state.problems):
@@ -558,7 +601,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
             continue  # closed minor problems are history nobody needs on screen
         if not pr.closed and not awareness.knows(p, pr):
             continue  # open questions the player hasn't found yet (04 "Finding problems")
-        own = pr.progress_true.get(p.id, 0.0)
+        own = pr.progress_true.get(p.joined_id if p.joined_id and pid == p.current_problem_id else p.id, 0.0)
         months_left = None
         if not pr.closed and p.alive:
             rate = research.expected_progress_per_month(state, content, p, pr)
@@ -579,6 +622,8 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
             attemptable=pid in attemptable,
             equipment_multiplier=1.0 if pr.closed else round(equipment.multiplier(state, content, p.university_id, pr.program_id), 3),
             needs_equipment=[] if pr.closed else [f"{content.equipment[k].name} {lvl}" for k, lvl in equipment.lacking(state, p, pr).items()],
+            founds=hinges[pid].name if pid in hinges else None,
+            anomaly_of=anomalies.get(pid),
             player_progress=round(own / pr.difficulty, 4),
             player_months_left=months_left,
             rumors={cid: v for cid, v in sorted(pr.progress_rumor.items()) if cid != p.id and cid in characters},
@@ -633,6 +678,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
         findings=findings,
         friendships=friendships,
         workshop=_workshop(state, content),
+        paradigms=_paradigms(state, content, {e.character_id for e in tree}),
         vacancies=[
             VacancyView(
                 id=vac.id, university_id=vac.university_id, university_name=state.universities[vac.university_id].name,
@@ -703,6 +749,49 @@ def _workshop(state: GameState, content: Content) -> WorkshopView | None:
     )
 
 
+def _paradigms(state: GameState, content: Content, lineage_ids: set[str]) -> list[ParadigmView]:
+    out = []
+    pl = state.player
+    for pid in sorted(content.paradigms):
+        pd = content.paradigms[pid]
+        ps = state.paradigms.get(pid)
+        if ps is None:
+            continue
+        challenger = paradigms.challenger_of(content, pid)
+        threshold = challenger.threshold if challenger else 1.0
+        hp = state.problems.get(pd.hinge or "")
+        hinge_known = hp is not None and (hp.closed or awareness.knows(pl, hp))
+        share = (0, 0)
+        if pd.challenges and ps.status == "challenging":
+            _, n, chairs = paradigms.converted_share(state, pd, ps)
+            share = (n, chairs)
+        stances = []
+        for cid, st in sorted(ps.stances.items(), key=lambda kv: (STANCE_ORDER[kv[1]], state.characters[kv[0]].name)):
+            c = state.characters[cid]
+            stances.append(StanceView(
+                name=c.name, university=state.universities[c.university_id].name if c.university_id else None,
+                stance=st, lineage=cid in lineage_ids, founder=cid == ps.founder_id,
+            ))
+        founder = state.characters.get(ps.founder_id or "")
+        out.append(ParadigmView(
+            id=pid, name=pd.name, disciplines=[content.disciplines[d].name for d in pd.disciplines], status=ps.status,
+            challenges=content.paradigms[pd.challenges].name if pd.challenges else None,
+            challenged_by=challenger.name if challenger else None,
+            strain_label=paradigms.strain_label(ps.strain_estimate, threshold) if challenger and ps.status in ("reigning", "adopted") else None,
+            hinge=hp.name if hinge_known else None, hinge_problem_id=hp.id if hinge_known else None,
+            founder=founder.name if founder else None,
+            founded_year=ps.founded_term // TERMS_PER_YEAR if ps.founded_term is not None else None,
+            adopted_year=ps.adopted_term // TERMS_PER_YEAR if ps.adopted_term is not None else None,
+            crank=ps.crank, converts=share[0], chairs=share[1], stances=stances,
+            player_stance=ps.stances.get(pl.id), can_declare=paradigms.can_declare(state, content, pd),
+            programs=[content.programs[k].name for k in paradigms.programs_of(content, pid)],
+        ))
+    return out
+
+
+STANCE_ORDER = {"converts": 0, "waits": 1, "resists": 2}
+
+
 def _programs(state: GameState, content: Content, problem_views: dict, characters: dict, lineage_ids: set[str]) -> dict:
     p = state.player
     out = {}
@@ -749,6 +838,8 @@ def _programs(state: GameState, content: Content, problem_views: dict, character
             lineage_stake=round(programs.share(state, prog_id, lineage_ids, pub), 3),
             player_stake=round(programs.share(state, prog_id, {p.id}, pub), 3),
             health=label, built_on_share=built, refuted_share=refuted,
+            paradigm=content.paradigms[prog.paradigm_id].name if prog.paradigm_id in content.paradigms else prog.paradigm_id,
+            paradigm_status=paradigms.status(state, prog.paradigm_id),
             known_open=sum(1 for r in rows if r.status == "open"),
             solved_minor=solved_minor,
             problems=rows,

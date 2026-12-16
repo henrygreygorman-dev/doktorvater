@@ -24,6 +24,7 @@ from .systems import (
     appointments,
     awareness,
     collaboration,
+    paradigms,
     economy,
     equipment,
     events,
@@ -71,7 +72,8 @@ def phase_allocation(ctx: TermContext) -> None:
         ctx.budgets[c.id] = b
         c.correspond_months = round(b.months.get(ActionType.CORRESPOND, 0.0), 3)
         if c.id != state.player_character_id and c.current_problem_id is None:
-            candidates = [p for p in open_now if p.id not in held.get(c.id, ()) and awareness.knows(c, p)]
+            candidates = [p for p in open_now
+                          if p.id not in held.get(c.id, ()) and awareness.knows(c, p) and not equipment.lacking(state, c, p)]
             research.choose_problem_for_npc(state, content, c, b.months[ActionType.RESEARCH], candidates)
 
 
@@ -129,6 +131,7 @@ def phase_aging_and_mortality(ctx: TermContext) -> None:
         institutions.year_end(ctx.state, ctx.content)
         equipment.year_end(ctx.state, ctx.content)
         collaboration.year_end(ctx.state, ctx.content)
+        paradigms.year_end(ctx.state, ctx.content)
         relationships.year_end(ctx.state, ctx.content)
     appointments.open_vacancies(ctx.state, ctx.content)  # the faculty decides next term
 

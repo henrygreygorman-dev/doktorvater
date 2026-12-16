@@ -247,6 +247,7 @@ class EquipmentBalance(C):
     """04 "Equipment and institutes"."""
 
     university_share: float  # of a university's yearly funding put into its apparatus fund
+    min_multiplier: float  # floor on research speed from apparatus (below the period norm, or no university)
     fund_cap_years: float  # the fund holds at most this many years' share
     max_purchases_per_year: int
     wanted_bonus: float  # a university prefers apparatus some open problem needs
@@ -278,6 +279,8 @@ class CollaborationBalance(C):
     npc_team_friendship: float
     npc_team_chance: float  # yearly, per eligible pair of NPC friends in the same program
     npc_hands_chance: float  # yearly, per student of an NPC professor in an experimental field
+    npc_invite_player_chance: float  # yearly, if some friend in the player's field could ask
+    decline_friendship: float  # lost by declining an invitation
 
 
 class AwarenessBalance(C):
@@ -359,6 +362,50 @@ class ExclusionBalance(C):
     conversion_affinity_cost: float  # with family: friendship with Jewish colleagues
 
 
+class ParadigmBalance(C):
+    # strain (hidden): open anomalies, anomalies solved the wrong way, refutations
+    anomaly_open: float  # an anomaly open and unexplained
+    anomaly_per_year: float  # ... growing with the years it stays open
+    anomaly_open_cap: float
+    anomaly_deepened: float  # an anomaly solved, and the solution doesn't fit
+    refutation_weight: float  # per refuted finding in the paradigm's programs, within the window
+    refutation_cap: float
+    refutation_window_years: int
+    estimate_noise: float  # sd of the player's reading of the strain, before Insight and Rigor
+    # the new foundation
+    crank_confidence: float  # log-odds off a hinge result published before the strain is there
+    crank_respectability: float
+    crank_stigma: float  # off every chair's stance score, fading as the strain catches up
+    # the adoption campaign: each chair's yearly score; >= convert converts, <= resist resists
+    stance_base: float
+    evidence_weight: float  # x ln(1 + sound published findings in the new paradigm's programs)
+    strain_weight: float  # x the old paradigm's strain: crisis opens minds
+    stake_weight: float  # x own credit in the old paradigm's programs (capped)
+    stake_cap: float
+    own_new_weight: float  # x own credit in the new paradigm's programs
+    age_weight: float  # per year over 40
+    teacher_pull: float  # toward the advisor's stance (or the advisor's own stake)
+    friend_pull: float  # x friendship with the founder / 100
+    trait_pull: float  # Courageous +, Cautious -
+    stance_noise: float
+    convert_threshold: float
+    resist_threshold: float
+    adoption_share: float  # of the field's ordinarii converted
+    # payoffs and the scramble
+    founder_prestige: float
+    convert_prestige: float  # x (1 - share converted when they converted): early pays
+    resist_prestige: float  # lost by chairs still resisting at adoption
+    hinge_importance_bonus: float  # the founding result's importance, on adoption
+    importance_fall: float  # open problems of a superseded paradigm keep this share of their importance
+    erudition_discount: float  # for unconverted specialists over erudition_age
+    erudition_age: int
+    # the dynasty on top: your student on the new foundation
+    back_progress: float  # share of the hinge's difficulty added when you back them
+    back_friendship: float
+    block_friendship: float  # (negative)
+    block_defy_chance: float  # they go on anyway (doubled if Courageous)
+
+
 class Balance(C):
     stats: StatGenBalance
     aging: AgingBalance
@@ -382,6 +429,7 @@ class Balance(C):
     awareness: AwarenessBalance
     equipment: EquipmentBalance
     collaboration: CollaborationBalance
+    paradigms: ParadigmBalance
     appointments: AppointmentsBalance
     events: EventsBalance
     ideology: IdeologyBalance
@@ -484,6 +532,19 @@ class ProgramDef(C):
 
     def discipline_of(self, p: ProblemDef) -> str:
         return p.discipline or self.discipline_ids[0]
+
+
+class ParadigmDef(C):
+    """A paradigm (04 "Paradigm shifts"). Challengers name the paradigm they'd replace and their hinge problem."""
+
+    id: str
+    name: str
+    disciplines: list[str]
+    anomalies: dict[str, Literal["relieves", "deepens"]] = Field(default_factory=dict)
+    challenges: str | None = None
+    hinge: str | None = None
+    threshold: float = 2.0
+    devalues: dict[str, int] = Field(default_factory=dict)  # equipment kind -> levels lost on adoption
 
 
 class Polity(C):
@@ -691,6 +752,7 @@ class Content(C):
     exclusion_rules: list[ExclusionRule] = []
     equipment: dict[str, EquipmentKind] = {}
     institutes: dict[str, InstituteDef] = {}  # by discipline
+    paradigms: dict[str, ParadigmDef] = {}
     fingerprint: str = ""
 
     DEFAULT_ADJACENCY: ClassVar[float] = 0.05
@@ -709,6 +771,9 @@ class Content(C):
             if year <= y1:
                 return v0 + (v1 - v0) * (year - y0) / (y1 - y0)
         return points[-1][1]
+
+    def challenger_by_hinge(self) -> dict[str, ParadigmDef]:
+        return {p.hinge: p for p in self.paradigms.values() if p.hinge}
 
     def problem_def(self, problem_id: str) -> tuple[ProgramDef, ProblemDef] | None:
         for prog in self.programs.values():
@@ -730,6 +795,22 @@ class Content(C):
                 if d.id in self.disciplines.get(other, d).adjacency and other != d.id:
                     errors.append(f"disciplines {d.id} and {other}: give their adjacency once")
         all_problem_ids: list[str] = [p.id for prog in self.programs.values() for p in prog.problems]
+        if self.paradigms:
+            for prog in self.programs.values():
+                if prog.paradigm_id not in self.paradigms:
+                    errors.append(f"program {prog.id}: unknown paradigm {prog.paradigm_id}")
+            pids = set(all_problem_ids)
+            for pd in self.paradigms.values():
+                errors += [f"paradigm {pd.id}: unknown discipline {d}" for d in pd.disciplines if d not in discs]
+                errors += [f"paradigm {pd.id}: unknown anomaly {a}" for a in pd.anomalies if a not in pids]
+                errors += [f"paradigm {pd.id}: unknown equipment {k}" for k in pd.devalues if k not in self.equipment]
+                if pd.challenges is not None:
+                    if pd.challenges not in self.paradigms or pd.challenges == pd.id:
+                        errors.append(f"paradigm {pd.id}: challenges unknown paradigm {pd.challenges}")
+                    if pd.hinge not in pids:
+                        errors.append(f"paradigm {pd.id}: a challenger needs a hinge problem (got {pd.hinge})")
+                elif pd.hinge is not None:
+                    errors.append(f"paradigm {pd.id}: a hinge needs a paradigm to challenge")
         if len(all_problem_ids) != len(set(all_problem_ids)):
             errors.append("problem ids must be unique across all programs")
         known_problems = set(all_problem_ids)
@@ -887,6 +968,7 @@ def load_raw_content(content_dir: Path = DEFAULT_CONTENT_DIR) -> dict[str, Any]:
         "exclusion_rules": _read_yaml(d / "rules.yaml")["exclusion_rules"],
         "equipment": _index(_read_yaml(d / "equipment.yaml")["kinds"], "equipment kind"),
         "institutes": {i["discipline"]: i for i in _read_yaml(d / "equipment.yaml")["institutes"]},
+        "paradigms": _index(_read_yaml(d / "paradigms.yaml")["paradigms"], "paradigm"),
     }
 
 

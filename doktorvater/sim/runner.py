@@ -11,6 +11,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 
 from doktorvater.engine import CommandError, Content, ResolveDecision, SetAllocation
+from doktorvater.engine.calendar import TERMS_PER_YEAR
 from doktorvater.engine.model import GameState
 from doktorvater.engine.session import Session
 from doktorvater.engine.setup import new_game
@@ -75,6 +76,15 @@ class GameSummary:
     player_institute_petitions: int
     player_institutes_won: int
     gated_problems_solved: int  # problems that need apparatus
+    paradigm_shifts: int  # M7: challengers that won the chairs
+    shift_years: str  # e.g. "structure_theory:1861 field_theory:1874"
+    founded_years: str  # when each challenger was (last) founded
+    crank_foundings: int  # challengers founded before the strain was there (at the end of the game)
+    lineage_founded: int  # challengers founded by the player's lineage
+    player_converts: int  # paradigms the played characters converted to
+    player_resists: int  # paradigms they were still resisting at the end
+    hinge_backed: int
+    hinge_blocked: int
 
 
 def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None = None) -> GameState:
@@ -183,6 +193,18 @@ def summarize(state: GameState, content: Content, policy: Policy) -> GameSummary
         player_institute_petitions=sum(1 for e in state.log if ("petition for a " in e.text or "at the petition of" in e.text) and e.kind in ("petition", "institution")),
         player_institutes_won=sum(1 for e in state.log if "at the petition of" in e.text),
         gated_problems_solved=sum(1 for p in state.problems.values() if p.min_equipment and p.closed),
+        paradigm_shifts=sum(1 for ps in state.paradigms.values() if ps.status == "adopted"),
+        shift_years=" ".join(f"{k}:{ps.adopted_term // TERMS_PER_YEAR}" for k, ps in sorted(state.paradigms.items())
+                             if ps.adopted_term is not None),
+        founded_years=" ".join(f"{k}:{ps.founded_term // TERMS_PER_YEAR}" for k, ps in sorted(state.paradigms.items())
+                               if ps.founded_term is not None),
+        crank_foundings=sum(1 for ps in state.paradigms.values() if ps.crank),
+        lineage_founded=sum(1 for ps in state.paradigms.values() if ps.founder_id in depth),
+        player_converts=sum(1 for ps in state.paradigms.values() if any(ps.stances.get(c) == "converts" or c in ps.converted_at
+                                                                         for c in state.player_history)),
+        player_resists=sum(1 for ps in state.paradigms.values() if any(ps.stances.get(c) == "resists" for c in state.player_history)),
+        hinge_backed=sum(1 for e in state.log if e.kind == "paradigm" and " backs " in e.text),
+        hinge_blocked=sum(1 for e in state.log if e.kind == "paradigm" and ("sets “" in e.text or "without" in e.text)),
     )
 
 

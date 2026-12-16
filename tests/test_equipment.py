@@ -25,14 +25,18 @@ def test_level_cost_rises_with_level(content):
 
 def test_apparatus_speeds_only_the_programs_it_serves(content):
     state = new_game(content, 1)
+    for u in state.universities.values():
+        u.equipment = {}
     uni = state.universities["goettingen"]
-    uni.equipment = {}
     assert EQ.multiplier(state, content, uni.id, "electromagnetism") == 1.0
     uni.equipment = {"galvanic_apparatus": 3}
     k = content.equipment["galvanic_apparatus"]
-    assert EQ.multiplier(state, content, uni.id, "electromagnetism") == pytest.approx(1 + 3 * k.per_level)
+    n = len(state.universities)
+    # judged against the period norm: the mean level across universities
+    assert EQ.multiplier(state, content, uni.id, "electromagnetism") == pytest.approx(1 + k.per_level * (3 - 3 / n))
+    assert EQ.multiplier(state, content, "marburg", "electromagnetism") == pytest.approx(1 - k.per_level * 3 / n)
     assert EQ.multiplier(state, content, uni.id, "comparative_philology") == 1.0
-    assert EQ.multiplier(state, content, None, "electromagnetism") == 1.0
+    assert EQ.multiplier(state, content, None, "electromagnetism") == content.balance.equipment.min_multiplier
 
 
 def test_a_problem_that_needs_apparatus_cannot_be_attempted_without_it(content):

@@ -3,11 +3,12 @@
 import pytest
 
 from doktorvater.engine import (
-    AssignStudentProblem, ChooseProblem, CommandError, EndCollaboration, InviteCollaborator, apply_command, new_game,
-    player_view,
+    AssignStudentProblem, ChooseProblem, CommandError, EndCollaboration, InviteCollaborator, ResolveDecision,
+    apply_command, new_game, player_view,
 )
 from doktorvater.engine.characters import generate_character
-from doktorvater.engine.model import Position
+from doktorvater.engine.decisions import open_decision
+from doktorvater.engine.model import DecisionOption, Position
 from doktorvater.engine.systems import collaboration as CO
 from doktorvater.engine.systems import research, testing
 from doktorvater.engine.systems.awareness import learn
@@ -182,3 +183,59 @@ def test_a_lead_who_did_none_of_the_work_is_still_an_author(content):
     assert [a.work_share for a in f.authors] == [0.0, 1.0]
     CO.apply_split(state, content, f, "generous")
     assert sum(a.credit_share for a in f.authors) == pytest.approx(1.0)
+
+
+def _inviting_friend(state, content, p):
+    lead = _person(state, content, Position.ORDINARIUS)
+    lead.traits.append("possessive")
+    q = next(x for x in state.problems.values()
+             if x.minor and x.discipline_id == p.discipline_id and not x.closed and x.id != p.current_problem_id)
+    lead.current_problem_id = q.id
+    state.relationship(p.id, lead.id).friendship = 60.0
+    return lead, q
+
+
+def test_an_npc_friend_may_invite_the_player(content):
+    state, p, pr = _setup(content)
+    state.relationships = {}  # only our friend can ask
+    lead, q = _inviting_friend(state, content, p)
+    for _ in range(50):
+        CO.maybe_invite_player(state, content)
+        if any(d.kind == CO.COLLAB_INVITE for d in state.pending_decisions):
+            break
+    d = next(d for d in state.pending_decisions if d.kind == CO.COLLAB_INVITE)
+    assert d.payload["lead_id"] == lead.id and "Possessive" in d.prompt
+    apply_command(state, content, ResolveDecision(decision_id=d.id, option_id="accept"))
+    assert p.joined_id == lead.id and p.current_problem_id == q.id and p.id in lead.team_ids
+    # the player's months go into the lead's progress, and the view shows the team's progress
+    research.run_research(state, content, {p.id: 2.0})
+    assert q.progress_true.get(p.id, 0.0) == 0.0 and q.progress_true[lead.id] > 0
+    v = player_view(state, content)
+    assert v.player.joined_lead == lead.name and v.problems[q.id].player_progress > 0
+    with pytest.raises(ValueError, match="lead decides"):
+        research.rush(state, content, p)
+
+
+def test_the_player_learns_the_split_an_npc_lead_chose(content):
+    state, p, pr = _setup(content)
+    lead, q = _inviting_friend(state, content, p)
+    CO.join(state, p, lead)
+    q.team_work[lead.id] = {lead.id: 1.0, p.id: 3.0}
+    f = research.create_finding(state, content, lead, q)
+    CO.apply_split(state, content, f, CO.npc_split(lead))
+    assert f.credit_split == "self_serving"
+    mine = next(a for a in f.authors if a.character_id == p.id)
+    assert mine.credit_share < mine.work_share == 0.75
+    assert any("in their own favour" in d.prompt for d in state.pending_decisions)
+    assert testing.true_share(mine) == 0.75  # posterity knows
+
+
+def test_declining_costs_a_little_friendship(content):
+    state, p, pr = _setup(content)
+    lead, q = _inviting_friend(state, content, p)
+    d = open_decision(state, CO.COLLAB_INVITE, "test",
+                      [DecisionOption(id="accept", label="a"), DecisionOption(id="decline", label="d")],
+                      character_id=p.id, payload={"lead_id": lead.id, "problem_id": q.id})
+    apply_command(state, content, ResolveDecision(decision_id=d.id, option_id="decline"))
+    assert state.relationship(p.id, lead.id).friendship == 60.0 - content.balance.collaboration.decline_friendship
+    assert p.joined_id is None

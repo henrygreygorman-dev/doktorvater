@@ -28,16 +28,28 @@ def available(content: Content, kind: EquipmentKind, year: int) -> bool:
     return kind.earliest_year is None or year >= kind.earliest_year
 
 
+def norm(state: GameState, kind_id: str) -> float:
+    """The period norm for a kind: its mean level across the universities."""
+    unis = state.universities.values()
+    return sum(u.equipment.get(kind_id, 0) for u in unis) / max(1, len(unis))
+
+
 def multiplier(state: GameState, content: Content, university_id: str | None, program_id: str) -> float:
-    """Research speed on a program's problems at a university: 1 + sum of per_level x level."""
+    """Research speed on a program's problems at a university, against the period norm.
+
+    1 + sum of per_level x (level - the mean level across universities), floored. Apparatus separates
+    universities rather than speeding everyone up: an average-equipped university works at 1.0, and the
+    norm rises as everyone buys, so falling behind costs speed.
+    """
     if university_id is None:
-        return 1.0
+        return content.balance.equipment.min_multiplier
     uni = state.universities[university_id]
-    return 1.0 + sum(
-        k.per_level * uni.equipment.get(k.id, 0)
+    m = 1.0 + sum(
+        k.per_level * (uni.equipment.get(k.id, 0) - norm(state, k.id))
         for k in content.equipment.values()
         if program_id in k.programs
     )
+    return max(content.balance.equipment.min_multiplier, m)
 
 
 def lacking(state: GameState, c: Character, p: Problem) -> dict[str, int]:

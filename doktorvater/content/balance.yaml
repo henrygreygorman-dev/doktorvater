@@ -245,9 +245,12 @@ collaboration:                     # 04 "Collaboration"
   npc_team_friendship: 40
   npc_team_chance: 0.1
   npc_hands_chance: 0.25
+  npc_invite_player_chance: 0.25   # yearly, if a friend (friendship >= 20) works in your field
+  decline_friendship: 3
 
 equipment:                         # 04 "Equipment and institutes"; kinds and institutes in equipment.yaml
   university_share: 0.06           # of yearly funding into the apparatus fund (upkeep first, then purchases)
+  min_multiplier: 0.7              # research x (1 + per_level x (level - mean level across universities)), floored
   fund_cap_years: 4                # the fund holds at most four years' share
   max_purchases_per_year: 2
   wanted_bonus: 3                  # preference for apparatus that an open problem needs
@@ -321,3 +324,47 @@ default_allocation:               # advising time goes to research while you hav
   cultivate: 0.05
   correspond: 0.05
   administration: 0.05
+
+# Paradigm shifts (04 "Paradigm shifts", 08 M7; content in paradigms.yaml).
+paradigms:
+  # strain (hidden): what doesn't fit
+  anomaly_open: 0.4
+  anomaly_per_year: 0.03
+  anomaly_open_cap: 1.0
+  anomaly_deepened: 1.0
+  refutation_weight: 0.1
+  refutation_cap: 1.0
+  refutation_window_years: 20
+  estimate_noise: 0.8              # sd x max(0.15, 1 - (Insight + Rigor) / 30)
+  # too early: a crank
+  crank_confidence: -1.5
+  crank_respectability: 3
+  crank_stigma: 1.5
+  # each chair's yearly stance score
+  stance_base: -0.8
+  evidence_weight: 0.7             # x ln(1 + sound published findings in the new programs)
+  strain_weight: 0.3
+  stake_weight: 0.5                # x own credit in the old programs, capped
+  stake_cap: 4
+  own_new_weight: 1.5
+  age_weight: 0.04                 # per year over 40: new ideas win as opponents die off
+  teacher_pull: 0.8
+  friend_pull: 1.0                 # x friendship with the founder / 100 (rivals push away)
+  trait_pull: 0.5
+  stance_noise: 0.6
+  convert_threshold: 1.0
+  resist_threshold: -0.5
+  adoption_share: 0.5
+  # payoffs and the scramble
+  founder_prestige: 80
+  convert_prestige: 30
+  resist_prestige: 10
+  hinge_importance_bonus: 1.5
+  importance_fall: 0.6
+  erudition_discount: 0.25
+  erudition_age: 45
+  # your student on the new foundation
+  back_progress: 0.15
+  back_friendship: 10
+  block_friendship: -25
+  block_defy_chance: 0.25

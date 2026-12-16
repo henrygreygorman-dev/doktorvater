@@ -8,11 +8,13 @@ explore the balance space (docs/08, "Balance testing").
 from __future__ import annotations
 
 from doktorvater.engine.commands import (
+    DeclareStance,
     AssignStudentProblem, BuyEquipment, Command, InviteCollaborator, PetitionInstitute, PublishFinding, Retire,
     SetAdvisingWeight, StartReplication,
 )
 from doktorvater.engine.model import ActionType, Decision
-from doktorvater.engine.systems.collaboration import CREDIT_SPLIT
+from doktorvater.engine.systems.collaboration import COLLAB_INVITE, CREDIT_SPLIT
+from doktorvater.engine.systems.paradigms import HINGE_STUDENT, STANCE
 from doktorvater.engine.systems.research import CHOOSE_PROBLEM, PUBLISH_OR_HOLD, READ_OPTION
 from doktorvater.engine.systems.appointments import ACCEPT, APPOINTMENT, CALL, STAY_OUT
 from doktorvater.engine.systems.events import EVENT, SEEN, SHATTERING
@@ -75,6 +77,12 @@ class Policy:
             return "hold" if self.hold_terms > 0 else "publish"
         if decision.kind == CREDIT_SPLIT:
             return self.credit_split
+        if decision.kind == COLLAB_INVITE:
+            return "accept" if self.accept_invitations else "decline"
+        if decision.kind == STANCE:
+            return "converts" if self.convert_at is not None and self.convert_at <= 0 else "waits"
+        if decision.kind == HINGE_STUDENT:
+            return "back" if self.back_students else "block"
         if decision.kind == RECRUIT:
             return self.recruit(view, decision)
         if decision.kind == SUCCESSION:
@@ -148,11 +156,26 @@ class Policy:
             out.append(Retire())
         out.extend(self.workshop(view))
         out.extend(self.collaborate(view))
+        out.extend(self.paradigms(view))
         return out
 
     credit_split = "contribution"  # generous | contribution | self_serving
+    accept_invitations = True  # join an NPC friend's work when asked
+    convert_at: float | None = 0.34  # convert once this share of chairs has (None: never)
+    back_students = True  # back a student who takes up a paradigm's founding question
     use_hands = False  # set students to work on the player's own problem
     invite_friends = False  # once a year, invite the friendliest colleague in the field onto the player's problem
+
+    def paradigms(self, view: PlayerView) -> list[Command]:  # type: ignore[valid-type]
+        """Once a year: convert when enough of the field has."""
+        if self.convert_at is None or view.date.term != 0:
+            return []
+        return [
+            DeclareStance(paradigm_id=pv.id, stance="converts")
+            for pv in view.paradigms
+            if pv.can_declare and pv.player_stance != "converts" and pv.chairs
+            and pv.converts / pv.chairs >= self.convert_at
+        ]
 
     def collaborate(self, view: PlayerView) -> list[Command]:  # type: ignore[valid-type]
         pid = view.player.current_problem_id
@@ -226,6 +249,8 @@ class MaxResearch(Policy):
     allocation = {A.RESEARCH: 0.9, A.READ: 0.1}
     credit_split = "self_serving"
     use_hands = True
+    accept_invitations = False
+    convert_at = 0.0
     invite_friends = True
     max_students = 1
 
@@ -237,6 +262,7 @@ class SchoolBuilder(Policy):
     petition_min_chance = 0.4
     credit_split = "generous"
     invite_friends = True
+    convert_at = 0.2
     max_students = 8
     lobby_with_name = True
 
@@ -249,6 +275,8 @@ class Cautious(Policy):
     hold_terms = 2
     max_students = 2
     replicate_every = 6
+    convert_at = 0.5
+    back_students = False
 
 
 class ProdigyHunter(Policy):
@@ -257,6 +285,7 @@ class ProdigyHunter(Policy):
     invest_reserve = 4000.0
     max_students = 3
     min_signal = 12.0
+    convert_at = 0.0
 
     def commands(self, view: PlayerView) -> list[Command]:  # type: ignore[valid-type]
         """Focus advising on the student who looks most gifted."""

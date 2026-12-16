@@ -22,6 +22,7 @@ from doktorvater.engine import (
     AssignStudentProblem,
     ChooseProblem,
     CommandError,
+    DeclareStance,
     PublishFinding,
     ResolveDecision,
     RushPublication,
@@ -152,6 +153,8 @@ class DoktorvaterApp(App):
     #lineage { height: 1fr; }
     #literature-buttons { height: auto; }
     #literature { height: 1fr; }
+    #paradigms { height: auto; max-height: 9; }
+    #paradigm-buttons { height: auto; }
     #programs { height: auto; max-height: 12; }
     #program-detail-box { height: 1fr; border-top: solid ; }
     """
@@ -190,6 +193,9 @@ class DoktorvaterApp(App):
                     yield Label("Open problems — select a row to work on it (progress on others is kept):")
                     yield DataTable(id="problems", cursor_type="row", zebra_stripes=True)
                 with TabPane("Programs", id="tab-programs"):
+                    yield DataTable(id="paradigms", cursor_type="row", zebra_stripes=True)
+                    with Horizontal(id="paradigm-buttons"):
+                        yield Button("Declare your stand…", id="stance")
                     yield DataTable(id="programs", cursor_type="row", zebra_stripes=True)
                     with VerticalScroll(id="program-detail-box"):
                         yield Static(id="program-detail")
@@ -238,6 +244,9 @@ class DoktorvaterApp(App):
     def on_mount(self) -> None:
         self.query_one("#problems", DataTable).add_columns(
             "Problem", "Importance≈", "Months left", "Yours", "Others", "Discipline", "Program", "Difficulty"
+        )
+        self.query_one("#paradigms", DataTable).add_columns(
+            "Paradigm", "Fields", "Status", "Strain (your reading)", "Chairs converted", "Your stand"
         )
         self.query_one("#programs", DataTable).add_columns(
             "Program", "Fields", "Published", "Milestones", "Lineage stake", "Yours", "Health", "Known open"
@@ -288,6 +297,7 @@ class DoktorvaterApp(App):
         self._append_log(v)
         if full:
             self._fill_problems(v)
+            self._fill_paradigms(v)
             self._fill_programs(v)
             self._fill_findings(v)
             self._fill_students(v)
@@ -299,7 +309,7 @@ class DoktorvaterApp(App):
 
     def _can_rush(self, v: PlayerView) -> bool:
         pid = v.player.current_problem_id
-        if not pid or v.game_over:
+        if not pid or v.game_over or v.player.joined_lead:
             return False
         return v.problems[pid].player_progress >= self.session.content.balance.research.rush_threshold
 
@@ -308,7 +318,7 @@ class DoktorvaterApp(App):
         for e in v.log[self._log_seen:]:
             style = {
                 "publication": "green", "scooped": "bold red", "death": "bright_magenta", "milestone": "bold cyan",
-                "refutation": "red", "replication": "yellow", "institution": "blue", "discovery": "cyan",
+                "refutation": "red", "replication": "yellow", "institution": "blue", "discovery": "cyan", "paradigm": "magenta",
             }.get(e.kind, "")
             log.write(Text(f"{render.term_label(e.term_index)}  {e.text}", style=style))
         self._log_seen = len(v.log)
@@ -322,6 +332,10 @@ class DoktorvaterApp(App):
             others = ", ".join(f"{v.characters[c].name.split()[-1]} {f:.0%}" for c, f in p.rumors.items())
             marker = "▶ " if p.id == v.player.current_problem_id else ""
             name = Text(marker + p.name)
+            if p.founds:
+                name.append(f"  ★ founds {p.founds}", style="magenta")
+            elif p.anomaly_of and not p.closed:
+                name.append("  ◆ anomaly", style="magenta")
             if p.needs_equipment:
                 name = Text(f"{p.name}  [needs {', '.join(p.needs_equipment)}]", style="dim")
             table.add_row(
@@ -357,6 +371,52 @@ class DoktorvaterApp(App):
             table.move_cursor(row=min(row, len(v.programs) - 1))
         self._show_program(v, self._selected_program())
 
+    def _fill_paradigms(self, v: PlayerView) -> None:
+        table = self.query_one("#paradigms", DataTable)
+        row = table.cursor_row
+        table.clear()
+        order = {"challenging": 0, "reigning": 1, "adopted": 1, "dormant": 2, "superseded": 3}
+        shown = [pv for pv in v.paradigms if pv.status != "dormant" or pv.hinge]
+        for pv in sorted(shown, key=lambda x: (order[x.status], x.name)):
+            table.add_row(
+                pv.name,
+                ", ".join(d[:4] for d in pv.disciplines),
+                render.paradigm_status_text(pv),
+                render.strain_text(pv.strain_label),
+                f"{pv.converts}/{pv.chairs}" if pv.status == "challenging" else "",
+                Text(pv.player_stance or "", style=render.STANCE_STYLE.get(pv.player_stance or "", "")),
+                key=pv.id,
+            )
+        if shown:
+            table.move_cursor(row=min(row, len(shown) - 1))
+        self.query_one("#stance", Button).disabled = not any(pv.can_declare for pv in v.paradigms)
+
+    def _show_paradigm(self, v: PlayerView, paradigm_id: str | None) -> None:
+        pv = next((x for x in v.paradigms if x.id == paradigm_id), None)
+        if pv is not None:
+            self.query_one("#program-detail", Static).update(render.paradigm_detail(v, pv))
+
+    def _offer_stance(self) -> None:
+        v = self.view_
+        open_ = [pv for pv in v.paradigms if pv.can_declare]
+        if not open_:
+            return
+        table = self.query_one("#paradigms", DataTable)
+        sel = table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value if table.row_count else None
+        pv = next((x for x in open_ if x.id == sel), open_[0])
+        prompt = (f"{pv.name} challenges {pv.challenges}: {pv.converts} of {pv.chairs} chairs have converted. "
+                  f"Your stand now: {pv.player_stance or 'undeclared'}. Early converts are paid when it wins; those "
+                  f"still resisting then lose standing; your students in chairs lean your way. (Esc to cancel)")
+        options = [DecisionOption(id="converts", label=f"Convert to {pv.name}"),
+                   DecisionOption(id="waits", label="Wait and see"),
+                   DecisionOption(id="resists", label=f"Defend {pv.challenges}")]
+
+        def done(choice: str | None) -> None:
+            if choice in ("converts", "waits", "resists"):
+                self._command(DeclareStance(paradigm_id=pv.id, stance=choice))
+
+        self.push_screen(ChoiceScreen(prompt, options, cancellable=True), done)
+
     def _selected_program(self) -> str | None:
         table = self.query_one("#programs", DataTable)
         if table.row_count == 0:
@@ -370,6 +430,8 @@ class DoktorvaterApp(App):
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
         if event.data_table.id == "programs" and event.row_key is not None:
             self._show_program(self.view_, event.row_key.value)
+        elif event.data_table.id == "paradigms" and event.row_key is not None:
+            self._show_paradigm(self.view_, event.row_key.value)
 
     def _fill_findings(self, v: PlayerView) -> None:
         table = self.query_one("#findings", DataTable)
@@ -768,6 +830,8 @@ class DoktorvaterApp(App):
             return
         if event.button.id == "equipment":
             self._offer_equipment()
+        if event.button.id == "stance":
+            self._offer_stance()
             return
         if event.button.id == "institute":
             self._offer_petition()

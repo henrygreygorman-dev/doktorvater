@@ -1,0 +1,73 @@
+# Paradigms and their shifts (04 "Paradigm shifts", 08 M7).
+#
+# Every program in programs.yaml names its paradigm. A paradigm here has:
+#   disciplines  whose chair holders take sides when it is challenged
+#   anomalies    problem ids that strain it while open; when solved they either
+#                relieve the strain (explained inside the paradigm: Neptune) or
+#                deepen it (a fact that doesn't fit). The player can't tell which
+#                kind in advance.
+# A challenger also has:
+#   challenges   the paradigm it would replace
+#   hinge        the problem that founds it. Solved while the strain on the old
+#                paradigm is below `threshold`, its author is taken for a crank.
+#   threshold    strain needed for the hinge to be taken seriously
+#   devalues     apparatus the old paradigm depended on: kind -> levels lost at
+#                every university when the challenger is adopted
+# Strain is hidden: the player sees an estimate, sharper with Insight and Rigor.
+# It comes from open anomalies (0.4, growing 0.03 a year to 1.0), anomalies
+# solved the 'deepens' way (1.0) and refutations in the paradigm's programs
+# over 20 years (0.1 each, up to 1.0); see balance.yaml `paradigms`.
+# The challenger's own programs (programs.yaml) have problems that need the hinge.
+
+paradigms:
+  - id: classical_analysis
+    name: Classical analysis
+    disciplines: [mathematics]
+
+  - id: newtonian_mechanics
+    name: Newtonian mechanics
+    disciplines: [mathematics, physics]
+    anomalies: {cm_uranus_anomaly: relieves}   # Neptune, 1846: explained inside the paradigm
+
+  - id: action_at_a_distance
+    name: Action at a distance
+    disciplines: [physics]
+    anomalies: {em_induction_puzzle: deepens}
+
+  - id: field_theory
+    name: Field theory
+    disciplines: [physics]
+    challenges: action_at_a_distance
+    hinge: em_field_theory
+    threshold: 1.1
+    devalues: {}
+
+  - id: dualism
+    name: Electrochemical dualism
+    disciplines: [chemistry]
+    anomalies: {ch_substitution: deepens}       # Dumas, 1834: chlorine takes hydrogen's place
+
+  - id: structure_theory
+    name: Type and structure theory
+    disciplines: [chemistry]
+    challenges: dualism
+    hinge: ch_valence
+    threshold: 1.0
+    devalues: {galvanic_apparatus: 1}           # electrochemistry loses its place in chemistry
+
+  - id: historical_linguistics
+    name: The older comparative school
+    disciplines: [philology]
+    anomalies: {ph_exceptions: deepens}
+
+  - id: neogrammarian
+    name: The Neogrammarian school
+    disciplines: [philology]
+    challenges: historical_linguistics
+    hinge: ph_exceptionless
+    threshold: 1.0                              # needs ph_exceptions solved: rarely early
+    devalues: {}
+
+  - id: altertumswissenschaft
+    name: Altertumswissenschaft
+    disciplines: [philology]

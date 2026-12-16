@@ -2,8 +2,10 @@
 #
 # Equipment belongs to a university. Each kind serves particular programs:
 # research on their problems at that university is multiplied by
-# 1 + per_level x level. Levels cost money, cost x cost_growth ^ level: each
-# level dearer than the last, so rich universities pull ahead and poor ones plateau,
+# 1 + per_level x (level - the mean level of that kind across universities):
+# apparatus is judged against the period norm. Levels cost money,
+# cost x cost_growth ^ level: each level dearer than the last, so rich
+# universities pull ahead and poor ones plateau,
 # and upkeep is due every year: first from the university's budget and any
 # institute's, then from the professors of the kind's disciplines there.
 # Unpaid equipment decays. Some problems need a minimum level (programs.yaml

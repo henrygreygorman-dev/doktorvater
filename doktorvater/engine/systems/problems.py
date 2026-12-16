@@ -37,6 +37,9 @@ def instantiate_programs(state: GameState, content: Content) -> None:
                 is_anomaly=p.is_anomaly,
                 min_equipment=dict(p.min_equipment),
             )
+    from .paradigms import seed
+
+    seed(state, content)
 
 
 def requirements_met(state: GameState, problem: Problem) -> bool:
@@ -128,6 +131,12 @@ def generate_minor_problem(state: GameState, content: Content, prog: ProgramDef,
     return problem
 
 
+def program_active(state: GameState, content: Content, program_id: str) -> bool:
+    from .paradigms import program_active as active
+
+    return active(state, content, program_id)
+
+
 def ensure_minimum_problems(state: GameState, content: Content) -> None:
     """Procedurally top up each discipline so there is always work.
 
@@ -135,7 +144,8 @@ def ensure_minimum_problems(state: GameState, content: Content) -> None:
     """
     minimum = content.balance.problems.open_min_per_discipline
     for disc_id in sorted(content.disciplines):
-        programs = [content.programs[k] for k in sorted(content.programs) if disc_id in content.programs[k].discipline_ids]
+        programs = [content.programs[k] for k in sorted(content.programs)
+                    if disc_id in content.programs[k].discipline_ids and program_active(state, content, k)]
         if not programs:
             continue
         missing = minimum - sum(1 for p in open_problems(state, disc_id) if p.minor)

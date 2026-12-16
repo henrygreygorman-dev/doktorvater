@@ -68,11 +68,11 @@
     - {id: em_absolute_units, name: Absolute measurement of magnetic intensity, difficulty: 5, importance: 6, type: method, requires: [em_needle_deflection], min_equipment: {magnetic_observatory: 1}}
     - {id: em_terrestrial, name: A general theory of terrestrial magnetism, difficulty: 7, importance: 6, requires: [em_absolute_units]}
     - {id: em_induction, name: Induction of currents by moving magnets, difficulty: 6, importance: 9, requires: [em_force_law]}
+    - {id: em_induction_puzzle, name: "Lines of force: induction across empty space", difficulty: 7, importance: 7, requires: [em_induction], earliest_year: 1845, is_anomaly: true}
     - {id: em_telegraph, name: An electromagnetic telegraph, difficulty: 5, importance: 4, type: instrument, requires: [em_induction]}
     - {id: em_unit_ratio, name: The ratio of electrostatic and electromagnetic units, difficulty: 6, importance: 8, requires: [em_absolute_units, em_force_law]}
     - {id: em_conservation, name: The conservation of force, difficulty: 9, importance: 10, requires: [em_induction], earliest_year: 1840}
     - {id: em_field_theory, name: A field theory of electromagnetic action, difficulty: 11, importance: 10, requires: [em_induction, em_conservation], earliest_year: 1855}
-    - {id: em_waves, name: Electromagnetic waves produced and detected, difficulty: 10, importance: 10, requires: [em_field_theory, em_unit_ratio], earliest_year: 1880, min_equipment: {galvanic_apparatus: 4}}
 
 - id: analytic_chemistry
   name: Analytic and Organic Chemistry
@@ -86,13 +86,12 @@
     - {id: ch_atomic_weights, name: Exact atomic weights of the common elements, difficulty: 7, importance: 7, type: corpus}
     - {id: ch_isomerism, name: "Isomerism: same composition, different substances", difficulty: 5, importance: 7, requires: [ch_combustion]}
     - {id: ch_radicals, name: The theory of compound radicals, difficulty: 6, importance: 6, requires: [ch_isomerism]}
+    - {id: ch_substitution, name: "Chlorine in hydrogen's place: the substitution anomaly", difficulty: 6, importance: 7, requires: [ch_radicals], earliest_year: 1834, is_anomaly: true}
     - {id: ch_organic_synthesis, name: An organic substance from inorganic matter, difficulty: 5, importance: 7, requires: [ch_combustion], earliest_year: 1825}
     - {id: ch_plant_nutrition, name: The mineral nutrition of plants, difficulty: 6, importance: 6, requires: [ch_combustion], earliest_year: 1835}
     - {id: ch_valence, name: Valence and the structure of carbon compounds, difficulty: 8, importance: 9, requires: [ch_radicals], earliest_year: 1850}
     - {id: ch_spectral, name: Spectral analysis of the elements, difficulty: 7, importance: 9, requires: [ch_atomic_weights], earliest_year: 1855, min_equipment: {spectroscope: 1}}
-    - {id: ch_benzene, name: The structure of benzene, difficulty: 8, importance: 8, requires: [ch_valence]}
     - {id: ch_periodic, name: A periodic system of the elements, difficulty: 9, importance: 10, requires: [ch_atomic_weights, ch_valence], earliest_year: 1860}
-    - {id: ch_dyestuffs, name: Synthetic dyestuffs, difficulty: 6, importance: 5, type: method, requires: [ch_benzene]}
 
 - id: comparative_philology
   name: Comparative Philology
@@ -129,3 +128,42 @@
     - {id: tc_chronicles, name: An edition of the medieval German chronicles, difficulty: 10, importance: 6, type: corpus, requires: [tc_palaeography]}
     - {id: tc_inscriptions, name: A corpus of Latin inscriptions, difficulty: 12, importance: 8, type: corpus, earliest_year: 1850, min_equipment: {manuscript_collections: 2}}
     - {id: tc_roman_history, name: Roman history from the sources, difficulty: 9, importance: 7, requires: [tc_inscriptions]}
+
+# --- challengers' programs (paradigms.yaml): their problems need the hinge -----
+
+- id: electrodynamics
+  name: Electrodynamics of Fields
+  discipline_ids: [physics]
+  paradigm_id: field_theory
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
+  minor_topics: [the stresses in the field, a dielectric, the energy of a current, a resonator, the propagation of an electric disturbance, a magnetic medium]
+  problems:
+    - {id: em_light_theory, name: The electromagnetic theory of light, difficulty: 9, importance: 9, requires: [em_field_theory], earliest_year: 1860}
+    - {id: em_waves, name: Electromagnetic waves produced and detected, difficulty: 10, importance: 10, requires: [em_field_theory, em_unit_ratio], earliest_year: 1880, min_equipment: {galvanic_apparatus: 4}}
+    - {id: em_energy_flow, name: The flow of energy in the field, difficulty: 8, importance: 7, requires: [em_field_theory], earliest_year: 1880}
+    - {id: em_cathode, name: The nature of cathode rays, difficulty: 8, importance: 8, requires: [em_field_theory], earliest_year: 1890}
+    - {id: em_moving_bodies, name: The electrodynamics of moving bodies, difficulty: 11, importance: 10, requires: [em_light_theory], earliest_year: 1895}
+
+- id: structural_chemistry
+  name: Structural Chemistry
+  discipline_ids: [chemistry]
+  paradigm_id: structure_theory
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
+  minor_topics: [the constitution of an acid, an aromatic compound, a homologous series, the isomers of a hydrocarbon, a condensation, an azo dye]
+  problems:
+    - {id: ch_benzene, name: The structure of benzene, difficulty: 8, importance: 8, requires: [ch_valence]}
+    - {id: ch_dyestuffs, name: Synthetic dyestuffs, difficulty: 6, importance: 5, type: method, requires: [ch_benzene]}
+    - {id: ch_stereo, name: "The tetrahedral carbon atom: chemistry in space", difficulty: 8, importance: 8, requires: [ch_valence], earliest_year: 1874}
+    - {id: ch_sugars, name: The constitution of the sugars, difficulty: 9, importance: 7, requires: [ch_stereo], earliest_year: 1885}
+
+- id: neogrammarian_linguistics
+  name: Neogrammarian Linguistics
+  discipline_ids: [philology]
+  paradigm_id: neogrammarian
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
+  minor_topics: [analogy in a declension, a sound law in a dialect, the accent of a Germanic word, a vowel gradation, the phonetics of a living dialect]
+  problems:
+    - {id: ph_phonetics, name: Phonetics as the foundation of grammar, difficulty: 6, importance: 6, requires: [ph_exceptionless], earliest_year: 1876}
+    - {id: ph_analogy, name: Analogy as a force in the change of language, difficulty: 7, importance: 7, requires: [ph_exceptionless], earliest_year: 1878}
+    - {id: ph_vowel_system, name: The primitive vowel system of Indo-European, difficulty: 8, importance: 9, requires: [ph_exceptionless], earliest_year: 1879}
+    - {id: ph_principles, name: Principles of the history of language, difficulty: 9, importance: 8, requires: [ph_analogy], earliest_year: 1880}

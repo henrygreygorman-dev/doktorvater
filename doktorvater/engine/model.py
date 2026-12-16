@@ -249,6 +249,7 @@ class Problem(Model):
     is_anomaly: bool = False
     min_equipment: dict[str, int] = Field(default_factory=dict)  # kind -> level needed at the researcher's university
     team_work: dict[str, dict[str, float]] = Field(default_factory=dict)  # lead id -> contributor id -> progress
+    opened_year: int | None = None  # first year it was open (anomalies strain more the longer they stay open)
     closed: bool = False
     finding_id: str | None = None  # the published finding that closed it
 
@@ -341,6 +342,26 @@ class ProgramState(Model):
     minor_problems_generated: int = 0
 
 
+ParadigmStatus = Literal["reigning", "dormant", "challenging", "adopted", "superseded"]
+Stance = Literal["converts", "waits", "resists"]
+
+
+class ParadigmState(Model):
+    """Where a paradigm stands (04 "Paradigm shifts"). Strain is hidden; the player sees an estimate."""
+
+    id: str
+    status: ParadigmStatus
+    strain_true: float = 0.0  # hidden
+    strain_estimate: float | None = None  # the player's reading, redrawn yearly
+    hinge_finding_id: str | None = None
+    founder_id: str | None = None
+    founded_term: int | None = None
+    crank: bool = False  # founded before the strain was there
+    stances: dict[str, Stance] = Field(default_factory=dict)  # chair holders (and the player)
+    converted_at: dict[str, float] = Field(default_factory=dict)  # id -> share of chairs converted when they did
+    adopted_term: int | None = None
+
+
 class GameOver(Model):
     reason: Literal["time", "extinction"]
     term_index: int
@@ -360,6 +381,7 @@ class GameState(Model):
     characters: dict[str, Character] = Field(default_factory=dict)
     universities: dict[str, University] = Field(default_factory=dict)
     programs: dict[str, ProgramState] = Field(default_factory=dict)
+    paradigms: dict[str, ParadigmState] = Field(default_factory=dict)
     problems: dict[str, Problem] = Field(default_factory=dict)
     findings: dict[str, Finding] = Field(default_factory=dict)
     relationships: dict[str, Relationship] = Field(default_factory=dict)

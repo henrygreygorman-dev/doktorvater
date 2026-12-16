@@ -106,12 +106,20 @@ def current_problem_text(view: PlayerView) -> Text:
         return t
     pr = view.problems[p.current_problem_id]
     t.append(pr.name, style="bold")
+    if p.joined_lead:
+        t.append(f"  (working on {p.joined_lead}'s problem: they lead and divide the credit)", style="cyan")
     t.append(f"\n{pr.program_name} · {pr.discipline_id} · {pr.type} · importance ≈ {pr.importance_estimate:.1f}\n")
     t.append(f"{bar(pr.player_progress, 30)} {pr.player_progress:.0%}")
     if pr.needs_equipment:
         t.append(f"\nYour university lacks {', '.join(pr.needs_equipment)}: no progress here.", style="bold red")
     elif pr.equipment_multiplier > 1.0:
-        t.append(f"\nApparatus here: research ×{pr.equipment_multiplier:.2f}", style="dim")
+        t.append(f"\nApparatus here: research ×{pr.equipment_multiplier:.2f}, ahead of the period's norm", style="dim")
+    elif pr.equipment_multiplier < 1.0:
+        t.append(f"\nApparatus here: research ×{pr.equipment_multiplier:.2f}, behind the period's norm", style="yellow")
+    if pr.founds:
+        t.append(f"\nThis would found {pr.founds}. Too early, and you'll be taken for a crank.", style="magenta")
+    elif pr.anomaly_of:
+        t.append(f"\nAn anomaly for {pr.anomaly_of}: solving it may save the paradigm, or sink it.", style="magenta")
     if pr.player_months_left is not None:
         t.append(f"   ~{max(0.0, pr.player_months_left):.0f} research-months to go")
     if p.team:
@@ -328,3 +336,66 @@ def universities_header(v: PlayerView) -> str:
                 + (f" — you backed {', '.join(backed)}" if backed else "")
             )
     return "\n".join(lines)
+
+
+# --- paradigms (04 "Paradigm shifts") ---------------------------------------------------------
+
+STANCE_STYLE = {"converts": "green", "waits": "", "resists": "red"}
+STRAIN_STYLE = {"quiet": "dim", "murmurs": "", "strained": "yellow", "in crisis": "bold red"}
+
+
+def paradigm_status_text(pv) -> Text:
+    if pv.status == "challenging":
+        return Text(f"challenging since {pv.founded_year}" + (" (crank?)" if pv.crank else ""), style="magenta")
+    if pv.status == "adopted":
+        return Text(f"won the chairs {pv.adopted_year}", style="green")
+    if pv.status == "superseded":
+        return Text("superseded", style="dim")
+    if pv.status == "dormant":
+        return Text("not yet founded", style="dim")
+    return Text("reigning")
+
+
+def strain_text(label: str | None) -> Text:
+    return Text(label or "", style=STRAIN_STYLE.get(label or "", ""))
+
+
+def paradigm_detail(v: PlayerView, pv) -> Text:
+    t = Text()
+    t.append(f"{pv.name}", style="bold")
+    t.append(f"  ({', '.join(pv.disciplines)})\n")
+    t.append("Status: ")
+    t.append_text(paradigm_status_text(pv))
+    t.append("\n")
+    if pv.programs:
+        t.append(f"Programs: {', '.join(pv.programs)}\n", style="dim")
+    if pv.challenged_by and pv.strain_label:
+        t.append("Strain, as you read it: ")
+        t.append_text(strain_text(pv.strain_label))
+        t.append(f". {pv.challenged_by} waits in the wings. Anomalies left open, anomalies solved the wrong way and "
+                 "refutations strain a paradigm; Insight and Rigor sharpen your reading. Found the challenger before "
+                 "the strain is real and you'll be taken for a crank.\n", style="")
+    if pv.challenges:
+        if pv.hinge:
+            t.append(f"Its founding question: “{pv.hinge}”.\n")
+        elif pv.status == "dormant":
+            t.append("Its founding question is not known to you yet.\n", style="dim")
+        if pv.founder:
+            t.append(f"Founded by {pv.founder} in {pv.founded_year}" + (", to cries of crankery" if pv.crank else "") + ".\n")
+    if pv.status == "challenging":
+        t.append(f"\nThe campaign: {pv.converts} of {pv.chairs} ordinarii in the field have converted; it wins at half. "
+                 "Each chair weighs the evidence, its own stake in the old programs, age, its teacher's side and "
+                 "its feelings about the founder, every year. Your students in chairs lean your way.\n")
+        t.append("Your stand: ")
+        t.append(pv.player_stance or ("no say (not teaching in the field)" if not pv.can_declare else "undeclared"),
+                 style=STANCE_STYLE.get(pv.player_stance or "", "dim"))
+        t.append("\n")
+        for s in pv.stances:
+            t.append(f"  {s.stance:<9}", style=STANCE_STYLE.get(s.stance, ""))
+            t.append(f" {s.name}" + (f", {s.university}" if s.university else ""))
+            if s.founder:
+                t.append("  (founder)", style="magenta")
+            if s.lineage:
+                t.append("  (your lineage)", style="cyan")
+            t.append("\n")
+    return t

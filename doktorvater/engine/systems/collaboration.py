@@ -21,6 +21,7 @@ from ..decisions import open_decision, register_resolver
 from ..model import Character, Decision, DecisionOption, Finding, GameState, Position, Problem
 
 CREDIT_SPLIT = "credit_split"
+COLLAB_INVITE = "collab_invite"  # an NPC asks the player to join their work
 SPLITS = ("generous", "contribution", "self_serving")
 
 
@@ -163,6 +164,7 @@ def apply_split(state: GameState, content: Content, f: Finding, how: str) -> Non
     for a in f.authors:
         a.credit_share = round(shares[a.character_id], 4)
     f.credit_split = how
+    _tell_player(state, f, lead, how)
     if how == "contribution":
         return
     for a in f.authors[1:]:
@@ -186,6 +188,26 @@ def apply_split(state: GameState, content: Content, f: Finding, how: str) -> Non
     what = "puts the junior names first" if how == "generous" else "takes the lion's share of the credit"
     state.add_log(f"On “{state.problems[f.problem_id].name}”, {lead.name} {what} (with {names}).",
                   kind="collaboration", character_ids=[a.character_id for a in f.authors])
+
+
+def _tell_player(state: GameState, f: Finding, lead: Character, how: str) -> None:
+    """The player on someone else's byline learns what they were given."""
+    pid = state.player_character_id
+    if lead.id == pid:
+        return
+    mine = next((a for a in f.authors if a.character_id == pid), None)
+    if mine is None:
+        return
+    what = {"generous": "generously, putting the junior names first",
+            "contribution": "by contribution",
+            "self_serving": "in their own favour"}[how]
+    did = f" You did {mine.work_share:.0%} of the work." if mine.work_share is not None else ""
+    open_decision(
+        state, "notice",
+        f"{lead.name} has finished your joint work on “{state.problems[f.problem_id].name}” and divides the credit "
+        f"{what}: you are credited with {mine.credit_share:.0%}.{did}",
+        [DecisionOption(id="ok", label="Noted")], character_id=pid,
+    )
 
 
 def npc_split(lead: Character) -> str:
@@ -340,3 +362,80 @@ def year_end(state: GameState, content: Content) -> None:
                 free.discard(other.id)
                 free.discard(lead.id)
                 break
+    maybe_invite_player(state, content)
+
+
+# --- an NPC asks the player -------------------------------------------------------------
+
+
+def maybe_invite_player(state: GameState, content: Content) -> None:
+    """Yearly: perhaps a friend working in the player's field asks the player to join their work."""
+    from .awareness import knows, published_programs
+    from .equipment import lacking
+    from .relationships import friendship
+
+    cb = content.balance.collaboration
+    pl = state.player
+    if (not pl.alive or pl.position in (Position.NONE, Position.STUDENT, Position.EMERITUS) or pl.joined_id
+            or any(d.kind == COLLAB_INVITE for d in state.pending_decisions)):
+        return
+    if not state.rng.bernoulli(cb.npc_invite_player_chance):
+        return
+    mine = published_programs(state, pl)
+    cands, weights = [], []
+    for c in state.living_characters():
+        if c.id == pl.id or c.position in (Position.NONE, Position.STUDENT, Position.EMERITUS) or c.joined_id:
+            continue
+        p = state.problems.get(c.current_problem_id or "")
+        if p is None or p.closed or not knows(c, p) or lacking(state, pl, p) or p.id == pl.current_problem_id:
+            continue
+        if p.discipline_id != pl.discipline_id and p.program_id not in mine:
+            continue
+        f = friendship(state, pl.id, c.id)
+        if f < cb.invite_friendship_min:
+            continue
+        cands.append(c)
+        weights.append(f)
+    if not cands:
+        return
+    lead = state.rng.weighted_choice(cands, weights)
+    p = state.problems[lead.current_problem_id]  # type: ignore[index]
+    where = state.universities[lead.university_id].name if lead.university_id else "outside the universities"
+    by_letter = "" if lead.university_id == pl.university_id else " You would work by letter, at reduced efficiency."
+    known = [t for t in lead.traits if t in ("generous", "possessive", "vain")]
+    temper = f" They are known as {', '.join(content.traits[t].name for t in known)}." if known else ""
+    open_decision(
+        state, COLLAB_INVITE,
+        f"{lead.name} ({lead.position.value} at {where}) asks you to join their work on “{p.name}” "
+        f"({content.programs[p.program_id].name}, importance ≈ {p.importance_estimate:.1f}). Your research months would "
+        f"go into their progress; they lead, and they will divide the credit when it is done.{temper}{by_letter} "
+        "Your own problem waits (your progress on it is kept), and anyone working with you is released.",
+        [DecisionOption(id="accept", label=f"Join {lead.name}"), DecisionOption(id="decline", label="Decline politely")],
+        character_id=pl.id, payload={"lead_id": lead.id, "problem_id": p.id},
+    )
+
+
+@register_resolver(COLLAB_INVITE)
+def _resolve_invite(state: GameState, content: Content, d: Decision, option_id: str) -> None:
+    from .awareness import learn
+    from .research import set_current_problem
+
+    pl = state.player
+    lead = state.characters.get(d.payload["lead_id"])
+    p = state.problems.get(d.payload["problem_id"])
+    if option_id != "accept":
+        if lead is not None:
+            rel = state.relationship(pl.id, lead.id)
+            rel.friendship = max(-100.0, rel.friendship - content.balance.collaboration.decline_friendship)
+        return
+    if lead is None or p is None or not lead.alive or p.closed or lead.current_problem_id != p.id or lead.joined_id:
+        state.add_log("The invitation has lapsed: the work has moved on.", kind="collaboration", character_ids=[pl.id])
+        return
+    learn(state, pl, p, "invitation")
+    try:
+        set_current_problem(state, pl, p.id)
+    except ValueError as e:  # e.g. your university's apparatus fell into disrepair meanwhile
+        state.add_log(f"You can't join {lead.name}'s work after all: {e}.", kind="collaboration", character_ids=[pl.id])
+        return
+    join(state, pl, lead)
+    state.add_log(f"{pl.name} joins {lead.name}'s work on “{p.name}”.", kind="collaboration", character_ids=[pl.id, lead.id])
