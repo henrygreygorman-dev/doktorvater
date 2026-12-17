@@ -12,8 +12,8 @@ from pathlib import Path
 
 from .commands import Command, apply_command
 from .content import Content, load_content
-from .model import GameState
-from .save import load_game, save_game
+from .model import GameState, LogEntry
+from .save import load_game, save_game, to_json
 from .setup import new_game
 from .turn import advance_term
 from .view import PlayerView, player_view
@@ -44,6 +44,9 @@ class Session:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         save_game(self._state, path)
 
+    def save_json(self) -> str:
+        return to_json(self._state)
+
     @property
     def content(self) -> Content:
         return self._content
@@ -53,6 +56,18 @@ class Session:
 
     def command(self, cmd: Command) -> None:  # type: ignore[valid-type]
         apply_command(self._state, self._content, cmd)
+
+    def log_since(self, n: int) -> list[LogEntry]:
+        """Log entries from index ``n`` on (the log is player-visible; cheaper than a full view)."""
+        return [e.model_copy() for e in self._state.log[n:]]
+
+    @property
+    def date_label(self) -> str:
+        return str(self._state.date)
+
+    @property
+    def game_over(self) -> str | None:
+        return self._state.game_over.reason if self._state.game_over else None
 
     @property
     def can_advance(self) -> bool:

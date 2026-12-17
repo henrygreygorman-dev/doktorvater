@@ -29,7 +29,7 @@ Add to this list as decisions come up during implementation. When something is d
 - **Family.** There is no marriage in the MVP; the family part of household need is a function of age alone.
 
 ## Presentation
-- Final UI technology (Textual → web?).
+- Final UI technology. *Decided for now:* a browser page (`doktorvater/web`) running the Python engine unchanged with Pyodide in a worker, plain HTML/JS with no build step; the Textual UI stays for now. Pyodide comes from a CDN, so the first start needs the internet; vendor it if offline play matters. A TypeScript port of the engine would be faster and smaller but would split the engine from the headless sim. Retire the terminal UI once the browser version has been played enough.
 - Art direction (lanterns were for the other game).
 - How to show the genealogy so a century-long lineage stays readable.
 

@@ -6,7 +6,7 @@ Think *Crusader Kings*, except the dynasty is a chain of advisors and students, 
 
 You play one scholar at a time, starting with a mathematician at Göttingen in 1810. You split their limited working life among research, teaching, advising and politics, choose which students to take on, and decide what to publish. When your scholar retires or dies, you carry on as one of their students. The game ends in 1914, or earlier if your lineage dies out.
 
-> **Status:** an early, playable prototype with a terminal interface. Expect rough balance and plain screens. See [docs/progress.md](docs/progress.md) for what's built.
+> **Status:** an early, playable prototype that runs in your browser (or in a terminal). Expect rough balance. See [docs/progress.md](docs/progress.md) for what's built.
 
 ## Install and run
 
@@ -34,24 +34,32 @@ You need [uv](https://docs.astral.sh/uv/), which installs the right Python (3.12
    uv sync
    ```
 
-3. **Play:**
+3. **Play in your browser:**
 
    ```sh
-   uv run python -m doktorvater.ui
+   uv run python -m doktorvater.web
    ```
 
-Use a terminal of at least 140 × 40 characters with a Unicode font. On Windows, use Windows Terminal; the old console window is cramped and may draw it badly. Saves go to `saves/quicksave.json`.
+   This starts a small local server and opens the game in your browser at http://127.0.0.1:8765. Leave the terminal open while you play; `Ctrl+C` stops it. The game itself runs inside the page (Python in WebAssembly, via [Pyodide](https://pyodide.org)), so the first start needs an internet connection to fetch it (about 10 MB); after that it's cached.
+
+   Saves stay in that browser: it autosaves, **Save** and **Load** use one slot, and **Game ▾** saves to and loads from files.
+
+   **Or in a terminal:** `uv run python -m doktorvater.ui`. Use a terminal of at least 140 × 40 characters with a Unicode font (on Windows, Windows Terminal). Terminal saves go to `saves/quicksave.json`; the two versions' save files are the same format.
 
 ### Controls
+
+In the browser, hover over almost anything for an explanation, click a person's name to see what you know of them, and click a column header to sort.
 
 | Key | Action |
 |---|---|
 | `n` | Next term |
-| `a` | Auto-advance; it stops by itself when something needs you (`Esc` stops it sooner) |
+| `a` | Auto-advance; it stops by itself when something needs you (`a` or `Esc` stops it sooner) |
 | `s` / `l` | Save / load |
-| `r` | Retire (from age 60, if an heir is willing) |
-| `q` | Quit |
+| `r` | Retire, from age 60 if an heir is willing (terminal; in the browser, the **Retire…** button) |
+| `q` | Quit (terminal) |
 | Mouse, `Tab`, arrows, `Enter` | Switch tabs, select rows, press buttons |
+
+To put the browser version on a website (GitHub Pages, say), `uv run python -m doktorvater.web --build site` writes a static folder you can upload as is.
 
 ## The goal
 

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doktorvater</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">Doktorvater</div>
+  <div id="date" class="date">—</div>
+  <div class="controls">
+    <button id="btn-next" data-act="next" data-tip="Play one term. Shortcut: N">Next term</button>
+    <button id="btn-auto" data-act="auto" data-tip="Play on until something needs you. Shortcut: A (Esc stops)">Auto-advance</button>
+    <span class="sep"></span>
+    <button data-act="save" data-tip="Save to this browser. Shortcut: S">Save</button>
+    <button data-act="load" data-tip="Load your last save in this browser. Shortcut: L">Load</button>
+    <button id="btn-log" data-act="toggle-log" data-tip="Show or hide the chronicle, for more room">Chronicle</button>
+    <button data-act="game-menu" data-tip="New game, or save to and load from a file">Game ▾</button>
+  </div>
+</header>
+
+<main id="layout">
+  <aside id="character" class="panel"></aside>
+
+  <section id="center">
+    <nav id="tabs"></nav>
+    <div id="tab-body" class="panel"></div>
+  </section>
+
+  <aside id="logpanel" class="panel">
+    <div class="log-head">
+      <strong>Chronicle</strong>
+      <input id="log-filter" type="search" placeholder="filter…" data-tip="Show only entries containing this text">
+      <label data-tip="Hide routine entries"><input id="log-notable" type="checkbox"> notable</label>
+    </div>
+    <div id="log"></div>
+  </aside>
+</main>
+
+<div id="modal-root"></div>
+<div id="drawer-root"></div>
+<div id="tooltip" role="tooltip"></div>
+<div id="toasts"></div>
+<input id="file-input" type="file" accept=".json,application/json" hidden>
+
+<div id="boot">
+  <div class="boot-box">
+    <h1>Doktorvater</h1>
+    <p class="sub">A dynastic simulation of academic lineages, 1810–1914</p>
+    <p id="boot-status">Starting…</p>
+    <div id="boot-actions"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
