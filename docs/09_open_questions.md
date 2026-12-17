@@ -152,3 +152,29 @@ Add to this list as decisions come up during implementation. When something is d
   - **The lineage founds a paradigm** in 3–7 of 30 shifts per policy. school_builder backs its students on hinges about once a game; cautious turns them away about once a game.
   - Null's low numbers are early founder deaths (seed noise), not a regression.
   - The run predates the fix that counts a founder in a chair as a convert, so adoptions may be slightly late.
+
+## Paradigm variance (decided after M7)
+
+- **Each run draws a hidden temper per challenger:** the threshold (lognormal, sd 0.35), the chairs' conservatism (normal, sd 0.6, off every stance score) and the founding question's difficulty (lognormal, sd 0.3). Evidence weight fell to 0.55, stake rose to 0.6, age to 0.05.
+- **The player's reading stays worded against the nominal threshold,** so "in crisis" can still mean a crank's welcome in a stubborn field. Should Rigor reveal the field's temper, too?
+- **A variance read** (24 games, before M8): among games that reached the 1850s, structure theory was founded 1853–1891 and field theory 1858–1891; adoptions ranged 1859–1898; the Neogrammarians failed to win the chairs by 1914 in 2 of 19 games, and the order changes (field theory sometimes last). **Crank foundings rose to about a third** (21 in 57); the founders are mostly the player and Courageous NPCs. Keep an eye on it: a third may make "crank" too ordinary.
+
+## M8 decisions (provisional)
+
+- **Editor's desk volume** (resolves the question above): only the player's students and grand-students, rivals, founding questions and anomalies surface, at most 3 a term; the rest are accepted routinely. A big school can still fill the desk.
+- **The player's own papers go into their own journal unrefereed.** Historically common; it may want a reputational risk.
+- **Sitting on a paper goes on the ledger only if the author loses priority meanwhile** (harm to a named person). Being noticed costs Respectability and friendship. Using early sight to scoop is not modelled beyond the editor hearing more of who works on what.
+- **A referee's check uses the editor's own Rigor** (the player's true Rigor). A caught paper returns to its author at 70% of the work; nothing is printed.
+- **Journals are per field, not per paradigm.** An editor's leaning is their stance as a chair (or "waits"); an editor outside the electorate never leans. Founding a journal isn't modelled.
+- **The Annalen der Physik takes physics only;** with chemistry it took nearly all chemistry papers from the Annalen der Chemie. Journals sharing a field compete only by reputation, so the leader tends to stay ahead (Mathematische Annalen overtaking Crelle around 1880 happens sometimes).
+- **One academy per person,** seats scaled down (6, 5, 4, 4, 3), half filled at the start, one election a year per academy. The player can be a member from the start if eminent enough.
+- **Favoritism** is choosing the lineage over a candidate whose *true* work (posterity's measure) is a quarter better. It goes on a list the Reckoning shows; it isn't a ledger entry (the ledger is for harm to people). Should passing over a better candidate count as harm?
+- **Prize questions** never name a founding question (to keep paradigm timing out of academies' hands) and pick from the most important open named problems. Entries are essays by anyone 40% of the way; the work isn't published by winning.
+- **The Nobel** weighs visible work (importance estimate × confidence) over the whole career in the field, not a single discovery. "Passed over" is the living candidate posterity would have chosen, if their true work is 1.5 × the laureate's; it's revealed at the Reckoning.
+- **Not yet:** editors outside the four fields, conferences, grant committees, textbooks, founding a journal, hiring commissions as an office, priority disputes decided by editors.
+- **First M8 read** (10 games per policy, medians; M7 in brackets):
+  - **Nothing inflated:** true lineage score school_builder 267 (266), prodigy_hunter 200 (224), cautious 155 (157), max_research 103 (220; only 4 of 10 reach 1914, seed noise), null 39 (27). About 1,500–1,550 published findings a game; 4% are printed privately after rejections everywhere.
+  - **Offices get used:** the played characters edit a journal for 25–50 years a game (school_builder 37, cautious 52); max_research declines 3–4 offers. The desk surfaces 12–30 submissions a game, about one every three years: probably too few to feel like a desk, too many for a chore. Played characters are elected to an academy 3–4 times.
+  - **The lineage takes a large share of honors:** school_builder wins 13 of 42 prize questions and 10 of 28 Nobel Prizes (6–16), with 34 academicians; prodigy_hunter and cautious about 7 Nobels each. This tracks the lineage's share of the field (school_builder holds 20 chairs at the end) more than favoritism (median 0–0.5 recorded favors). It's the same question as lineage size (M5 read): the player's school becomes most of German science. Real dynasties (the Göttingen and Leipzig schools) were large but not this dominant.
+  - **Paradigm variance holds with offices** (30 games): structure theory founded 1853–1873, adopted 1859–1897; field theory 1858–1879 and 1866–1901; the Neogrammarians 1873–1909 and 1881–1913. About a quarter of foundings are cranks'.
+  - Journal reputations stay between about 30 and 70; the field's leader tends to stay ahead, and famous rejections are rare (0–1 a game).

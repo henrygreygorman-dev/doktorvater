@@ -36,6 +36,7 @@ from doktorvater.engine import (
     PetitionInstitute,
     InviteCollaborator,
     EndCollaboration,
+    ResignEditorship,
 )
 from doktorvater.engine.model import ActionType, Decision, DecisionOption
 from doktorvater.engine.view import LOOKED_AWAY, SEEN, SHATTERING, PlayerView
@@ -157,6 +158,9 @@ class DoktorvaterApp(App):
     #paradigm-buttons { height: auto; }
     #programs { height: auto; max-height: 12; }
     #program-detail-box { height: 1fr; border-top: solid ; }
+    #journals { height: auto; max-height: 13; }
+    #office-buttons { height: auto; }
+    #offices-detail-box { height: 1fr; border-top: solid ; }
     """
 
     BINDINGS = [
@@ -237,6 +241,13 @@ class DoktorvaterApp(App):
                 with TabPane("Universities", id="tab-universities"):
                     yield Static(id="universities-header")
                     yield DataTable(id="universities", cursor_type="row", zebra_stripes=True)
+                with TabPane("Offices", id="tab-offices"):
+                    yield Static(id="offices-header")
+                    with Horizontal(id="office-buttons"):
+                        yield Button("Give up an editorship…", id="resign")
+                    yield DataTable(id="journals", cursor_type="row", zebra_stripes=True)
+                    with VerticalScroll(id="offices-detail-box"):
+                        yield Static(id="offices-detail")
                 with TabPane("Log", id="tab-log"):
                     yield RichLog(id="log", wrap=True, markup=False)
         yield Footer()
@@ -262,10 +273,13 @@ class DoktorvaterApp(App):
             "Scholar", "Lived", "Position", "University", "Discipline", "Affinity", "Prestige", "Contribution≈"
         )
         self.query_one("#literature", DataTable).add_columns(
-            "Status", "Finding", "Authors", "Published", "Confidence", "Importance≈", "Tested", "Rests on", "Discipline"
+            "Status", "Finding", "Authors", "Published", "Venue", "Confidence", "Importance≈", "Tested", "Rests on", "Discipline"
         )
         self.query_one("#colleagues", DataTable).add_columns(
             "Name", "Age", "Position", "University", "Discipline", "Prestige", "Friendship", "Ideology", "Insight≈", "Rigor≈", "Traits"
+        )
+        self.query_one("#journals", DataTable).add_columns(
+            "Journal", "Fields", "Since", "Editor", "Reputation", "Printed", "Leaning"
         )
         self.query_one("#universities", DataTable).add_columns(
             "University", "Discipline", "Prestige", "Chairs", "Vacant", "Holders"
@@ -306,6 +320,7 @@ class DoktorvaterApp(App):
             self.query_one("#reckoning", Static).update(render.reckoning_text(v))
             self._fill_colleagues(v)
             self._fill_universities(v)
+            self._fill_offices(v)
 
     def _can_rush(self, v: PlayerView) -> bool:
         pid = v.player.current_problem_id
@@ -319,6 +334,7 @@ class DoktorvaterApp(App):
             style = {
                 "publication": "green", "scooped": "bold red", "death": "bright_magenta", "milestone": "bold cyan",
                 "refutation": "red", "replication": "yellow", "institution": "blue", "discovery": "cyan", "paradigm": "magenta",
+                "office": "bright_blue",
             }.get(e.kind, "")
             log.write(Text(f"{render.term_label(e.term_index)}  {e.text}", style=style))
         self._log_seen = len(v.log)
@@ -336,6 +352,8 @@ class DoktorvaterApp(App):
                 name.append(f"  ★ founds {p.founds}", style="magenta")
             elif p.anomaly_of and not p.closed:
                 name.append("  ◆ anomaly", style="magenta")
+            if p.prize and not p.closed:
+                name.append("  § prize", style="yellow")
             if p.needs_equipment:
                 name = Text(f"{p.name}  [needs {', '.join(p.needs_equipment)}]", style="dim")
             table.add_row(
@@ -438,7 +456,8 @@ class DoktorvaterApp(App):
         table.clear()
         mine = [f for f in v.findings.values() if v.player.id in f.authors]
         for f in sorted(mine, key=lambda f: -f.completed_term):
-            status = "HELD" if f.held else "scooped" if f.scooped else "REFUTED" if f.refuted else "published"
+            status = ("HELD" if f.held else "in press" if f.in_press else "withdrawn" if f.withdrawn
+                      else "scooped" if f.scooped else "REFUTED" if f.refuted else "published")
             if f.rushed:
                 status += " (rushed)"
             rivals = ""
@@ -544,6 +563,7 @@ class DoktorvaterApp(App):
                 f.problem_name,
                 ", ".join(n.split()[-1] for n in f.author_names),
                 render.term_label(f.published_term or 0),
+                render.venue_text(f.venue),
                 Text(f"{f.confidence:.0%}", style=conf_style),
                 f"{f.importance_estimate:.2f}",
                 render.tested_text(f),
@@ -551,6 +571,42 @@ class DoktorvaterApp(App):
                 f.discipline_id,
                 key=f.id,
             )
+
+    def _fill_offices(self, v: PlayerView) -> None:
+        o = v.offices
+        if o is None:
+            return
+        self.query_one("#offices-header", Static).update(render.offices_header(v))
+        self.query_one("#resign", Button).disabled = not any(j.player_editor for j in o.journals) or v.game_over is not None
+        table = self.query_one("#journals", DataTable)
+        table.clear()
+        for j in o.journals:
+            editor = Text(j.editor or "—", style="bold cyan" if j.player_editor else "")
+            table.add_row(
+                Text(j.name, style="bold") if j.player_editor else j.name,
+                ", ".join(d[:4] for d in j.disciplines),
+                str(j.founded),
+                editor,
+                f"{j.reputation:.0f}",
+                str(j.printed),
+                Text(j.leaning or "", style="magenta"),
+                key=j.id,
+            )
+        self.query_one("#offices-detail", Static).update(render.offices_detail(v))
+
+    def _offer_resign(self) -> None:
+        o = self.view_.offices
+        mine = [j for j in (o.journals if o else []) if j.player_editor]
+        if not mine:
+            return
+        options = [DecisionOption(id=j.id, label=f"Give up the {j.name}") for j in mine]
+
+        def done(choice: str | None) -> None:
+            if choice:
+                self._command(ResignEditorship(journal_id=choice))
+
+        self.push_screen(ChoiceScreen("Give up which editorship? The next best-placed colleague takes it. (Esc to cancel)",
+                                      options, cancellable=True), done)
 
     def _offer_replication(self, finding_id: str) -> None:
         v = self.view_
@@ -832,6 +888,9 @@ class DoktorvaterApp(App):
             self._offer_equipment()
         if event.button.id == "stance":
             self._offer_stance()
+            return
+        if event.button.id == "resign":
+            self._offer_resign()
             return
         if event.button.id == "institute":
             self._offer_petition()

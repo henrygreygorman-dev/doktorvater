@@ -133,12 +133,26 @@ def _credit_teachers(state: GameState, content: Content, author: Character, pres
 
 
 def publish(state: GameState, content: Content, f: Finding) -> None:
-    """Publish a held finding: priority, prestige, and closing the problem."""
+    """Send a finished finding out (08 M8): a journal prints it now, or it waits in press or on an editor's desk."""
+    from . import offices
+
+    p = state.problems[f.problem_id]
+    if p.closed or f.scooped or f.in_press:
+        raise ValueError(f"finding {f.id} can no longer be published")
+    collaboration.settle_pending_split(state, content, f)
+    if offices.submit(state, content, f):
+        print_finding(state, content, f)
+
+
+def print_finding(state: GameState, content: Content, f: Finding) -> None:
+    """The finding appears: priority, prestige (marked by the venue), and closing the problem."""
+    from . import offices
+
     p = state.problems[f.problem_id]
     if p.closed or f.scooped:
-        raise ValueError(f"finding {f.id} can no longer be published")
+        raise ValueError(f"finding {f.id} can no longer be printed")
     pb = content.balance.prestige
-    collaboration.settle_pending_split(state, content, f)
+    venue = offices.venue_effects(state, content, f)
     f.held = False
     f.hold_until_term = None
     f.published_term = state.date.index
@@ -150,17 +164,19 @@ def publish(state: GameState, content: Content, f: Finding) -> None:
 
     for a in f.authors:
         author = state.characters[a.character_id]
-        author.prestige += f.importance_estimate * a.credit_share * pb.publish_author_multiplier
+        author.prestige += f.importance_estimate * a.credit_share * pb.publish_author_multiplier * venue
         if author.university_id is not None:
             uni = state.universities[author.university_id]
             uni.prestige_by_discipline[p.discipline_id] = (
                 uni.prestige_by_discipline.get(p.discipline_id, 0.0)
                 + f.importance_estimate * a.credit_share * pb.publish_university_multiplier
             )
-        _credit_teachers(state, content, author, f.importance_estimate * a.credit_share * pb.publish_author_multiplier)
+        _credit_teachers(state, content, author, f.importance_estimate * a.credit_share * pb.publish_author_multiplier * venue)
     author_ids = [a.character_id for a in f.authors]
+    where = (f" in the {content.journals[f.venue_id].name}" if f.venue_kind == "journal" and f.venue_id in content.journals
+             else " privately, turned down everywhere" if f.venue_kind == "private" else "")
     state.add_log(
-        f"{_names(state, f)} published “{p.name}”.",
+        f"{_names(state, f)} published “{p.name}”{where}.",
         kind="publication",
         character_ids=author_ids,
     )
@@ -169,6 +185,7 @@ def publish(state: GameState, content: Content, f: Finding) -> None:
     _check_milestones(state, content, p.program_id)
     awareness.on_publish(state, content, p.id, author_ids)
     paradigms.on_publish(state, content, f)
+    offices.on_print(state, content, f)
 
 
 def _resolve_race(state: GameState, content: Content, f: Finding, p: Problem, winners: list[str]) -> None:
@@ -176,11 +193,15 @@ def _resolve_race(state: GameState, content: Content, f: Finding, p: Problem, wi
     near_tie = content.balance.research.near_tie_threshold * p.difficulty
     player_id = state.player_character_id
 
+    from . import offices
+
     for other in sorted(state.findings.values(), key=lambda x: x.id):
-        if other.problem_id != p.id or not other.held or other.id == f.id:
+        if other.problem_id != p.id or not (other.held or other.in_press) or other.id == f.id:
             continue
         other.held = False
         other.scooped = True
+        if other.in_press:
+            offices.on_scooped(state, other)
         losers = [a.character_id for a in other.authors]
         for lid in losers:
             for wid in winners:
@@ -189,7 +210,7 @@ def _resolve_race(state: GameState, content: Content, f: Finding, p: Problem, wi
                     rel.friendship = max(-100.0, rel.friendship - 20.0)
                     rel.history.append(f"scooped on {p.name} ({state.date.year})")
         state.add_log(
-            f"{_names(state, other)} had a result on “{p.name}” in hand and lost priority.",
+            f"{_names(state, other)} had a result on “{p.name}” in hand (or in press) and lost priority.",
             kind="scooped",
             character_ids=losers,
         )
@@ -390,6 +411,9 @@ def choose_problem_for_npc(
         ]
     if not candidates or research_months <= 0:
         return
+    from .offices import prize_for
+
+    pull = content.balance.offices.prize_pull
     weights = []
     for p in candidates:
         rate = expected_progress_per_month(state, content, c, p) * research_months  # per term
@@ -397,6 +421,8 @@ def choose_problem_for_npc(
         w = max(p.importance_estimate, 0.05) / (1.0 + terms / 6.0)
         if p.discipline_id != c.discipline_id:
             w *= F.off_discipline_multiplier(c.stats_true.breadth, content.balance) ** 2 * 0.5
+        if not p.minor and prize_for(state, p.id) is not None:
+            w *= pull  # a prize question pulls effort (03 "Academies and prizes")
         weights.append(w)
     if sum(weights) <= 0:  # nothing they could make headway on (e.g. only far-off fields, no Breadth)
         return
@@ -490,6 +516,7 @@ def update_rumors(state: GameState, content: Content) -> None:
     write less, or mislead. Someone you heard of before but not this term keeps
     their last (stale) estimate.
     """
+    from .offices import editor_disciplines
     from .relationships import friendship
 
     cb = content.balance.correspondence
@@ -498,6 +525,8 @@ def update_rumors(state: GameState, content: Content) -> None:
     pl = state.player
     letters = pl.correspond_months if pl.alive else 0.0
     sharpen = (1.0 + cb.noise_reduction_per_month * letters) ** 0.5
+    edits = editor_disciplines(state, content, pl.id) if pl.alive else set()  # the editor sees the field's work early
+    edit_bonus = content.balance.offices.editor_hear_bonus
     for pid in sorted(state.problems):
         p = state.problems[pid]
         if p.closed:
@@ -514,6 +543,8 @@ def update_rumors(state: GameState, content: Content) -> None:
                 chance = cb.base_hear_chance + cb.hear_per_month * letters
                 if f >= rb.friend_threshold:
                     chance += cb.friend_hear_bonus
+                if p.discipline_id in edits:
+                    chance += edit_bonus
             if state.rng.bernoulli(min(1.0, chance)):
                 # Hearing who is working on what is also how you hear of the question itself (in your own field).
                 if p.discipline_id == pl.discipline_id:

@@ -136,6 +136,19 @@ Once a challenge opens, every chair holder in the field converts, waits or resis
 
 Declare your own stand on the **Programs** tab. And when your own student takes up the question that would overturn your life's work, you must decide whether to back them.
 
+Each game, each field has its own temper: how much strain it bears, and how stubborn its chairs are. A revolution may come early, late or not before 1914.
+
+### Offices
+
+Eminence brings power over other people's work:
+
+- **Journals.** Every result goes to the best journal in its field that will take it. A good venue adds prestige and belief, and counts for more in a paradigm fight. Editors favor friends and their own side, and they sometimes sit on papers.
+- **Editing.** When an editorship falls vacant and you're among the best placed, it's offered to you; if you decline, the offer tells you who gets it instead. It costs a month a term. Your desk shows the notable submissions: your students', your rivals', and anything bearing on a paradigm. Accept them, send them to a referee, turn them down, or let them lie, though people notice.
+- **Academies** elect members by vote. As a member you vote too, and you judge **prize questions** (§ in the problems table): an academy names an open problem, and a solution before the deadline wins.
+- **The Nobel Prize** begins in 1901, in physics and chemistry. Professors nominate, and so may you.
+
+Favoring your own school over better work may work, but colleagues may notice, and posterity keeps the list. The **Offices** tab shows the journals, academies, prizes and laureates.
+
 ### History
 
 The 19th century happens to you: the Göttingen Seven, 1848, the wars of 1866 and 1870, the Kulturkampf, the Althoff system, and the exclusion of women and Jewish scholars from academic careers. Events ask you to sign, petition, appoint, endorse or keep silent.

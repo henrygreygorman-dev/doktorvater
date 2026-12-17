@@ -1,0 +1,54 @@
+# Academies (03 "Academies and prizes", 08 M8). Members are elected by the members, one
+# seat a year at most. Membership is an honor and an office: a vote on new members, and a
+# say on prize questions. Academies pose prize questions (Preisfragen) on real open problems.
+#
+# university: members there get a local advantage in elections (null: none of ours).
+# seats: the scaled-down membership (the real classes were larger). One academy per person.
+# excludes_women: true throughout the period (the first women were elected after 1945).
+# prize_money in marks; prizes are posed every few years (balance.offices.prize_interval).
+
+academies:
+  - id: berlin_academy
+    name: Prussian Academy of Sciences
+    city: Berlin
+    university: berlin
+    founded: 1700
+    seats: 6
+    excludes_women: true
+    prize_money: 800
+
+  - id: goettingen_society
+    name: Göttingen Society of Sciences
+    city: Göttingen
+    university: goettingen
+    founded: 1751
+    seats: 5
+    excludes_women: true
+    prize_money: 500
+
+  - id: bavarian_academy
+    name: Bavarian Academy of Sciences
+    city: Munich
+    university: null
+    founded: 1759
+    seats: 4
+    excludes_women: true
+    prize_money: 500
+
+  - id: saxon_academy
+    name: Saxon Academy of Sciences
+    city: Leipzig
+    university: leipzig
+    founded: 1846
+    seats: 4
+    excludes_women: true
+    prize_money: 500
+
+  - id: heidelberg_academy
+    name: Heidelberg Academy of Sciences
+    city: Heidelberg
+    university: heidelberg
+    founded: 1909
+    seats: 3
+    excludes_women: true
+    prize_money: 400

@@ -130,9 +130,10 @@ def test_the_players_reading_of_strain_is_noisy_and_sharper_with_insight_and_rig
 
 def test_a_premature_foundation_is_a_cranks(content):
     state = _game(content)
+    state.journals.clear()  # no venue effect on belief here
     b = content.balance.paradigms
     founder = _person(state, content)
-    resp = founder.stats_true.respectability
+    founder.stats_true.respectability = resp = 10.0
     assert PA.premature(state, content, "ch_valence")
     f = research.create_finding(state, content, founder, state.problems["ch_valence"])
     conf = f.confidence_logodds
@@ -283,7 +284,7 @@ def test_the_scramble(content):
     assert founder.prestige == pytest.approx(pre[founder.id] + b.founder_prestige)
     assert early.prestige - pre[early.id] > late.prestige - pre[late.id] > 0  # early pays
     assert holdout.prestige == pytest.approx(max(0.0, pre[holdout.id] - b.resist_prestige))
-    assert hinge.importance_true == pytest.approx(hinge_imp * b.hinge_importance_bonus)
+    assert hinge.importance_true == pytest.approx(hinge_imp * b.hinge_importance_bonus, abs=1e-3)
 
 
 # --- the player ----------------------------------------------------------------------------------
@@ -354,3 +355,47 @@ def test_blocking_your_student_goes_on_the_ledger(content):
         else:
             defied += 1
     assert blocked and defied  # some students go on without your blessing
+
+
+# --- each run's temper of a field (variance) -------------------------------------------------------
+
+
+def test_each_run_draws_its_own_temper(content):
+    draws = set()
+    for seed in range(1, 6):
+        state = new_game(content, seed)
+        ps = state.paradigms[CHEM]
+        assert ps.threshold_true is not None and ps.threshold_true > 0
+        assert state.paradigms["dualism"].threshold_true is None  # only challengers have one
+        draws.add((ps.threshold_true, ps.conservatism_true, state.problems["ch_valence"].difficulty))
+    assert len(draws) == 5
+
+
+def test_the_drawn_threshold_decides_what_is_premature(content):
+    state = _game(content)
+    ps, old = state.paradigms[CHEM], state.paradigms["dualism"]
+    old.strain_true = 1.0
+    ps.threshold_true = 0.5
+    assert not PA.premature(state, content, "ch_valence")
+    ps.threshold_true = 1.5
+    assert PA.premature(state, content, "ch_valence")
+    assert PA.threshold(state, content.paradigms[CHEM]) == 1.5
+
+
+def test_a_conservative_field_resists_harder(content):
+    state = _game(content)
+    pd = content.paradigms[CHEM]
+    ps = state.paradigms[CHEM]
+    chair = _person(state, content)
+    ps.conservatism_true = 0.0
+    open_minded = PA.stance_score(state, content, pd, ps, chair, 5, {}, {})
+    ps.conservatism_true = 1.0
+    assert PA.stance_score(state, content, pd, ps, chair, 5, {}, {}) == pytest.approx(open_minded - 1.0)
+
+
+def test_the_temper_stays_hidden_from_the_view(content):
+    import json
+
+    state = new_game(content, 3)
+    blob = json.dumps(player_view(state, content).model_dump(mode="json"))
+    assert "threshold_true" not in blob and "conservatism" not in blob

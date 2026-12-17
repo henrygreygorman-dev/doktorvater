@@ -57,7 +57,7 @@ def is_open(state: GameState, problem: Problem) -> bool:
 
 def holds_finding_on(state: GameState, character_id: str, problem_id: str) -> bool:
     return any(
-        f.held and f.problem_id == problem_id and any(a.character_id == character_id for a in f.authors)
+        (f.held or f.in_press) and f.problem_id == problem_id and any(a.character_id == character_id for a in f.authors)
         for f in state.findings.values()
     )
 
@@ -75,7 +75,7 @@ def held_problems_by_character(state: GameState) -> dict[str, set[str]]:
     """Character id -> problems on which they hold an unpublished finding."""
     out: dict[str, set[str]] = {}
     for f in state.findings.values():
-        if f.held:
+        if f.held or f.in_press:
             for a in f.authors:
                 out.setdefault(a.character_id, set()).add(f.problem_id)
     return out
@@ -90,7 +90,7 @@ def attemptable_by(state: GameState, character_id: str) -> list[Problem]:
     held = {
         f.problem_id
         for f in state.findings.values()
-        if f.held and any(a.character_id == character_id for a in f.authors)
+        if (f.held or f.in_press) and any(a.character_id == character_id for a in f.authors)
     }
     return [p for p in open_problems(state) if p.id not in held and knows(c, p) and not lacking(state, c, p)]
 

@@ -22,8 +22,9 @@ class TermBudget:
     in_debt: bool = False
 
 
-def compute_budget(c: Character, content: Content, date: GameDate, *, has_students: bool) -> TermBudget:
-    """Pure: obligations first, then the standing allocation, then slippage."""
+def compute_budget(c: Character, content: Content, date: GameDate, *, has_students: bool,
+                   office_months: float = 0.0) -> TermBudget:
+    """Pure: obligations first (teaching, then offices), then the standing allocation, then slippage."""
     b = content.balance.budget
     total = F.work_months_per_term(c.stats_true.sitzfleisch, b)
     in_debt = c.money < 0
@@ -35,6 +36,8 @@ def compute_budget(c: Character, content: Content, date: GameDate, *, has_studen
     teaching_cost = min(total, teaching * mult)
     teaching_delivered = teaching_cost / mult
     remaining = total - teaching_cost
+    office_cost = min(remaining, office_months * mult)  # an editorship is scutwork too
+    remaining -= office_cost
 
     alloc = c.allocation or dict(content.balance.default_allocation)
     budget = {a: remaining * alloc.get(a, 0.0) for a in ActionType}

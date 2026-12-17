@@ -26,6 +26,7 @@ from .systems import (
     collaboration,
     paradigms,
     economy,
+    offices,
     equipment,
     events,
     institutions,
@@ -68,7 +69,8 @@ def phase_allocation(ctx: TermContext) -> None:
     for c in _active(state):
         if c.id != state.player_character_id:
             c.allocation = student_alloc if c.position == Position.STUDENT else npc_allocation(c, content)
-        b = compute_budget(c, content, state.date, has_students=bool(index.get(c.id)))
+        b = compute_budget(c, content, state.date, has_students=bool(index.get(c.id)),
+                           office_months=offices.office_months(state, content, c))
         ctx.budgets[c.id] = b
         c.correspond_months = round(b.months.get(ActionType.CORRESPOND, 0.0), 3)
         if c.id != state.player_character_id and c.current_problem_id is None:
@@ -79,6 +81,7 @@ def phase_allocation(ctx: TermContext) -> None:
 
 def phase_research(ctx: TermContext) -> None:
     """Held findings mature or are released; progress on problems; new findings."""
+    offices.tick_press(ctx.state, ctx.content)  # papers in press appear
     research.tick_held_findings(ctx.state, ctx.content)
     months = {cid: b.months[ActionType.RESEARCH] for cid, b in ctx.budgets.items()}
     months = testing.consume_replication_months(ctx.state, months)  # replications in progress come first
@@ -132,6 +135,7 @@ def phase_aging_and_mortality(ctx: TermContext) -> None:
         equipment.year_end(ctx.state, ctx.content)
         collaboration.year_end(ctx.state, ctx.content)
         paradigms.year_end(ctx.state, ctx.content)
+        offices.year_end(ctx.state, ctx.content)
         relationships.year_end(ctx.state, ctx.content)
     appointments.open_vacancies(ctx.state, ctx.content)  # the faculty decides next term
 

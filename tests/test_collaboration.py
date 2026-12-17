@@ -187,7 +187,8 @@ def test_a_lead_who_did_none_of_the_work_is_still_an_author(content):
 
 def _inviting_friend(state, content, p):
     lead = _person(state, content, Position.ORDINARIUS)
-    lead.traits.append("possessive")
+    lead.traits = [t for t in lead.traits if t != "generous"] + ["possessive"]
+    lead.hidden_traits = [t for t in lead.hidden_traits if t != "generous"]
     q = next(x for x in state.problems.values()
              if x.minor and x.discipline_id == p.discipline_id and not x.closed and x.id != p.current_problem_id)
     lead.current_problem_id = q.id

@@ -19,7 +19,7 @@ The goal of the MVP is to find out whether the core loop is fun: **allocate a sc
 - Other countries, America, emigration and cadet lines.
 - WWI service, war research, 1933 and after.
 - Paradigm shifts (stubbed: anomaly counters accumulate but no shift mechanic until M7).
-- Journals, academies and prize committees as offices (M8); conferences and grant committees later.
+- Conferences, grant committees, textbooks and founding a journal (offices beyond M8).
 - Conditions (illness, neurotype), sexuality exposure.
 - Commercialization and industry.
 - Discipline splitting.
@@ -420,7 +420,7 @@ Controls: next term, auto-advance until interrupt, save, load.
 | **M5** | History | Event system and the ~15 events; ideology, conviction, Rationalist–Romantic drift; exclusion rules as content; ledger entries and the Reckoning's ledger column; shattering events. |
 | **M6** ✓ | The workshop | Programs tab and stake; equipment kinds, upkeep and institutes; joint work and credit splits; students as hands; appointments across adjacent fields. |
 | **M7** ✓ | Paradigm shifts | Anomaly pressure, crank/too-late timing, adoption campaign across chairs, Erudition discount, winners and losers. |
-| **M8** | Offices | Journals (venues, editors, the editor's desk), academies and prize questions, the Nobel from 1901. |
+| **M8** ✓ | Offices | Journals (venues, editors, the editor's desk), academies and prize questions, the Nobel from 1901. |
 
 After M8: other countries, America and cadet lines, conferences and grant committees, conditions, commercialization, WWI, and the 1933 endgame.
 
@@ -525,6 +525,13 @@ Goal: make money, students and colleagues pay off in research, and make programs
 - **UI:** a paradigm table on the Programs tab (status, your reading of the strain, chairs converted, your stand), with a detail pane listing every chair's stance and a "Declare your stand…" button. Hinges are marked ★ and anomalies ◆ in the problems table, and the current-problem panel warns about cranks.
 - **Headless policies:** each converts once a given share of chairs has (max_research and prodigy_hunter at once, school_builder at 20%, the default at a third, cautious at half). Cautious turns students away from hinges; the others back them.
 
+- **Each run's temper (added after M7, for variance):** when a game starts, every challenger's field draws a hidden temper:
+  - the strain it bears before the challenger is taken seriously (the threshold × lognormal, sd 0.35);
+  - how hard its chairs resist (normal, sd 0.6, off every chair's stance score);
+  - how hard the founding question is (its difficulty × lognormal, sd 0.3).
+
+  The player's strain reading is still worded against the nominal threshold, so a field may look "in crisis" and still take the founder for a crank. Evidence counts a little less (0.55 × ln), stake and age a little more (0.6, 0.05 a year).
+
 ### M7: paradigm shifts (draft)
 - **`content/paradigms.yaml`:** id, name, disciplines, programs, hinge problems, successor, and what it devalues (equipment kinds; Erudition of old-school specialists).
 - **Pressure (hidden):** unresolved anomaly problems, failed building-on and refutations in the paradigm's programs. High-Insight characters perceive a noisy estimate; high-Rigor characters can tell whether it's real.
@@ -543,6 +550,30 @@ Goal: make money, students and colleagues pay off in research, and make programs
   - old-school specialists over 45 have their Erudition discounted;
   - new problems open.
 - **The dynasty on top:** an event when your own student works on the new foundation: back them, or block them.
+
+### M8 as built
+
+- **Content:** `content/journals.yaml` (ten journals, 1799–1887, each with disciplines, a founding year and a starting reputation) and `content/academies.yaml` (Berlin, Göttingen, Munich, Leipzig from 1846, Heidelberg from 1909; seats scaled down; women excluded throughout). Numbers in `balance.yaml` under `offices`.
+- **Where a finding appears.** Publishing now *submits*: the paper goes to the field's journals, most reputable first. Each editor (a character) takes it with a chance:
+  - log-odds 1.5 + ln(importance / 1) − 1.2 × (reputation − 50) / 50 + 0.4 × ln(1 + lead's prestige / 100) + the editor's friendship with the lead / 100;
+  - ± 1 for work in a challenger's programs if the editor converted or resists (−0.3 if waiting);
+  - −1 for a founding result that comes too early.
+
+  Turned down, it goes to the next journal; turned down everywhere, it is printed privately (prestige × 0.8, −0.3 log-odds). A field with no journal yet prints in proceedings (no effect). An NPC editor sits on 8% of what they accept for a term (16% for a rival's), and a paper in press can be scooped.
+- **Venue effects:** prestige × (0.7 + 0.6 × reputation / 100), belief + 0.3 × (reputation − 50) / 50 log-odds. In a paradigm campaign each sound finding counts 0.5 + reputation / 100 (private 0.6, proceedings 1) toward the evidence.
+- **Reputation** rises with each paper printed (0.6 × min(3, importance) × (1 − rep / 100)), falls 3 for each printed finding refuted and 6 for each famous rejection (a paper it turned down that became important and was built on four times, or founded an adopted paradigm; the editor who turned it down loses 1 Respectability). It drifts toward 40 by 5% a year, and the editor's Forbearance moves it 0.1 a year per point from 10.
+- **Editorships** fall vacant when an editor dies, turns 75, or leaves the field. The best-placed ordinarius or extraordinarius in the field (prestige, with noise) takes it. If the player is among the two best placed, they are offered it first, and the offer names who gets it otherwise. It costs 1 month a term, as an obligation like teaching. The player can resign from the Offices tab. Editors hear more of who is working on what in their fields.
+- **The editor's desk:** a submission to the player's journal surfaces only if notable: from the player's students or grand-students, from a rival, a founding question or an anomaly. At most 3 a term; the rest are accepted routinely. The player's own work goes in unrefereed. For each:
+  - **accept:** printed now;
+  - **send to a referee:** if unsound, caught with a chance of 5% per point of the player's Rigor; the paper goes back to its author at 70% of the work. Otherwise printed next term, +0.3 log-odds, and the authors are a little annoyed;
+  - **turn down:** it goes to the next journal; −10 friendship;
+  - **let it lie** for 2 terms: each term, 25% that colleagues notice (−1.5 Respectability, −15 friendship). If the author is scooped meanwhile, it goes on the ledger (an act).
+- **Academies:** a vacant seat is filled once a year by the members' standing of candidates: prestige + 4 × Respectability + 0.3 × the members' friendship + 15 locally, minus the members' prejudices (the same bigotry as faculty votes), with noise. One academy per person. Members gain 15 prestige and 1 Respectability. A member who is the player votes (worth 25) when the slate of three includes their school or a rival.
+- **Favoritism** (voting, judging or nominating your own school over a candidate whose true work is a quarter better) is recorded for posterity (the Reckoning lists it) and noticed 35% of the time (−1.5 Respectability).
+- **Prize questions:** every 6 years each academy with members poses a question: one of the most important open named problems (not a founding question). Everyone in its field learns of it, and NPCs weigh it double. A solution printed before the 4-year deadline wins (prestige 30, the academy's money, by credit). At the deadline, anyone 40% of the way has an essay in; if the player is a member, they judge (with a noisy reading of each essay); otherwise the members pick the best, leaning to friends. The best essay wins half.
+- **The Nobel Prize** from 1901, physics and chemistry: ordinarii, emeriti and laureates nominate (by visible work, ×1.5 for friends and students); the player nominates at the end of each year if eligible. Stockholm weighs visible work × (1 + 0.5 × nominations) with noise. The laureate gets 150 prestige, 30,000 marks and 2 Respectability. The living candidate posterity would have chosen (true work 1.5 × the laureate's) is noted and revealed at the Reckoning.
+- **UI:** an Offices tab (journals with editor, reputation, papers printed and the editor's leaning; academies; prize questions; Nobel laureates; famous rejections) with "Give up an editorship…". Literature shows each finding's venue; Results shows "in press" and "withdrawn"; problems with an open prize are marked §; the Reckoning lists favors and who was passed over in Stockholm.
+- **Headless policies:** everyone accepts editorships except max_research; cautious sends notable papers to referees, the others accept them; school_builder votes, judges and nominates for its school when it can.
 
 ### M8: offices (draft)
 - **Journals** as content, with NPC editors. Each finding has a venue: prestige and confidence multipliers, possible delays.

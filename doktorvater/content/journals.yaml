@@ -1,0 +1,69 @@
+# Journals (03 "Journals", 08 M8). World objects: each has an editor (a character, chosen
+# by the engine from the field's senior people when the journal is founded or the chair
+# falls empty), a reputation that moves with what it prints, and disciplines it takes.
+#
+# A finding goes to the most reputable journal in its field that will take it. Before a
+# field has a journal, work appears in academy proceedings and monographs (no venue effect).
+#
+# reputation: the starting value, 0..100. Dates are the founding years (approximate).
+
+journals:
+  - id: annalen_physik
+    name: Annalen der Physik
+    disciplines: [physics]
+    founded: 1799          # Gilbert's Annalen; Poggendorff's from 1824
+    reputation: 55
+
+  - id: crelle
+    name: Journal für die reine und angewandte Mathematik
+    disciplines: [mathematics]
+    founded: 1826
+    reputation: 60
+
+  - id: rheinisches_museum
+    name: Rheinisches Museum für Philologie
+    disciplines: [philology]
+    founded: 1827
+    reputation: 55
+
+  - id: annalen_chemie
+    name: Annalen der Chemie
+    disciplines: [chemistry]
+    founded: 1832          # as the Annalen der Pharmacie; Liebig's from 1840
+    reputation: 50
+
+  - id: astronomische_nachrichten
+    name: Astronomische Nachrichten
+    disciplines: [mathematics, physics]
+    founded: 1821
+    reputation: 50
+
+  - id: zeitschrift_sprachforschung
+    name: Zeitschrift für vergleichende Sprachforschung
+    disciplines: [philology]
+    founded: 1852
+    reputation: 45
+
+  - id: hermes
+    name: Hermes
+    disciplines: [philology]
+    founded: 1866
+    reputation: 50
+
+  - id: mathematische_annalen
+    name: Mathematische Annalen
+    disciplines: [mathematics]
+    founded: 1868
+    reputation: 50
+
+  - id: berichte_chemie
+    name: Berichte der Deutschen Chemischen Gesellschaft
+    disciplines: [chemistry]
+    founded: 1868
+    reputation: 50
+
+  - id: zeitschrift_physchem
+    name: Zeitschrift für physikalische Chemie
+    disciplines: [chemistry, physics]
+    founded: 1887
+    reputation: 45

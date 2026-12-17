@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .content import Content
 from .decisions import resolver_for
 from .model import ActionType, GameState, Position
-from .systems import awareness, collaboration, equipment, paradigms, research, succession, testing
+from .systems import awareness, collaboration, equipment, offices, paradigms, research, succession, testing
 from .systems.lineage import current_students
 
 
@@ -116,6 +116,13 @@ class EndCollaboration(_Cmd):
     character_id: str
 
 
+class ResignEditorship(_Cmd):
+    """Give up a journal you edit (03 "Edit a journal"). The next best-placed colleague takes it."""
+
+    type: Literal["resign_editorship"] = "resign_editorship"
+    journal_id: str
+
+
 class Retire(_Cmd):
     """Retire as emeritus and hand the game to an heir (opens the succession choice)."""
 
@@ -125,7 +132,7 @@ class Retire(_Cmd):
 Command = Annotated[
     SetAllocation | ResolveDecision | ChooseProblem | PublishFinding | RushPublication
     | AssignStudentProblem | SetAdvisingWeight | Retire | StartReplication | StopReplication
-    | BuyEquipment | PetitionInstitute | InviteCollaborator | EndCollaboration | DeclareStance,
+    | BuyEquipment | PetitionInstitute | InviteCollaborator | EndCollaboration | DeclareStance | ResignEditorship,
     Field(discriminator="type"),
 ]
 
@@ -261,6 +268,13 @@ def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # 
     if isinstance(cmd, DeclareStance):
         try:
             paradigms.declare(state, content, cmd.paradigm_id, cmd.stance)
+        except ValueError as e:
+            raise CommandError(str(e)) from None
+        return
+
+    if isinstance(cmd, ResignEditorship):
+        try:
+            offices.resign(state, content, cmd.journal_id)
         except ValueError as e:
             raise CommandError(str(e)) from None
         return

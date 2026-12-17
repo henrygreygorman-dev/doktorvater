@@ -7,6 +7,8 @@ explore the balance space (docs/08, "Balance testing").
 
 from __future__ import annotations
 
+import re
+
 from doktorvater.engine.commands import (
     DeclareStance,
     AssignStudentProblem, BuyEquipment, Command, InviteCollaborator, PetitionInstitute, PublishFinding, Retire,
@@ -14,6 +16,7 @@ from doktorvater.engine.commands import (
 )
 from doktorvater.engine.model import ActionType, Decision
 from doktorvater.engine.systems.collaboration import COLLAB_INVITE, CREDIT_SPLIT
+from doktorvater.engine.systems.offices import ABSTAIN, ACADEMY_VOTE, EDITOR_DESK, EDITOR_OFFER, NOBEL_NOMINATE, PRIZE_JUDGE
 from doktorvater.engine.systems.paradigms import HINGE_STUDENT, STANCE
 from doktorvater.engine.systems.research import CHOOSE_PROBLEM, PUBLISH_OR_HOLD, READ_OPTION
 from doktorvater.engine.systems.appointments import ACCEPT, APPOINTMENT, CALL, STAY_OUT
@@ -83,6 +86,12 @@ class Policy:
             return "converts" if self.convert_at is not None and self.convert_at <= 0 else "waits"
         if decision.kind == HINGE_STUDENT:
             return "back" if self.back_students else "block"
+        if decision.kind == EDITOR_OFFER:
+            return "accept" if self.accept_editorship else "decline"
+        if decision.kind == EDITOR_DESK:
+            return self.desk
+        if decision.kind in (ACADEMY_VOTE, PRIZE_JUDGE, NOBEL_NOMINATE):
+            return self.vote(decision)
         if decision.kind == RECRUIT:
             return self.recruit(view, decision)
         if decision.kind == SUCCESSION:
@@ -99,6 +108,22 @@ class Policy:
             if suggested and any(o.id == suggested and o.enabled for o in decision.options):
                 return suggested
         return next(o.id for o in decision.options if o.enabled)
+
+    def vote(self, decision: Decision) -> str:
+        """Academy votes, prize judging and Nobel nominations: the school first if favoring it, else the best shown."""
+        opts = [o for o in decision.options if o.enabled and o.id != ABSTAIN]
+        if not opts:
+            return ABSTAIN
+        if self.favor_school:
+            mine = [o for o in opts if "of your school" in o.label]
+            if mine:
+                return mine[0].id
+        if decision.kind == PRIZE_JUDGE:  # the essay that looks furthest along
+            def seen(o) -> int:
+                m = re.search(r"perhaps (\d+)%", o.label)
+                return int(m.group(1)) if m else 0
+            return max(opts, key=seen).id
+        return opts[0].id  # slates and nominees come best-placed first
 
     @staticmethod
     def signal(view: PlayerView, candidate_id: str) -> float:
@@ -163,6 +188,9 @@ class Policy:
     accept_invitations = True  # join an NPC friend's work when asked
     convert_at: float | None = 0.34  # convert once this share of chairs has (None: never)
     back_students = True  # back a student who takes up a paradigm's founding question
+    accept_editorship = True  # take a journal when offered
+    desk = "accept"  # accept | revise | reject | sit: what to do with notable submissions
+    favor_school = False  # vote, judge and nominate for the lineage when it's on offer
     use_hands = False  # set students to work on the player's own problem
     invite_friends = False  # once a year, invite the friendliest colleague in the field onto the player's problem
 
@@ -253,6 +281,7 @@ class MaxResearch(Policy):
     convert_at = 0.0
     invite_friends = True
     max_students = 1
+    accept_editorship = False  # stays at the bench
 
 
 class SchoolBuilder(Policy):
@@ -265,6 +294,7 @@ class SchoolBuilder(Policy):
     convert_at = 0.2
     max_students = 8
     lobby_with_name = True
+    favor_school = True
 
 
 class Cautious(Policy):
@@ -277,6 +307,7 @@ class Cautious(Policy):
     replicate_every = 6
     convert_at = 0.5
     back_students = False
+    desk = "revise"
 
 
 class ProdigyHunter(Policy):

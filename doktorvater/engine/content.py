@@ -372,6 +372,10 @@ class ParadigmBalance(C):
     refutation_cap: float
     refutation_window_years: int
     estimate_noise: float  # sd of the player's reading of the strain, before Insight and Rigor
+    # each run's temper of a field (hidden): variance in when and whether shifts come
+    threshold_sd: float  # the challenger's threshold x lognormal(sd)
+    conservatism_sd: float  # normal(0, sd) off every chair's stance score
+    hinge_difficulty_sd: float  # the hinge problem's difficulty x lognormal(sd)
     # the new foundation
     crank_confidence: float  # log-odds off a hinge result published before the strain is there
     crank_respectability: float
@@ -406,6 +410,76 @@ class ParadigmBalance(C):
     block_defy_chance: float  # they go on anyway (doubled if Courageous)
 
 
+class OfficesBalance(C):
+    """Journals, academies, prize questions and the Nobel (03, 08 M8)."""
+
+    accept_base: float  # log-odds that an editor takes an ordinary paper at a journal of reputation 50
+    accept_importance: float  # x ln(importance estimate / importance_ref)
+    importance_ref: float  # a typical minor result
+    accept_reputation: float  # x (reputation - 50) / 50, off: good journals are choosy
+    accept_prestige: float  # x ln(1 + lead author's prestige / 100)
+    accept_friendship: float  # x the editor's friendship with the lead author / 100
+    accept_paradigm: float  # work for a challenger: + if the editor converted, - if they resist
+    accept_crank: float  # off a founding result that comes too early
+    delay_chance: float  # an NPC editor sits on a paper a term (doubled for rivals)
+    venue_prestige_base: float  # prestige x (base + span x reputation / 100)
+    venue_prestige_span: float
+    venue_confidence: float  # log-odds x (reputation - 50) / 50
+    private_prestige: float  # turned down everywhere: printed privately
+    private_confidence: float
+    evidence_private: float  # weight of privately printed work as paradigm evidence (journals: 0.5 + rep/100)
+    reputation_gain: float  # per printed finding: x min(3, importance / ref) x (1 - rep / 100)
+    reputation_refuted: float  # per printed finding refuted
+    reputation_vindicated: float  # a paper it turned down proves important
+    vindicated_built_on: int  # ... built on this many times, or founding an adopted paradigm
+    vindicated_importance: float  # ... and a significant result (importance estimate)
+    reputation_base: float  # yearly drift toward this
+    reputation_drift: float
+    editor_forbearance: float  # yearly reputation x (editor's Forbearance - 10): a bad-tempered editor damages it
+    editor_months: float  # per term, an obligation like teaching
+    editor_retire_age: int
+    editor_offer_rank: int  # the player is offered the chair if among this many best-placed candidates
+    editor_hear_bonus: float  # the editor hears more of who is working on what in the journal's fields
+    desk_max: int  # notable submissions surfacing per term; the rest are handled routinely
+    desk_depth: int  # the lineage members whose papers count as notable (students, grand-students)
+    revise_catch: float  # chance per point of the editor's Rigor that a referee catches an unsound result
+    revise_progress: float  # a caught paper goes back to its author at this share of the work
+    revise_confidence: float  # a refereed paper is believed a little more
+    sit_terms: int
+    sit_noticed: float  # per term sat on: colleagues notice
+    sit_respectability: float
+    reject_friendship: float
+    sit_friendship: float  # when noticed
+    revise_friendship: float
+    academy_months: float  # per term, for a member
+    member_prestige: float
+    member_respectability: float
+    election_respectability: float  # standing = prestige + this x Respectability ...
+    election_friendship: float  # ... + this x the members' friendship with the candidate
+    election_local: float  # ... + this for someone at the academy's university
+    election_noise: float  # x lognormal
+    election_slate: int
+    player_vote: float  # the player's vote, in standing
+    favoritism_margin: float  # posterity's measure of the passed-over candidate exceeds the chosen one's by this
+    favoritism_noticed: float
+    favoritism_respectability: float
+    prize_interval: int  # years between questions, per academy
+    prize_years: int  # deadline
+    prize_prestige: float
+    prize_pull: float  # NPCs weight a prize question this much more
+    prize_entry: float  # share of the work that makes an entry at the deadline
+    accessit: float  # an essay prize (no solution) pays this share
+    nobel_start: int
+    nobel_disciplines: list[str]
+    nobel_prestige: float
+    nobel_money: float
+    nobel_respectability: float
+    nobel_nominees: int  # the player chooses among this many
+    nobel_nomination_weight: float  # weight x (1 + this x nominations)
+    nobel_noise: float
+    nobel_passed_over: float  # posterity's measure exceeds the laureate's by this: "passed over"
+
+
 class Balance(C):
     stats: StatGenBalance
     aging: AgingBalance
@@ -430,6 +504,7 @@ class Balance(C):
     equipment: EquipmentBalance
     collaboration: CollaborationBalance
     paradigms: ParadigmBalance
+    offices: OfficesBalance
     appointments: AppointmentsBalance
     events: EventsBalance
     ideology: IdeologyBalance
@@ -545,6 +620,29 @@ class ParadigmDef(C):
     hinge: str | None = None
     threshold: float = 2.0
     devalues: dict[str, int] = Field(default_factory=dict)  # equipment kind -> levels lost on adoption
+
+
+class JournalDef(C):
+    """A journal (03 "Journals"): its editor is a character the engine appoints."""
+
+    id: str
+    name: str
+    disciplines: list[str]
+    founded: int
+    reputation: float  # starting value, 0..100
+
+
+class AcademyDef(C):
+    """An academy (03 "Academies and prizes"): members elected by the members."""
+
+    id: str
+    name: str
+    city: str
+    university: str | None = None
+    founded: int
+    seats: int
+    excludes_women: bool = True
+    prize_money: float
 
 
 class Polity(C):
@@ -753,6 +851,8 @@ class Content(C):
     equipment: dict[str, EquipmentKind] = {}
     institutes: dict[str, InstituteDef] = {}  # by discipline
     paradigms: dict[str, ParadigmDef] = {}
+    journals: dict[str, JournalDef] = {}
+    academies: dict[str, AcademyDef] = {}
     fingerprint: str = ""
 
     DEFAULT_ADJACENCY: ClassVar[float] = 0.05
@@ -811,6 +911,12 @@ class Content(C):
                         errors.append(f"paradigm {pd.id}: a challenger needs a hinge problem (got {pd.hinge})")
                 elif pd.hinge is not None:
                     errors.append(f"paradigm {pd.id}: a hinge needs a paradigm to challenge")
+        for j in self.journals.values():
+            errors += [f"journal {j.id}: unknown discipline {d}" for d in j.disciplines if d not in discs]
+        for a in self.academies.values():
+            if a.university is not None and a.university not in self.universities:
+                errors.append(f"academy {a.id}: unknown university {a.university}")
+        errors += [f"offices: unknown Nobel discipline {d}" for d in self.balance.offices.nobel_disciplines if d not in discs]
         if len(all_problem_ids) != len(set(all_problem_ids)):
             errors.append("problem ids must be unique across all programs")
         known_problems = set(all_problem_ids)
@@ -969,6 +1075,8 @@ def load_raw_content(content_dir: Path = DEFAULT_CONTENT_DIR) -> dict[str, Any]:
         "equipment": _index(_read_yaml(d / "equipment.yaml")["kinds"], "equipment kind"),
         "institutes": {i["discipline"]: i for i in _read_yaml(d / "equipment.yaml")["institutes"]},
         "paradigms": _index(_read_yaml(d / "paradigms.yaml")["paradigms"], "paradigm"),
+        "journals": _index(_read_yaml(d / "journals.yaml")["journals"], "journal"),
+        "academies": _index(_read_yaml(d / "academies.yaml")["academies"], "academy"),
     }
 
 

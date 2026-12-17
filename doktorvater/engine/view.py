@@ -18,7 +18,8 @@ from .calendar import TERMS_PER_YEAR, GameDate
 from .content import Content
 from .model import HIDDEN_STATS, STAT_NAMES, ActionType, Decision, GameState, LogEntry, Position
 from .systems import (
-    awareness, collaboration, economy, equipment, lineage, paradigms, problems, programs, research, students, testing,
+    awareness, collaboration, economy, equipment, lineage, offices, paradigms, problems, programs, research, students,
+    testing,
 )
 from .systems.budget import compute_budget
 from .systems.events import LOOKED_AWAY, SEEN, SHATTERING  # noqa: F401  (decision kinds the UI stages differently)
@@ -171,6 +172,9 @@ class FindingView(V):
     replications: list[ReplicationView]
     refuted: bool
     refuted_term: int | None
+    venue: str | None = None  # journal name, "proceedings" or "printed privately"
+    in_press: bool = False
+    withdrawn: bool = False  # a referee caught an error; the authors went back to work
 
 
 class ReplicationView(V):
@@ -215,6 +219,7 @@ class Reckoning(V):
     lineage_score_estimated: float
     lineage_score_revealed: float
     lineage: list[ReckoningNode]
+    favors: list[str] = []  # favoritism in elections, prizes and nominations: posterity sees it
     wrongly_refuted: list[ReckoningFinding]  # sound work the world threw out: credit lost
     undetected_errors: list[ReckoningFinding]  # unsound work the world still believes (confidence >= 50%)
     lineage_findings: list[ReckoningFinding]
@@ -238,6 +243,7 @@ class ProblemView(V):
     needs_equipment: list[str]  # what the player's university lacks for it, e.g. "Spectroscope 1"
     founds: str | None = None  # the paradigm this problem would found (04 "Paradigm shifts")
     anomaly_of: str | None = None  # the paradigm this open anomaly strains
+    prize: str | None = None  # an open prize question on it, e.g. "Prussian Academy of Sciences, deadline 1840"
     player_progress: float  # fraction 0..1
     player_months_left: float | None  # research-months at the player's current rate
     rumors: dict[str, float]  # other character id -> fraction of the way, as heard
@@ -310,6 +316,68 @@ class ParadigmView(V):
     player_stance: str | None
     can_declare: bool
     programs: list[str]
+
+
+class JournalView(V):
+    """A journal as anyone can see it (03 "Journals"): reputation is public."""
+
+    id: str
+    name: str
+    disciplines: list[str]
+    founded: int
+    editor_id: str | None
+    editor: str | None
+    editor_since: int | None
+    reputation: float
+    printed: int
+    player_editor: bool
+    leaning: str | None  # the editor's side in a live paradigm fight, e.g. "for Structure Theory"
+    vindicated: list[str]  # famous rejections: "X's “Y”"
+
+
+class AcademyView(V):
+    id: str
+    name: str
+    city: str
+    founded: int
+    seats: int
+    members: list[str]  # names
+    lineage_members: int  # living members of the player's lineage
+    player_member: bool
+    excludes_women: bool
+
+
+class PrizeView(V):
+    id: str
+    academy: str
+    problem_id: str
+    problem_name: str
+    discipline_id: str
+    posed_year: int
+    deadline_year: int
+    status: str  # open | awarded | accessit (best essay) | lapsed
+    winners: list[str]
+    lineage: bool  # won by the player's lineage
+    money: float
+
+
+class NobelView(V):
+    year: int
+    discipline_id: str
+    laureate: str
+    laureate_id: str
+    lineage: bool
+    passed_over: str | None  # posterity's choice, shown only at the reckoning
+
+
+class OfficesView(V):
+    journals: list[JournalView]
+    academies: list[AcademyView]
+    prizes: list[PrizeView]
+    nobels: list[NobelView]
+    player_offices: list[str]  # e.g. "Editor of the Annalen der Physik since 1850"
+    office_months: float  # per term
+    nobel_nomination: str | None  # whom the player has nominated for the coming prize
 
 
 class StudentView(V):
@@ -387,6 +455,7 @@ class PlayerView(V):
     vacancies: list[VacancyView]  # chairs the faculties will fill next term
     workshop: WorkshopView | None  # None without a university post
     paradigms: list[ParadigmView] = []
+    offices: OfficesView | None = None
     students: list[StudentView]
     student_capacity: int
     candidates: list[CandidateView]  # the player's recruitment pool, while open
@@ -430,7 +499,8 @@ def _budget_view(state: GameState, content: Content) -> BudgetView | None:
     p = state.player
     if not p.alive or p.position == Position.NONE:
         return None
-    b = compute_budget(p, content, state.date, has_students=bool(state.students_index().get(p.id)))
+    b = compute_budget(p, content, state.date, has_students=bool(state.students_index().get(p.id)),
+                       office_months=offices.office_months(state, content, p))
     income, need = economy.term_income_and_need(state, content, p, b)
     return BudgetView(
         work_months=round(b.total_months, 3),
@@ -592,6 +662,8 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
     hinges = content.challenger_by_hinge()
     anomalies = {a: pd.name for pd in content.paradigms.values() for a in pd.anomalies}
     problem_views = {}
+    prize_labels = {q.problem_id: f"{content.academies[q.academy_id].name}, deadline {q.deadline_year}"
+                    for q in state.prize_questions if q.status == "open"}
     own_problems = {f.problem_id for f in state.findings.values() if any(a.character_id == p.id for a in f.authors)}
     for pid in sorted(state.problems):
         pr = state.problems[pid]
@@ -624,6 +696,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
             needs_equipment=[] if pr.closed else [f"{content.equipment[k].name} {lvl}" for k, lvl in equipment.lacking(state, p, pr).items()],
             founds=hinges[pid].name if pid in hinges else None,
             anomaly_of=anomalies.get(pid),
+            prize=prize_labels.get(pid),
             player_progress=round(own / pr.difficulty, 4),
             player_months_left=months_left,
             rumors={cid: v for cid, v in sorted(pr.progress_rumor.items()) if cid != p.id and cid in characters},
@@ -654,6 +727,11 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
             ],
             refuted=f.refuted,
             refuted_term=f.refuted_term,
+            venue=(content.journals[f.venue_id].name if f.venue_kind == "journal" and f.venue_id in content.journals
+                   else "printed privately" if f.venue_kind == "private"
+                   else "proceedings" if f.venue_kind == "proceedings" else None),
+            in_press=f.in_press,
+            withdrawn=f.withdrawn,
         )
         for fid, f in sorted(state.findings.items())
         # Unpublished work is secret to everyone but its authors.
@@ -679,6 +757,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
         friendships=friendships,
         workshop=_workshop(state, content),
         paradigms=_paradigms(state, content, {e.character_id for e in tree}),
+        offices=_offices(state, content, {e.character_id for e in tree}),
         vacancies=[
             VacancyView(
                 id=vac.id, university_id=vac.university_id, university_name=state.universities[vac.university_id].name,
@@ -705,6 +784,74 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
         log=[e.model_copy() for e in log],
         pending_decisions=[d.model_copy(deep=True) for d in state.pending_decisions],
     )
+
+def _offices(state: GameState, content: Content, lineage_ids: set[str]) -> OfficesView:
+    p = state.player
+    names = lambda ids: [state.characters[i].name for i in ids]  # noqa: E731
+    journals = []
+    for jid, js in sorted(state.journals.items(), key=lambda x: (content.journals[x[0]].founded, x[0])):
+        jd = content.journals[jid]
+        ed = offices.editor_of(state, jid)
+        leaning = None
+        if ed is not None:
+            for pid, ps in sorted(state.paradigms.items()):
+                pd = content.paradigms[pid]
+                if ps.status == "challenging" and set(pd.disciplines) & set(jd.disciplines) and ed.id in ps.stances:
+                    st = ps.stances[ed.id]
+                    leaning = (f"for {pd.name}" if st == "converts"
+                               else f"for {content.paradigms[pd.challenges].name}" if st == "resists" else None)  # type: ignore[index]
+        vind = []
+        for fid in js.vindicated:
+            f = state.findings[fid]
+            vind.append(f"{' and '.join(names(a.character_id for a in f.authors))}'s “{state.problems[f.problem_id].name}”")
+        journals.append(JournalView(
+            id=jid, name=jd.name, disciplines=list(jd.disciplines), founded=jd.founded,
+            editor_id=ed.id if ed else None, editor=ed.name if ed else None,
+            editor_since=js.editors[-1].from_year if ed and js.editors else None,
+            reputation=round(js.reputation, 1), printed=js.printed, player_editor=ed is not None and ed.id == p.id,
+            leaning=leaning, vindicated=vind,
+        ))
+    academies = []
+    for aid, a in sorted(state.academies.items(), key=lambda x: (content.academies[x[0]].founded, x[0])):
+        ad = content.academies[aid]
+        living = [m for m in a.member_ids if state.characters[m].alive]
+        academies.append(AcademyView(
+            id=aid, name=ad.name, city=ad.city, founded=ad.founded, seats=ad.seats, members=names(living),
+            lineage_members=sum(1 for m in living if m in lineage_ids), player_member=p.id in living,
+            excludes_women=ad.excludes_women,
+        ))
+    prizes = [
+        PrizeView(
+            id=q.id, academy=content.academies[q.academy_id].name, problem_id=q.problem_id,
+            problem_name=state.problems[q.problem_id].name, discipline_id=state.problems[q.problem_id].discipline_id,
+            posed_year=q.posed_year, deadline_year=q.deadline_year, status=q.status, winners=names(q.winner_ids),
+            lineage=any(w in lineage_ids for w in q.winner_ids), money=content.academies[q.academy_id].prize_money,
+        )
+        for q in reversed(state.prize_questions)
+    ]
+    over = state.game_over is not None
+    nobels = [
+        NobelView(
+            year=n.year, discipline_id=n.discipline_id, laureate=state.characters[n.laureate_id].name,
+            laureate_id=n.laureate_id, lineage=n.laureate_id in lineage_ids,
+            passed_over=state.characters[n.passed_over_true].name if over and n.passed_over_true else None,
+        )
+        for n in reversed(state.nobels)
+    ]
+    mine = []
+    for jid in offices.journals_edited(state, p.id):
+        js = state.journals[jid]
+        mine.append(f"Editor of the {content.journals[jid].name} since {js.editors[-1].from_year}")
+    aid = offices.academy_of(state, p.id)
+    if aid is not None:
+        mine.append(f"Member of the {content.academies[aid].name} since {state.academies[aid].elected.get(p.id, '?')}")
+    nom = state.nobel_nominations.get(p.discipline_id)
+    return OfficesView(
+        journals=journals, academies=academies, prizes=prizes, nobels=nobels, player_offices=mine,
+        office_months=round(offices.office_months(state, content, p), 2) if p.alive else 0.0,
+        nobel_nomination=state.characters[nom].name if nom in state.characters else None,
+    )
+
 
 def _team(state: GameState) -> list[TeamMemberView]:
     p = state.player
@@ -890,6 +1037,7 @@ def _reckoning(state: GameState, content: Content, tree: list) -> Reckoning:
         lineage_score_estimated=round(score_est, 2),
         lineage_score_revealed=round(score_rev, 2),
         lineage=nodes,
+        favors=list(state.favors),
         wrongly_refuted=[rf(f) for f in sorted((f for f in published if f.refuted and f.sound_true), key=by_importance)[:20]],
         undetected_errors=[
             rf(f) for f in sorted(

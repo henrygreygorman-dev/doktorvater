@@ -85,6 +85,16 @@ class GameSummary:
     player_resists: int  # paradigms they were still resisting at the end
     hinge_backed: int
     hinge_blocked: int
+    player_editor_years: int  # M8: years a played character edited a journal
+    editorships_declined: int
+    desk_decisions: int
+    venue_private: int  # findings turned down everywhere
+    lineage_academicians: int  # lineage members ever elected to an academy
+    player_academician: int  # played characters ever elected
+    prizes_posed: int
+    prizes_lineage: int  # won (solution or essay) by the lineage
+    nobels_lineage: int
+    favors: int  # favoritism posterity records
 
 
 def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None = None) -> GameState:
@@ -205,6 +215,17 @@ def summarize(state: GameState, content: Content, policy: Policy) -> GameSummary
         player_resists=sum(1 for ps in state.paradigms.values() if any(ps.stances.get(c) == "resists" for c in state.player_history)),
         hinge_backed=sum(1 for e in state.log if e.kind == "paradigm" and " backs " in e.text),
         hinge_blocked=sum(1 for e in state.log if e.kind == "paradigm" and ("sets “" in e.text or "without" in e.text)),
+        player_editor_years=sum((t.to_year or state.date.year) - t.from_year for js in state.journals.values()
+                                for t in js.editors if t.character_id in state.player_history),
+        editorships_declined=sum(1 for f in state.event_flags if f.startswith("editor_declined:")),
+        desk_decisions=sum(sum(js.desk.values()) for js in state.journals.values()),
+        venue_private=sum(1 for f in state.findings.values() if f.venue_kind == "private"),
+        lineage_academicians=sum(1 for a in state.academies.values() for c in a.elected if c in depth),
+        player_academician=sum(1 for a in state.academies.values() for c in a.elected if c in state.player_history),
+        prizes_posed=len(state.prize_questions),
+        prizes_lineage=sum(1 for q in state.prize_questions if any(w in depth for w in q.winner_ids)),
+        nobels_lineage=sum(1 for n in state.nobels if n.laureate_id in depth),
+        favors=len(state.favors),
     )
 
 

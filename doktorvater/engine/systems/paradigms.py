@@ -43,6 +43,29 @@ def seed(state: GameState, content: Content) -> None:
         if pid not in state.paradigms:
             pd = content.paradigms[pid]
             state.paradigms[pid] = ParadigmState(id=pid, status="dormant" if pd.challenges else "reigning")
+    draw_temper(state, content)
+
+
+def draw_temper(state: GameState, content: Content) -> None:
+    """Each run, each challenger's field gets its own temper (hidden): the strain it bears before
+    the challenger is taken seriously, how hard its chairs resist, how hard the founding question is."""
+    b = content.balance.paradigms
+    for pid in sorted(content.paradigms):
+        pd, ps = content.paradigms[pid], state.paradigms[pid]
+        if pd.challenges is None or ps.threshold_true is not None:
+            continue
+        rng = state.rng
+        ps.threshold_true = round(pd.threshold * rng.lognormal_noise(b.threshold_sd), 4)
+        ps.conservatism_true = round(rng.normal(0.0, b.conservatism_sd), 4)
+        hinge = state.problems.get(pd.hinge or "")
+        if hinge is not None and not hinge.closed:
+            hinge.difficulty = round(hinge.difficulty * rng.lognormal_noise(b.hinge_difficulty_sd), 4)
+
+
+def threshold(state: GameState, pd: ParadigmDef) -> float:
+    """The strain this run's field bears before a challenger is taken seriously (hidden)."""
+    ps = state.paradigms.get(pd.id)
+    return ps.threshold_true if ps is not None and ps.threshold_true is not None else pd.threshold
 
 
 def status(state: GameState, paradigm_id: str) -> str:
@@ -115,7 +138,7 @@ def premature(state: GameState, content: Content, problem_id: str) -> bool:
     if pd is None or status(state, pd.id) != "dormant":
         return False
     old = state.paradigms.get(pd.challenges or "")
-    return old is None or old.strain_true < pd.threshold
+    return old is None or old.strain_true < threshold(state, pd)
 
 
 def update_strain(state: GameState, content: Content) -> None:
@@ -160,7 +183,7 @@ def on_publish(state: GameState, content: Content, f: Finding) -> None:
     ps.hinge_finding_id = f.id
     ps.founder_id = lead.id
     ps.founded_term = state.date.index
-    ps.crank = _old_strain(state, pd) < pd.threshold
+    ps.crank = _old_strain(state, pd) < threshold(state, pd)
     ps.stances = {}
     ps.converted_at = {}
     old_name = content.paradigms[pd.challenges].name  # type: ignore[index]
@@ -237,13 +260,14 @@ def _credit_by_author(state: GameState, programs: set[str]) -> dict[str, float]:
 
 
 def stance_score(state: GameState, content: Content, pd: ParadigmDef, ps: ParadigmState, c: Character,
-                 evidence: int, old_credit: dict[str, float], new_credit: dict[str, float]) -> float:
+                 evidence: float, old_credit: dict[str, float], new_credit: dict[str, float]) -> float:
     """How far a chair leans toward the new paradigm (before noise)."""
     b = content.balance.paradigms
     strain = _old_strain(state, pd)
     s = b.stance_base + b.evidence_weight * math.log1p(evidence) + b.strain_weight * strain
+    s -= ps.conservatism_true  # this run's temper of the field (hidden)
     if ps.crank:
-        s -= b.crank_stigma * max(0.0, 1.0 - strain / pd.threshold)
+        s -= b.crank_stigma * max(0.0, 1.0 - strain / threshold(state, pd))
     s -= b.stake_weight * min(b.stake_cap, old_credit.get(c.id, 0.0))
     s += b.own_new_weight * new_credit.get(c.id, 0.0)
     s -= b.age_weight * max(0, c.age(state.date.year) - 40)
@@ -279,7 +303,11 @@ def campaign(state: GameState, content: Content, pd: ParadigmDef) -> None:
     new_progs = set(programs_of(content, pd.id))
     old_credit = _credit_by_author(state, old_progs)
     new_credit = _credit_by_author(state, new_progs)
-    evidence = sum(1 for f in state.findings.values() if f.published and not f.refuted and f.program_id in new_progs)
+    from .offices import evidence_weight
+
+    # What reputable journals print counts for more (03 "Steering a paradigm").
+    evidence = sum(evidence_weight(content, f) for f in state.findings.values()
+                   if f.published and not f.refuted and f.program_id in new_progs)
     alive = {c.id for c in state.living_characters()}
     ps.stances = {k: v for k, v in ps.stances.items() if k in alive}
     pid = state.player_character_id

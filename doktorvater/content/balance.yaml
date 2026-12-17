@@ -336,18 +336,22 @@ paradigms:
   refutation_cap: 1.0
   refutation_window_years: 20
   estimate_noise: 0.8              # sd x max(0.15, 1 - (Insight + Rigor) / 30)
+  # each run draws a field's temper (hidden), so shifts come early, late or not at all
+  threshold_sd: 0.35               # threshold x lognormal
+  conservatism_sd: 0.6             # off every chair's stance score
+  hinge_difficulty_sd: 0.3         # the founding question is harder or easier this time
   # too early: a crank
   crank_confidence: -1.5
   crank_respectability: 3
   crank_stigma: 1.5
   # each chair's yearly stance score
   stance_base: -0.8
-  evidence_weight: 0.7             # x ln(1 + sound published findings in the new programs)
+  evidence_weight: 0.55            # x ln(1 + sound published findings in the new programs)
   strain_weight: 0.3
-  stake_weight: 0.5                # x own credit in the old programs, capped
+  stake_weight: 0.6                # x own credit in the old programs, capped
   stake_cap: 4
   own_new_weight: 1.5
-  age_weight: 0.04                 # per year over 40: new ideas win as opponents die off
+  age_weight: 0.05                 # per year over 40: new ideas win as opponents die off
   teacher_pull: 0.8
   friend_pull: 1.0                 # x friendship with the founder / 100 (rivals push away)
   trait_pull: 0.5
@@ -368,3 +372,74 @@ paradigms:
   back_friendship: 10
   block_friendship: -25
   block_defy_chance: 0.25
+
+offices:
+  # journals: where a finding appears (03 "Journals")
+  accept_base: 1.5                 # log-odds that an editor takes an ordinary paper at a journal of reputation 50
+  accept_importance: 1.0           # x ln(importance estimate / importance_ref)
+  importance_ref: 1.0              # a typical minor result
+  accept_reputation: 1.2           # x (reputation - 50) / 50, off: good journals are choosy
+  accept_prestige: 0.4             # x ln(1 + lead author's prestige / 100)
+  accept_friendship: 1.0           # x the editor's friendship with the lead author / 100
+  accept_paradigm: 1.0             # work for a challenger: + if the editor converted, - if they resist
+  accept_crank: 1.0                # off a founding result that comes too early
+  delay_chance: 0.08               # an NPC editor sits on a paper a term (doubled for rivals)
+  venue_prestige_base: 0.7         # prestige x (base + span x reputation / 100)
+  venue_prestige_span: 0.6
+  venue_confidence: 0.3            # log-odds x (reputation - 50) / 50
+  private_prestige: 0.8            # turned down everywhere: printed privately
+  private_confidence: -0.3
+  evidence_private: 0.6            # weight of privately printed work as paradigm evidence (journals: 0.5 + rep/100)
+  reputation_gain: 0.6             # per printed finding: x min(3, importance / ref) x (1 - rep / 100)
+  reputation_refuted: 3            # per printed finding refuted
+  reputation_vindicated: 6         # a paper it turned down proves important (the Mayer case)
+  vindicated_built_on: 4           # ... built on this many times, or founding an adopted paradigm
+  vindicated_importance: 3.0       # ... and a significant result (importance estimate)
+  reputation_base: 40              # yearly drift toward this
+  reputation_drift: 0.05
+  editor_forbearance: 0.1          # yearly reputation x (editor's Forbearance - 10): a bad-tempered editor damages it
+  editor_months: 1.0               # per term, an obligation like teaching
+  editor_retire_age: 75
+  editor_offer_rank: 2             # the player is offered the chair if among this many best-placed candidates
+  editor_hear_bonus: 0.3           # the editor hears more of who is working on what in the journal's fields
+  desk_max: 3                      # notable submissions surfacing per term; the rest are handled routinely
+  desk_depth: 2                    # the lineage members whose papers count as notable (students, grand-students)
+  revise_catch: 0.05               # chance per point of the editor's Rigor that a referee catches an unsound result
+  revise_progress: 0.7             # a caught paper goes back to its author at this share of the work
+  revise_confidence: 0.3           # a refereed paper is believed a little more
+  sit_terms: 2
+  sit_noticed: 0.25                # per term sat on: colleagues notice
+  sit_respectability: 1.5
+  reject_friendship: -10
+  sit_friendship: -15              # when noticed
+  revise_friendship: -3
+  # academies (03 "Academies and prizes")
+  academy_months: 0.15             # per term, for a member
+  member_prestige: 15
+  member_respectability: 1
+  election_respectability: 4       # standing = prestige + this x Respectability ...
+  election_friendship: 0.3         # ... + this x the members' friendship with the candidate
+  election_local: 15               # ... + this for someone at the academy's university
+  election_noise: 0.2              # x lognormal
+  election_slate: 3
+  player_vote: 25                  # the player's vote, in standing
+  favoritism_margin: 1.25          # posterity's measure of the passed-over candidate exceeds the chosen one's by this
+  favoritism_noticed: 0.35
+  favoritism_respectability: 1.5
+  # prize questions
+  prize_interval: 6                # years between questions, per academy
+  prize_years: 4                   # deadline
+  prize_prestige: 30
+  prize_pull: 2.0                  # NPCs weight a prize question this much more
+  prize_entry: 0.4                 # share of the work that makes an entry at the deadline
+  accessit: 0.5                    # an essay prize (no solution) pays this share
+  # the Nobel Prize (03 "Academies and prizes")
+  nobel_start: 1901
+  nobel_disciplines: [physics, chemistry]
+  nobel_prestige: 150
+  nobel_money: 30000
+  nobel_respectability: 2
+  nobel_nominees: 5                # the player chooses among this many
+  nobel_nomination_weight: 0.5     # weight x (1 + this x nominations)
+  nobel_noise: 0.3
+  nobel_passed_over: 1.5           # posterity's measure exceeds the laureate's by this: "passed over"

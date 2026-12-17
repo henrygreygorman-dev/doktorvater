@@ -79,6 +79,8 @@ def character_panel(view: PlayerView) -> Group:
         if f.published_term is not None
     )
     t.add_row("Est. contribution", f"{est:,.1f}")
+    if view.offices and view.offices.player_offices:
+        t.add_row("Offices", f"{view.offices.office_months:.2f} mo/term")
     if p.budget:
         b = p.budget
         t.add_row("", "")
@@ -120,6 +122,8 @@ def current_problem_text(view: PlayerView) -> Text:
         t.append(f"\nThis would found {pr.founds}. Too early, and you'll be taken for a crank.", style="magenta")
     elif pr.anomaly_of:
         t.append(f"\nAn anomaly for {pr.anomaly_of}: solving it may save the paradigm, or sink it.", style="magenta")
+    if pr.prize:
+        t.append(f"\nA prize question: {pr.prize}. A solution before then wins it; the best essay may.", style="yellow")
     if pr.player_months_left is not None:
         t.append(f"   ~{max(0.0, pr.player_months_left):.0f} research-months to go")
     if p.team:
@@ -246,10 +250,22 @@ def reckoning_text(view: PlayerView) -> Group | Text:
         later.append("\nWhat the work became in other hands\n", style="bold")
         for name, e in consequences:
             later.append(f"  {name}: {e.text}\n")
+    favors = Text()
+    if r.favors:
+        favors.append("\nFavors done for the school\n", style="bold")
+        for x in r.favors:
+            favors.append(f"  {x}\n")
+    passed = [n for n in (view.offices.nobels if view.offices else []) if n.passed_over]
+    if passed:
+        favors.append("\nPassed over in Stockholm\n", style="bold")
+        for n in reversed(passed):
+            favors.append(f"  {n.year}, {n.discipline_id}: the prize went to {n.laureate}; posterity would have chosen "
+                          f"{n.passed_over}.\n")
     return Group(
         head,
         tree,
         later,
+        favors,
         flist("Sound work the world threw out (credit lost):", r.wrongly_refuted, "green"),
         flist("Errors the world still believes:", r.undetected_errors, "red"),
         flist("Your lineage's errors:", [f for f in r.lineage_findings if not f.sound], "red"),
@@ -399,3 +415,66 @@ def paradigm_detail(v: PlayerView, pv) -> Text:
                 t.append("  (your lineage)", style="cyan")
             t.append("\n")
     return t
+
+
+def venue_text(venue: str | None) -> Text:
+    if venue is None:
+        return Text("")
+    if venue == "printed privately":
+        return Text("privately", style="yellow")
+    if venue == "proceedings":
+        return Text("proceedings", style="dim")
+    return Text(venue if len(venue) <= 26 else venue[:25] + "…")
+
+
+def offices_header(v: PlayerView) -> Text:
+    o = v.offices
+    t = Text()
+    if o is None:
+        return t
+    if o.player_offices:
+        t.append("Your offices: " + "; ".join(o.player_offices) + f" ({o.office_months:.2f} months a term).\n", style="bold")
+    else:
+        t.append("You hold no office. Editorships are offered to the best placed when they fall vacant; academies "
+                 "elect from the eminent.\n", style="italic")
+    if o.nobel_nomination:
+        t.append(f"You have nominated {o.nobel_nomination} for the next Nobel Prize.\n", style="cyan")
+    t.append("Journals — a finding goes to the best journal in its field that will take it; a good venue adds prestige "
+             "and belief, and counts for more in a paradigm fight.", style="dim")
+    return t
+
+
+def offices_detail(v: PlayerView) -> Group:
+    o = v.offices
+    if o is None:
+        return Group(Text(""))
+    acad = Table(box=None, pad_edge=False, show_edge=False, title="Academies", title_justify="left", title_style="bold")
+    for col in ("Academy", "Founded", "Seats", "Members", "Your school"):
+        acad.add_column(col, justify="left")
+    for a in o.academies:
+        acad.add_row(Text(a.name, style="bold cyan" if a.player_member else ""), str(a.founded), f"{len(a.members)}/{a.seats}",
+                     ", ".join(n.split()[-1] for n in a.members), str(a.lineage_members or ""))
+    prizes = Table(box=None, pad_edge=False, show_edge=False, title="Prize questions", title_justify="left", title_style="bold")
+    for col in ("Posed", "Academy", "Question", "Deadline", "Outcome"):
+        prizes.add_column(col, justify="left")
+    for q in o.prizes[:30]:
+        outcome = {"open": Text("open", style="yellow"), "lapsed": Text("lapsed", style="dim")}.get(q.status)
+        if outcome is None:
+            what = "solved" if q.status == "awarded" else "best essay"
+            outcome = Text(f"{what}: {', '.join(q.winners)}", style="green" if q.lineage else "")
+        prizes.add_row(str(q.posed_year), q.academy.replace(" of Sciences", ""), q.problem_name, str(q.deadline_year), outcome)
+    parts: list = [acad, Text(""), prizes]
+    if o.nobels or v.date.year >= 1895:
+        nob = Table(box=None, pad_edge=False, show_edge=False, title="Nobel Prizes", title_justify="left", title_style="bold")
+        for col in ("Year", "Field", "Laureate"):
+            nob.add_column(col, justify="left")
+        for n in o.nobels:
+            nob.add_row(str(n.year), n.discipline_id, Text(n.laureate, style="green" if n.lineage else ""))
+        parts += [Text(""), nob]
+    vind = [(j.name, x) for j in o.journals for x in j.vindicated]
+    if vind:
+        t = Text("\nFamous rejections\n", style="bold")
+        for name, x in vind:
+            t.append(f"  The {name} turned down {x}.\n")
+        parts.append(t)
+    return Group(*parts)

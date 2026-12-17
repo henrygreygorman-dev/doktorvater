@@ -68,9 +68,11 @@ def refute(state: GameState, content: Content, f: Finding, *, by: str | None = N
                 rel.friendship = max(-100.0, rel.friendship + tb.refutation_friendship)
 
     # The question is open again: someone can now do it properly.
+    from . import offices
     from .paradigms import on_refuted
 
     on_refuted(state, content, f)
+    offices.on_refuted(state, content, f)  # the journal that printed it answers for it
     p = state.problems[f.problem_id]
     if p.finding_id == f.id:
         p.closed = False

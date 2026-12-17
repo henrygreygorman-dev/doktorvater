@@ -289,6 +289,13 @@ class Finding(Model):
     replications: list[Replication] = Field(default_factory=list)
     refuted: bool = False  # public verdict; may be wrong
     refuted_term: int | None = None
+    # Where it appeared (03 "Journals"). proceedings: before the field had a journal; private: turned down everywhere.
+    venue_id: str | None = None  # a journal id
+    venue_kind: Literal["journal", "proceedings", "private"] | None = None
+    venue_reputation: float | None = None  # the journal's reputation when it printed it
+    in_press: bool = False  # submitted and accepted (or on an editor's desk), not yet printed
+    withdrawn: bool = False  # a referee caught an error: the author went back to work
+    tried_journal_ids: list[str] = Field(default_factory=list)  # journals that turned it down
 
     @property
     def published(self) -> bool:
@@ -357,9 +364,72 @@ class ParadigmState(Model):
     founder_id: str | None = None
     founded_term: int | None = None
     crank: bool = False  # founded before the strain was there
+    # Each run, each field's temper is drawn afresh (hidden): how much strain it bears before a
+    # challenger is taken seriously, and how much its chairs resist new ideas.
+    threshold_true: float | None = None  # challengers only; None until drawn
+    conservatism_true: float = 0.0  # off every chair's stance score
     stances: dict[str, Stance] = Field(default_factory=dict)  # chair holders (and the player)
     converted_at: dict[str, float] = Field(default_factory=dict)  # id -> share of chairs converted when they did
     adopted_term: int | None = None
+
+
+class EditorTerm(Model):
+    character_id: str
+    from_year: int
+    to_year: int | None = None
+
+
+class JournalState(Model):
+    """A journal's editor and reputation (03 "Journals"). Reputation is public."""
+
+    id: str
+    editor_id: str | None = None
+    reputation: float
+    editors: list[EditorTerm] = Field(default_factory=list)
+    printed: int = 0
+    rejected: dict[str, str] = Field(default_factory=dict)  # finding id -> the editor who turned it down
+    vindicated: list[str] = Field(default_factory=list)  # rejections that proved important (the Mayer case)
+    offer_pending: bool = False  # the editorship has been offered to the player
+    desk: dict[str, int] = Field(default_factory=dict)  # the player's desk decisions: accept/revise/reject/sit -> count
+
+
+class Submission(Model):
+    """A paper accepted and in press, or on the player's desk."""
+
+    finding_id: str
+    journal_id: str
+    until_term: int | None = None  # printed at the start of this term; None: on the player's desk
+    sat_on_by: str | None = None  # the editor who is sitting on it
+
+
+class AcademyState(Model):
+    id: str
+    member_ids: list[str] = Field(default_factory=list)  # living members
+    elected: dict[str, int] = Field(default_factory=dict)  # everyone ever elected -> year
+    next_prize_year: int | None = None
+    slate: list[str] = Field(default_factory=list)  # an election waiting on the player's vote
+    slate_scores_true: dict[str, float] = Field(default_factory=dict)  # hidden: the members' standing of each
+
+
+class PrizeQuestion(Model):
+    """A Preisfrage: an academy poses a real open problem with a deadline (03)."""
+
+    id: str
+    academy_id: str
+    problem_id: str
+    posed_year: int
+    deadline_year: int
+    status: Literal["open", "awarded", "accessit", "lapsed"] = "open"
+    winner_ids: list[str] = Field(default_factory=list)
+    awarded_year: int | None = None
+
+
+class NobelPrize(Model):
+    year: int
+    discipline_id: str
+    laureate_id: str
+    nominations: int = 0
+    passed_over_true: str | None = None  # hidden: whom posterity would have chosen (revealed at the reckoning)
 
 
 class GameOver(Model):
@@ -382,6 +452,13 @@ class GameState(Model):
     universities: dict[str, University] = Field(default_factory=dict)
     programs: dict[str, ProgramState] = Field(default_factory=dict)
     paradigms: dict[str, ParadigmState] = Field(default_factory=dict)
+    journals: dict[str, JournalState] = Field(default_factory=dict)
+    submissions: list[Submission] = Field(default_factory=list)
+    academies: dict[str, AcademyState] = Field(default_factory=dict)
+    prize_questions: list[PrizeQuestion] = Field(default_factory=list)
+    nobels: list[NobelPrize] = Field(default_factory=list)
+    nobel_nominations: dict[str, str] = Field(default_factory=dict)  # the player's, discipline -> character id
+    favors: list[str] = Field(default_factory=list)  # favoritism in votes and prizes: posterity sees it
     problems: dict[str, Problem] = Field(default_factory=dict)
     findings: dict[str, Finding] = Field(default_factory=dict)
     relationships: dict[str, Relationship] = Field(default_factory=dict)
