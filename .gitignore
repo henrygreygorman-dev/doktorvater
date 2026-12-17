@@ -9,3 +9,5 @@ dist/
 saves/
 sim_out/
 *.csv
+*.log
+*.err

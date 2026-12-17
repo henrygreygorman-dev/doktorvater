@@ -1,47 +1,166 @@
 # Doktorvater
 
-A dynastic simulation of academic lineages, from the early German research university (c. 1810) to the mid-twentieth century. Think *Crusader Kings*, except the dynasty is a chain of advisors and students, the realm is a research program, and the wars are priority disputes, paradigm shifts, and the actual wars that come for the department anyway.
+*A dynastic simulation of academic lineages, 1810–1914.*
 
-You play one scholar at a time. You divide their limited working life among research, teaching, advising, fundraising and politics. You choose which students to take on and how to shape them. When your character retires or dies, you continue as one of the students who still considers themselves yours.
+Think *Crusader Kings*, except the dynasty is a chain of advisors and students, the realm is a research program, and the wars are priority disputes, paradigm shifts, and the actual wars that come for the department anyway.
 
-## How these docs are organized
+You play one scholar at a time, starting with a mathematician at Göttingen in 1810. You split their limited working life among research, teaching, advising and politics, choose which students to take on, and decide what to publish. When your scholar retires or dies, you carry on as one of their students. The game ends in 1914, or earlier if your lineage dies out.
 
-| File | What it covers |
+> **Status:** an early, playable prototype with a terminal interface. Expect rough balance and plain screens. See [docs/progress.md](docs/progress.md) for what's built.
+
+## Install and run
+
+You need [uv](https://docs.astral.sh/uv/), which installs the right Python (3.12) by itself, and [git](https://git-scm.com/).
+
+1. **Install uv** (once):
+
+   ```powershell
+   # Windows (PowerShell)
+   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+   ```
+
+   ```sh
+   # macOS / Linux
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   ```
+
+   Open a new terminal afterwards so `uv` is on your PATH.
+
+2. **Get the game and its dependencies:**
+
+   ```sh
+   git clone <this repository's URL> doktorvater
+   cd doktorvater
+   uv sync
+   ```
+
+3. **Play:**
+
+   ```sh
+   uv run python -m doktorvater.ui
+   ```
+
+Use a terminal of at least 140 × 40 characters with a Unicode font. On Windows, use Windows Terminal; the old console window is cramped and may draw it badly. Saves go to `saves/quicksave.json`.
+
+### Controls
+
+| Key | Action |
 |---|---|
-| `docs/01_vision.md` | Pitch, design pillars, tone, how to handle the darker history |
-| `docs/02_characters.md` | Stats, backgrounds, social identity, ideology, personality traits, aging, conditions |
-| `docs/03_time_and_actions.md` | The term calendar, the action budget, the list of actions |
-| `docs/04_research.md` | Disciplines, paradigms, research programs, problems, findings, soundness, paradigm shifts |
-| `docs/05_lineage_and_relationships.md` | Prestige vs. contribution, succession, friends, rivals, co-advising |
-| `docs/06_world.md` | Universities, states, countries, politics, war, emigration |
-| `docs/07_events.md` | Catalog of historical and generic events |
-| `docs/08_mvp_spec.md` | **Start here if you're building.** Concrete scope, data model, formulas, turn loop, milestones |
-| `docs/09_open_questions.md` | Things not yet decided |
+| `n` | Next term |
+| `a` | Auto-advance; it stops by itself when something needs you (`Esc` stops it sooner) |
+| `s` / `l` | Save / load |
+| `r` | Retire (from age 60, if an heir is willing) |
+| `q` | Quit |
+| Mouse, `Tab`, arrows, `Enter` | Switch tabs, select rows, press buttons |
 
-`CLAUDE.md` is a short brief for a coding agent working in this folder.
+## The goal
 
-## Development
+**Build a lineage whose work lasts.** At the end comes *the Reckoning*. It reveals which findings were really sound and what they were really worth, and gives your lineage a score:
 
-Requires [uv](https://docs.astral.sh/uv/) (it supplies Python 3.12).
+> your own work, plus ¾ of your students' work, plus ½ of your grand-students', plus ¼ of everyone further down.
 
-```powershell
-uv sync                                    # install dependencies
-uv run python -m doktorvater.ui            # play (n: next term, a: auto-advance, r: retire, s/l: save/load)
-uv run pytest                              # tests, including determinism
-uv run python -m doktorvater.sim --games 100 --policy max_research --out runs.csv
+The Reckoning shows two scores: the lineage *as the world saw it* and *as it really was*. Prestige earned in life by flashy, unsound work won't count at the end.
+
+Beside each life the Reckoning also shows a **ledger**: what you did and what you let happen, from the petitions you signed or didn't to the students you turned away. It is never netted against contribution. The record keeps both.
+
+The game is lost early if your scholar dies and no one in the lineage is close enough to carry on.
+
+## Core concepts
+
+### Time
+
+A year has three terms: winter and summer (teaching) and the vacation. Each term your scholar has a budget of work-months, set by *Sitzfleisch* (capacity for sustained work). Obligations such as teaching come off the top. You split the rest on the **Allocation** tab:
+
+- research and reading;
+- advising your students;
+- lecturing;
+- fundraising;
+- cultivating patrons (favor);
+- correspondence (which keeps friendships alive and brings news of rivals);
+- administration (influence over appointments).
+
+Dull work costs more for scholars with low *Forbearance*, and some of it quietly slips back into research.
+
+### Your scholar
+
+| Stat | What it does |
+|---|---|
+| **Insight** | How *important* your findings are. Innate; peaks young. |
+| **Rigor** | Whether your findings are *true*. Trainable. |
+| **Breadth** | Working outside your own field. |
+| **Erudition** | Learning that accumulates with every term of work. Loses value when a paradigm falls. |
+| **Sitzfleisch** | How many months you can work per term. |
+| **Forbearance** | Tolerance for scutwork. |
+| **Charm** | Relationships and what happens in the room. |
+| **Inspiration** | Multiplies your students' output. |
+| **Respectability** | Standing with officials and ministries. |
+
+**Insight and Rigor are hidden**, even your own heirs'. You see estimates that sharpen as you advise someone.
+
+### Research
+
+- **Problems** belong to **research programs** (Higher Arithmetic, Electromagnetism, Comparative Philology and others) and sit in dependency trees: solving one opens the next.
+- **You must find problems before you can work on them.** Reading, your advisor, seminars, friends and your own publications bring questions to light. Minor problems in your field are always known.
+- **Pick a problem** on the **Research** tab. Progress depends on your stats, your field, your university's apparatus and who is working with you. Others race you for the same problems, and you hear rumors of their progress.
+- **Finding something** gives you a choice: publish now, hold it a while (it grows in importance, but you risk being scooped), or rush an unfinished result (less sound).
+- **Importance and soundness are uncertain.** Every finding has a public importance estimate and confidence, and a hidden truth. Later work that builds on it raises confidence; failures and replications can refute it, and refutations cascade down everything resting on it. The **Literature** tab lets you replicate others' results.
+- The **Programs** tab shows each program's known questions as a tree, its health (progressive or degenerating), milestones, and your lineage's stake.
+
+### Students and succession
+
+- **Recruiting:** every vacation term brings candidates with exam results and professors' letters. Both are noisy, and letters are sometimes inflated. Candidates without family money need a stipend you pay.
+- **Advising:** your advising time is split by the attention you give each student on the **Students** tab. It trains them, sharpens your estimate of their hidden talent, and builds *affinity*.
+- **Careers:** students take the doctorate after a few years and a published finding, then become *Privatdozenten*, unpaid lecturers waiting for a chair. Getting them chairs is how a lineage spreads.
+- **Your heir:** when you die or retire, you continue as a living member of your lineage whose chain of affinity to you is strong enough (40 or more). Neglected students won't consider themselves yours.
+- The **Lineage** tab shows the family tree.
+
+### The university
+
+- **Prestige** comes from publishing and fades over time. **Money** comes from salary and lecture fees and goes on your household, stipends and apparatus.
+- **Chairs:** when a chair falls empty, the faculty decides a term later. You can lobby for your candidates by spending *favor*, *influence* or your own name. Strong universities poach professors, and you may be called away yourself.
+- **Apparatus** (observatories, laboratories, libraries) speeds the programs it serves, compared with what's normal for the period. A few problems need it outright. Buy it yourself or petition the ministry for an institute (Research tab). An institute also brings salaried assistant posts that keep your doctors in academia.
+- **Colleagues:** friendships and rivalries matter. Invite friends onto your problem, or put your students to work as your hands. As lead you divide the credit, and posterity knows who really did the work.
+- The **Colleagues** and **Universities** tabs show the people and places.
+
+### Paradigms
+
+Some programs rest on a paradigm that can fall:
+
+- field theory against action at a distance;
+- structural chemistry against electrochemical dualism;
+- the Neogrammarians against the older comparative philology.
+
+**Anomalies** (◆ in the problems table) strain a paradigm, and you see only a noisy reading of the strain. Solve a challenger's **founding question** (★) too early and you'll be taken for a crank. Wait too long and someone else will solve it first.
+
+Once a challenge opens, every chair holder in the field converts, waits or resists each year. Their students lean their way, so a big school is a voting bloc. When half the chairs have converted, the old programs fade, old apparatus and old learning lose value, and early converts are rewarded.
+
+Declare your own stand on the **Programs** tab. And when your own student takes up the question that would overturn your life's work, you must decide whether to back them.
+
+### History
+
+The 19th century happens to you: the Göttingen Seven, 1848, the wars of 1866 and 1870, the Kulturkampf, the Althoff system, and the exclusion of women and Jewish scholars from academic careers. Events ask you to sign, petition, appoint, endorse or keep silent.
+
+## Tips for a first game
+
+- **Read the Research tab first.** Take a minor problem you can finish in a few terms. Publishing early builds prestige and money.
+- **Take students early** and advise them. Without an heir, your first death ends the game. Watch the affinity column.
+- **Keep some reading in your allocation,** or you'll run out of good problems.
+- **Don't rush everything.** Unsound results feel great until they're refuted, and the Reckoning remembers.
+- **Use auto-advance (`a`).** It stops whenever a decision needs you.
+
+## Content note
+
+The game covers antisemitism, the exclusion of women, nationalism and war in 19th-century German universities. Your choices are institutional ones: petitions, appointments, endorsements, silences. The game never generates abusive text, and characters who are targeted keep their own agency and research.
+
+## For developers
+
+```sh
+uv run pytest                                                   # tests, including determinism
+uv run python -m doktorvater.sim --games 100 --policy school_builder --out runs.csv
 uv run python -m doktorvater.sim --games 100 --set balance.research.noise_sd=0.4
 ```
 
-Layout: `doktorvater/engine/` is the simulation (a pure library), `doktorvater/content/` holds the YAML content and balance numbers, and `doktorvater/sim/` holds the headless runner and policies. UIs only read `engine.view.player_view(...)` and act through `engine.commands`.
-
-## Status
-
-- **M0 (skeleton):** done. Data model, YAML content, seeded RNG, JSON saves, a headless term loop, determinism tests.
-- **M1 (one scholar):** done. Time budget, research on shared problems with publish/hold/rush and scooping, money, prestige, aging and death, and a terminal UI.
-- **M2 (students and succession):** done. Recruitment pools with exam and letter signals, stipends, advising (estimates, teaching, affinity), graduation and Privatdozent careers, heirs, retirement, and Students and Lineage tabs (r to retire).
-- **M3 (truth and posterity):** done. Confidence moves as findings are built on and replicated; refutations cascade and reopen problems; importance estimates drift toward the truth; a Literature tab (select a finding to replicate it) and an end-of-game Reckoning that reveals true soundness and contribution. Chairs now multiply with reputation, and credit and loyalty travel through the lineage.
-- **M4 (the institution):** done. Empty chairs become vacancies the faculty decides a term later: by prestige, Respectability, friendships and lobbying (spend favor, influence or your name). Strong universities poach professors from weaker ones, and you may be called away (accept, or decline for a bonus). Colleagues drift together or apart by ideology. Correspondence is its own allocation: it keeps distant friendships and decides what you hear about rivals' progress. Ministries fund catch-up chairs; growth adds Extraordinarius posts. New tabs: Universities; Colleagues shows friendship and ideology.
-- **M5 (history):** done. 35 data-driven events in `content/events.yaml`: the Göttingen Seven, 1848–49, annexation, 1870–71, the Kulturkampf, Althoff, the Berlin antisemitism dispute, baptism, the Mensur, priority disputes, refutations, rivals' deaths, defections and more. Colleagues choose too, by temperament. Exclusion rules for women and Jewish scholars are content (`content/rules.yaml`), with petitions. Ideology and the Romantic–Rationalist axis pass from advisor to student. Ministries impose candidates (Althoff era). A ledger records acts and omissions; the Reckoning shows it beside contribution, never netted. Shattering events (1848, 1849, 1870) interrupt with their own screen.
-- **M6 (the workshop):** done. Problems must be found: reading (a new allocation row), advisors, seminars, friends and your own publications bring questions to light, more readily in your own field and nearby ones. A Programs tab shows each program's known questions as a tree, its health, and the lineage's stake. Universities own apparatus (`content/equipment.yaml`) that speeds the programs it serves and gates a few problems; it costs upkeep, and you can buy it yourself or petition for an institute with assistant posts. Joint work: students as your hands, colleagues by invitation, and a credit split you choose (posterity sees who did the work). Chairs can go to scholars from adjacent fields.
-- **M7 (paradigm shifts):** done. Three hand-authored challengers (field theory, structure theory, the Neogrammarians) in `content/paradigms.yaml`. Anomalies and refutations put hidden strain on a paradigm; you read it, noisily. Found the challenger too early and you're a crank. Every chair in the field converts, waits or resists each year, and your students lean your way. When half the chairs have converted, the old programs fade, apparatus and old learning lose value, and early converts are paid. When your own student takes up the founding question, you back them or turn them away. Apparatus now counts against the period norm, and NPC friends sometimes ask you to join their work.
-- **Next:** M8 offices (journals, academies, prizes). Documents 01–07 describe the full game as currently imagined. Document 08 cuts that down to a minimum viable version: one country, a handful of universities, four disciplines, 1810–1914, minimal UI. Most numbers in 08 are first guesses meant to be tuned by simulation.
+- **The engine** (`doktorvater/engine/`) is a pure, seeded, deterministic library. A save plus its seed reproduces a game exactly. UIs only read `engine.view.player_view(...)` and act through `engine.commands`.
+- **Content and balance** (universities, disciplines, programs, events, paradigms, apparatus, every tunable number) live in YAML in `doktorvater/content/`.
+- **The headless simulator** (`doktorvater/sim/`) plays many games with simple policies (`null`, `max_research`, `school_builder`, `cautious`, `prodigy_hunter`) and writes summary statistics, for balance tuning.
+- **Design documents** are in `docs/`: start with `01_vision.md` for the full design and `08_mvp_spec.md` for what's being built. `09_open_questions.md` lists what's undecided, and [progress.md](docs/progress.md) tracks the milestones. `CLAUDE.md` is a brief for coding agents.
