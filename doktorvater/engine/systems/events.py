@@ -369,11 +369,13 @@ def set_stat(state: GameState, content: Content, c: Character, stat: str, amount
 
 
 def add_ledger(state: GameState, c: Character, kind: str, text: str, affected: list[str],
-               magnitude: float | None = None, finding_ids: list[str] | None = None, revealed: bool = True) -> None:
+               magnitude: float | None = None, finding_ids: list[str] | None = None, revealed: bool = True,
+               source: str | None = None) -> None:
+    """``source``: the event or decision that produced the entry; the Reckoning groups omissions by it."""
     state.ledger.append(LedgerEntry(
         id=state.new_id("l"), term=state.date.index, character_id=c.id, kind=kind, text=text,  # type: ignore[arg-type]
         affected_ids=sorted(set(affected) - {c.id}), magnitude=magnitude,
-        source_finding_ids=finding_ids or [], revealed=revealed,
+        source_finding_ids=finding_ids or [], revealed=revealed, source_event_id=source,
     ))
 
 
@@ -518,7 +520,7 @@ def _apply(state: GameState, content: Content, e: dict[str, Any], ctx: Ctx) -> N
             affected += [x.id for x in _group(state, content, e["affected_select"], ctx)]
         finding_ids = [ctx.roles[r] for r in e.get("findings", []) if r in ctx.roles]
         add_ledger(state, c, e["kind"], fmt(state, content, e["text"], ctx.with_target(c.id)), affected,
-                   e.get("magnitude"), finding_ids, e.get("revealed", True))
+                   e.get("magnitude"), finding_ids, e.get("revealed", True), source=ctx.event.id)
     elif t == "mark":
         if e["add"] not in c.marks:
             c.marks.append(e["add"])

@@ -19,8 +19,8 @@ Where the minimum viable version (`docs/08_mvp_spec.md`) stands, milestone by mi
 
 The plan is in `docs/10_roadmap.md`; unscheduled ideas are parked in `docs/11_expansions.md`.
 
-- **Phase 0 (consolidate):** next. Appointment prompts only when they matter; lazy views for faster headless games; a `career_arc` policy; a squeeze metric; grouped ledger omissions; Fraktur headings and Faust epigraphs.
-- **M9 (people):** planned. The person panel as what you know and how you know it; interactions paid from the time pools; stress, coping traits and episodes.
+- **Phase 0 (consolidate):** done. Appointment prompts only when someone who matters has a real chance, with the rest in a one-line digest per term (prompts down by half to two thirds); lazy player views, so headless games run about 5× faster; a `career_arc` policy, now the default for balance reads, with founder and played-character publications reported; a squeeze metric (debt, setbacks, no heir); omissions grouped in the Reckoning; Fraktur headings and Faust epigraphs at the turning points (`content/epigraphs.yaml`). The read is in 09.
+- **M9 (people):** next. The person panel as what you know and how you know it; interactions paid from the time pools; stress, coping traits and episodes.
 - **M10 (a bigger world of work):** planned. About 15 universities; stronger NPC schools; most doctors leaving academia; careers outside the chair; chemistry contracts; women's work outside the universities.
 - **M11 (breadth):** planned. Emerging disciplines (history, physiology, physical chemistry, psychology); more programs; content tools; fieldwork and archives; bookmark starts.
 - **M12 (1914–1933):** draft. War, a thin foreign layer, the ledger's consequence tracing, Weimar and the Notgemeinschaft.

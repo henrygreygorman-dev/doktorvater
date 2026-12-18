@@ -286,6 +286,11 @@ appointments:                      # 08 "Chairs and appointments"
   catchup_threshold: 0.6
   funding_growth: 0.005             # yearly, x the state's generosity...
   funding_prestige_growth: 0.005    # ...plus this per 100 points of average discipline prestige
+  # 10, Phase 0.1: a vacancy asks the player only if it touches them; the rest go into a digest in the log.
+  prompt_adjacency: 0.5             # at the player's university: their field, or one at least this close
+  prompt_friendship: 40             # a candidate who is a friend (at least this)...
+  prompt_rivalry: -40               # ...or a rival (at most this)
+  prompt_top_candidates: 3          # ...and only if that person is among this many best placed (visible standing)
 
 events:
   max_random_per_term: 1

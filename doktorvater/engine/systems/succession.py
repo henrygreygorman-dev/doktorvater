@@ -38,6 +38,7 @@ def open_succession(state: GameState, content: Content, *, retiring: bool) -> bo
                 f"No one who still counts {old.name} as their teacher can carry on. The lineage ends.",
                 kind="milestone",
                 character_ids=[old.id],
+                epigraph="player_death",
             )
         return False
     options = [
@@ -60,6 +61,7 @@ def open_succession(state: GameState, content: Content, *, retiring: bool) -> bo
         options,
         character_id=old.id,
         payload={"retiring": retiring},
+        epigraph=None if retiring else "player_death",
     )
     return True
 

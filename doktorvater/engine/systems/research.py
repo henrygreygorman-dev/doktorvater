@@ -262,18 +262,21 @@ def _check_milestones(state: GameState, content: Content, program_id: str) -> No
         total = sum(credit.values()) or 1.0
         for cid in sorted(credit):
             state.characters[cid].prestige += m.reward * credit[cid] / total
+        done = ps.milestones_reached == len(prog.milestones)
         state.add_log(
-            f"{prog.name} reaches a milestone: {m.n_findings} published findings.",
+            f"{prog.name} reaches {'its last' if done else 'a'} milestone: {m.n_findings} published findings.",
             kind="milestone",
             character_ids=sorted(credit),
+            epigraph="program_completed" if done else None,
         )
 
 
 # --- decisions -----------------------------------------------------------------
 
 
-def _notice(state: GameState, text: str) -> None:
-    open_decision(state, NOTICE, text, [DecisionOption(id="ok", label="Noted")], character_id=state.player_character_id)
+def _notice(state: GameState, text: str, epigraph: str | None = None) -> None:
+    open_decision(state, NOTICE, text, [DecisionOption(id="ok", label="Noted")], character_id=state.player_character_id,
+                  epigraph=epigraph)
 
 
 @register_resolver(NOTICE)

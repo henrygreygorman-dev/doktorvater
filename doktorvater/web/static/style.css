@@ -16,6 +16,7 @@
   --cyan: #1f6f86;
   --blue: #36589e;
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --fraktur: "UnifrakturMaguntia", var(--serif);  /* headings only, never body text (10, Phase 0.6) */
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
@@ -339,4 +340,21 @@ body.nolog .split { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
 
 .reck td { vertical-align: top; }
 .ledger .omission { color: var(--muted); font-size: 12px; }
+details.omission-group { margin: 4px 0; color: var(--muted); }
+details.omission-group summary { cursor: pointer; }
+details.omission-group .names { margin: 4px 0 8px 18px; font-size: 12px; }
 .ledger .act { font-weight: 600; }
+
+/* --- Fraktur headings and Faust epigraphs (10, Phase 0.6) ------------------------------------- */
+.brand, .boot-box h1, .modal h2, .yearmark, h2.reckoning-title { font-family: var(--fraktur); font-weight: normal; }
+.brand { font-size: 24px; }
+.boot-box h1 { font-size: 56px; }
+.modal h2 { font-size: 24px; }
+.yearmark { font-size: 16px; color: var(--ink); }
+blockquote.epigraph { margin: 8px auto 14px; padding: 0 0 0 12px; border-left: 2px solid var(--line); max-width: 520px; text-align: left; }
+blockquote.epigraph .de { font-family: var(--serif); font-style: italic; font-size: 15px; line-height: 1.45; }
+blockquote.epigraph .gloss { font-family: var(--serif); font-size: 12px; color: var(--muted); margin-top: 3px; }
+blockquote.epigraph .who { font-size: 11px; color: var(--faint); margin-top: 2px; }
+.entry blockquote.epigraph { margin: 3px 0 4px 10px; }
+.entry blockquote.epigraph .de { font-size: 13px; }
+#boot-epigraph blockquote.epigraph { margin-bottom: 22px; }

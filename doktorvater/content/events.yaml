@@ -17,6 +17,8 @@
 # effects:   see content.EFFECT_TYPES; `role` defaults to the target; `where`
 #            gates an effect on its role; `scale` multiplies amount by
 #            conviction | low_conviction | a number in the hook data
+# ledger:    kind, text, affected; an omission may add group_text, the wording the
+#            Reckoning uses when several of the lineage share it ("Kept their heads down ...")
 # text:      {role}, {role_university}, {role_age}, {role_he/his/him/He/His},
 #            {finding}, {finding_authors}, {year}, data keys like {chair}, {university_name}
 
@@ -382,6 +384,7 @@
         - type: ledger
           kind: omission
           text: "Kept {target_his} head down during the Berlin antisemitism dispute, {year}."
+          group_text: "Kept their heads down during the Berlin antisemitism dispute, {year}."
           where: {not_origin: [german_jewish]}
 
 - id: career_baptism

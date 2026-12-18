@@ -299,10 +299,11 @@ def graduation(state: GameState, content: Content) -> None:
                 state.add_log(f"{s.name} takes the doctorate{under} and becomes a Privatdozent.",
                               kind="graduation", character_ids=[s.id, *s.advisor_ids])
         elif terms >= sb.max_terms:
-            leave_academia(state, s, "gives up the doctorate and leaves the university")
+            leave_academia(state, s, "gives up the doctorate and leaves the university",
+                           epigraph="student_leaves" if state.player_character_id in s.advisor_ids else None)
 
 
-def leave_academia(state: GameState, c: Character, how: str) -> None:
+def leave_academia(state: GameState, c: Character, how: str, epigraph: str | None = None) -> None:
     c.position = Position.NONE
     c.left_academia_term = state.date.index
     c.current_problem_id = None
@@ -312,7 +313,7 @@ def leave_academia(state: GameState, c: Character, how: str) -> None:
         for chair in state.universities[uid].chairs:
             if chair.holder_id == c.id:
                 chair.holder_id = None
-    state.add_log(f"{c.name} {how}.", kind="career", character_ids=[c.id])
+    state.add_log(f"{c.name} {how}.", kind="career", character_ids=[c.id], epigraph=epigraph)
 
 
 def privatdozent_attrition(state: GameState, content: Content) -> None:

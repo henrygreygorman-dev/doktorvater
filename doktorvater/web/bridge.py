@@ -56,7 +56,10 @@ class WebGame:
 
     def meta(self) -> str:
         r = self.content.balance.research
-        return json.dumps({"rush_threshold": r.rush_threshold})
+        return json.dumps({
+            "rush_threshold": r.rush_threshold,
+            "epigraphs": {k: e.model_dump() for k, e in self.content.epigraphs.items()},
+        }, ensure_ascii=False)
 
     def view(self) -> str:
         """The full player view. The log carries only entries not sent before (``log_from`` says where they start)."""

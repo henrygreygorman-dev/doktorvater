@@ -347,7 +347,7 @@ def on_scooped(state: GameState, f: Finding) -> None:
         if sub.sat_on_by == state.player_character_id and state.player.alive:
             add_ledger(state, state.player, "act",
                        f"Sat on {_names(state, f)}'s paper on “{state.problems[f.problem_id].name}”; "
-                       "they lost priority.", [a.character_id for a in f.authors])
+                       "they lost priority.", [a.character_id for a in f.authors], source="editor_desk")
     f.in_press = False
 
 

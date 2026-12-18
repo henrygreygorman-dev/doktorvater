@@ -48,7 +48,7 @@ def _vacate_npc_chair(state, content, uni_id, discipline):
 
 def _resolve_next_term(state, content):
     state.date = state.date.next()
-    AP.resolve_vacancies(state, content)
+    AP.log_digest(state, AP.resolve_vacancies(state, content))
 
 
 # --- appointments -----------------------------------------------------------------------------
@@ -84,7 +84,7 @@ def test_lobbying_for_your_student(quiet):
     state = new_game(quiet, 1)
     resolve_all(state, quiet)
     p = state.player
-    pd = _person(state, quiet, "goettingen", "chemistry", Position.PRIVATDOZENT, prestige=5)
+    pd = _person(state, quiet, "goettingen", "chemistry", Position.PRIVATDOZENT, prestige=200)  # a real chance (10, Phase 0.1)
     pd.advisor_ids = [p.id]
     pd.affinity_to_advisor = 60
     p.favor, p.influence = 10.0, 5.0

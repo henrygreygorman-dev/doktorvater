@@ -235,6 +235,14 @@ def reckoning_text(view: PlayerView) -> Group | Text:
                      Text(f"{n.revealed_contribution:.1f}", style=style), ledger_cell(n.ledger))
         consequences += [(n.name, e) for e in n.ledger if e.kind in ("consequence", "accomplishment")]
 
+    silences = Text()
+    if r.omission_groups:
+        silences.append("\nSilences shared\n", style="bold")
+        for g in r.omission_groups:
+            silences.append(f"  {g.title}, {g.year}: ", style="bold dim")
+            silences.append(f"{g.text}\n", style="dim")
+            silences.append(f"    {', '.join(g.members)}\n", style="dim italic")
+
     def flist(title: str, items, style: str) -> Text:
         t = Text()
         t.append(f"\n{title}\n", style=f"bold {style}")
@@ -264,6 +272,7 @@ def reckoning_text(view: PlayerView) -> Group | Text:
     return Group(
         head,
         tree,
+        silences,
         later,
         favors,
         flist("Sound work the world threw out (credit lost):", r.wrongly_refuted, "green"),
@@ -275,8 +284,8 @@ def ledger_cell(entries) -> Text:
     """Acts and knowing contributions in full; omissions smaller (dim). Consequences are listed apart."""
     t = Text()
     for e in entries:
-        if e.kind in ("consequence", "accomplishment"):
-            continue
+        if e.kind in ("consequence", "accomplishment") or getattr(e, "group", None):
+            continue  # consequences are listed apart; shared omissions under "Silences shared"
         style = "dim" if e.kind == "omission" else "bold"
         who = f" ({', '.join(e.affected[:4])}{'…' if len(e.affected) > 4 else ''})" if e.affected else ""
         t.append(f"{e.text}{who}\n", style=style)

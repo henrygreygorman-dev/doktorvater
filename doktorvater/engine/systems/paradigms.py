@@ -233,7 +233,7 @@ def on_refuted(state: GameState, content: Content, f: Finding) -> None:
             ps.stances = {}
             ps.converted_at = {}
             state.add_log(f"With its founding result refuted, {content.paradigms[pid].name} collapses.",
-                          kind="paradigm")
+                          kind="paradigm", epigraph="paradigm_falls")
 
 
 # --- the adoption campaign --------------------------------------------------------------------
@@ -418,7 +418,7 @@ def adopt(state: GameState, content: Content, pd: ParadigmDef) -> None:
 
     who = f", founded by {founder.name}," if founder is not None else ""
     state.add_log(f"{pd.name}{who} is now the view of most chairs: {old_pd.name} is superseded.",
-                  kind="paradigm", character_ids=[founder.id] if founder else [])
+                  kind="paradigm", character_ids=[founder.id] if founder else [], epigraph="paradigm_falls")
     pid = state.player_character_id
     mine = ps.stances.get(pid)
     if pid == ps.founder_id:
@@ -502,7 +502,7 @@ def _resolve_hinge_student(state: GameState, content: Content, d: Decision, opti
         state.add_log(f"{pl.name} backs {c.name}'s work on “{p.name}”.", kind="paradigm", character_ids=[pl.id, c.id])
         return
     rel.friendship = max(-100.0, rel.friendship + b.block_friendship)
-    add_ledger(state, pl, "act", f"Turned {c.name} away from “{p.name}”.", [c.id])
+    add_ledger(state, pl, "act", f"Turned {c.name} away from “{p.name}”.", [c.id], source="hinge_student")
     defy = b.block_defy_chance * (2.0 if "courageous" in c.traits else 1.0)
     if state.rng.bernoulli(min(1.0, defy)):
         rel.friendship = max(-100.0, rel.friendship + b.block_friendship)

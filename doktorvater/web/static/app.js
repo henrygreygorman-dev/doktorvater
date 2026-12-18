@@ -146,7 +146,15 @@ const LOG_ROUTINE = new Set(["info", "research", "student", "near_tie", "vacancy
 // State
 // ---------------------------------------------------------------------------------------------
 let V = null; // the latest player view
-let META = { rush_threshold: 0.8 };
+let META = { rush_threshold: 0.8, epigraphs: {} };
+
+// A Faust line for a turning point (content/epigraphs.yaml): Goethe's German first, our own gloss below.
+function epigraphHtml(id) {
+  const e = id && META.epigraphs ? META.epigraphs[id] : null;
+  if (!e) return "";
+  return `<blockquote class="epigraph" lang="de"><div class="de">${esc(e.german).replace(/\n/g, "<br>")}</div>
+    <div class="gloss" lang="en">${esc(e.gloss)}</div><div class="who" lang="en">${esc(e.speaker)}</div></blockquote>`;
+}
 const LOG = [];
 const UI = {
   tab: "research",
@@ -850,13 +858,13 @@ function tabOffices() {
 function tabReckoning() {
   const r = V.reckoning;
   if (!r) return `<p><i>Posterity's verdict comes when the game ends: which findings were sound, what they were really worth, and who got credit they didn't deserve (or lost credit they did).</i></p>`;
-  let h = `<h2>The Reckoning</h2><p>Lineage score as the world saw it: <b>${num(r.lineage_score_estimated)}</b> &nbsp; As it really was: <b>${num(r.lineage_score_revealed)}</b></p>
+  let h = `<h2 class="reckoning-title">The Reckoning</h2>${epigraphHtml("reckoning")}<p>Lineage score as the world saw it: <b>${num(r.lineage_score_estimated)}</b> &nbsp; As it really was: <b>${num(r.lineage_score_revealed)}</b></p>
     <p class="hint"><i>Contribution and the ledger are never combined: the record keeps both.</i></p>`;
   const consequences = [];
   h += `<div class="tablewrap"><table class="data reck"><thead><tr><th>Scholar</th><th class="num">Believed</th><th class="num">Real</th><th>The ledger</th></tr></thead><tbody>`;
   for (const n of r.lineage) {
     const cls = n.revealed_contribution > n.estimated_contribution * 1.25 + 0.1 ? "green" : n.revealed_contribution < n.estimated_contribution * 0.75 - 0.1 ? "red" : "";
-    const ledger = n.ledger.filter((e) => !["consequence", "accomplishment"].includes(e.kind)).map((e) => {
+    const ledger = n.ledger.filter((e) => !["consequence", "accomplishment"].includes(e.kind) && !e.group).map((e) => {
       const whoS = e.affected.length ? ` (${e.affected.slice(0, 4).join(", ")}${e.affected.length > 4 ? "…" : ""})` : "";
       return `<div class="${e.kind === "omission" ? "omission" : "act"}">${e.year}: ${esc(e.text + whoS)}</div>`;
     }).join("");
@@ -865,6 +873,11 @@ function tabReckoning() {
       <td class="num ${cls}">${num(n.revealed_contribution)}</td><td class="ledger">${ledger}</td></tr>`;
   }
   h += `</tbody></table></div>`;
+  if (r.omission_groups.length) {
+    h += `<h3>Silences shared</h3><p class="hint">Omissions many of your lineage shared, by event and year. Each name is also on the record above.</p>`;
+    h += r.omission_groups.map((g) => `<details class="omission-group"><summary><b>${esc(g.title)}, ${g.year}:</b> ${esc(g.text)}</summary>
+      <div class="names">${g.member_ids.map((id, i) => who(id, g.members[i])).join(", ")}</div></details>`).join("");
+  }
   if (consequences.length) h += `<h3>What the work became in other hands</h3><ul>${consequences.map(([n, e]) => `<li>${esc(n)}: ${esc(e.text)}</li>`).join("")}</ul>`;
   if (r.favors.length) h += `<h3>Favors done for the school</h3><ul>${r.favors.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   const passed = (V.offices ? V.offices.nobels : []).filter((n) => n.passed_over);
@@ -930,12 +943,12 @@ function openCharacter(id, quiet = false) {
 // ---------------------------------------------------------------------------------------------
 // Dialogs
 // ---------------------------------------------------------------------------------------------
-function choose(title, prompt, options, cancellable = true) {
+function choose(title, prompt, options, cancellable = true, epigraph = null) {
   return new Promise((resolve) => {
     UI.modalOpen = true;
     const root = $("#modal-root");
     const opts = options.map((o, i) => `<button data-choice="${i}" ${o.enabled === false ? "disabled" : ""}>${esc(o.label)}${o.enabled === false && o.locked_reason ? `<span class="locked">${esc(o.locked_reason)}</span>` : ""}</button>`).join("");
-    root.innerHTML = `<div class="backdrop"><div class="modal">${title ? `<h2>${esc(title)}</h2>` : ""}<div class="prompt">${esc(prompt)}</div>
+    root.innerHTML = `<div class="backdrop"><div class="modal">${title ? `<h2>${esc(title)}</h2>` : ""}${epigraphHtml(epigraph)}<div class="prompt">${esc(prompt)}</div>
       <div class="options">${opts}</div>${cancellable ? `<div class="footer"><button data-choice="cancel">Cancel (Esc)</button></div>` : ""}</div></div>`;
     const done = (v) => { root.innerHTML = ""; UI.modalOpen = false; UI.modalCancel = null; resolve(v); };
     UI.modalCancel = cancellable ? () => done(null) : null;
@@ -969,7 +982,7 @@ async function handlePending() {
   UI.showingDecision = true;
   try {
     const d = V.pending_decisions[0];
-    const choice = d.kind === "shattering" ? await shattering(d) : await choose(d.payload.title || "", d.prompt, d.options, false);
+    const choice = d.kind === "shattering" ? await shattering(d) : await choose(d.payload.title || "", d.prompt, d.options, false, d.epigraph);
     if (choice != null) await command({ type: "resolve_decision", decision_id: d.id, option_id: choice }, false);
   } finally {
     UI.showingDecision = false;
@@ -1099,7 +1112,7 @@ function logMatches(e) {
   return true;
 }
 function entryHtml(e) {
-  return `<div class="entry ${esc(e.kind)}"><span class="t">${TERM_SHORT[e.term_index % 3]}</span>${esc(e.text)}</div>`;
+  return `<div class="entry ${esc(e.kind)}"><span class="t">${TERM_SHORT[e.term_index % 3]}</span>${esc(e.text)}${epigraphHtml(e.epigraph)}</div>`;
 }
 function appendLog(from, entries) {
   if (from === 0 && LOG.length) { LOG.length = 0; $("#log").innerHTML = ""; }
@@ -1374,6 +1387,7 @@ async function bootStatus(m) {
   }
   if (m.status !== "ready") { st.textContent = m.status; return; }
   META = JSON.parse(await call("meta"));
+  $("#boot-epigraph").innerHTML = epigraphHtml("title");
   st.textContent = "";
   const auto = await store.get("auto").catch(() => null);
   const quick = await store.get("quick").catch(() => null);

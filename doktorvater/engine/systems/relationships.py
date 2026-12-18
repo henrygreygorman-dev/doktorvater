@@ -28,6 +28,21 @@ def friendship(state: GameState, a: str, b: str) -> float:
     return rel.friendship if rel is not None else 0.0
 
 
+def close_to_player(state: GameState, c: Character) -> bool:
+    """Someone the player is close to by work: their own student, a student they advised, or a character they played."""
+    return (state.player_character_id in c.advisor_ids or c.months_advised_by_player > 0
+            or c.id in state.player_history)
+
+
+def matters_to_player(state: GameState, content: Content, c: Character) -> bool:
+    """The player themself, someone close to them, or a friend or rival (10, Phase 0.1)."""
+    if c.id == state.player_character_id or close_to_player(state, c):
+        return True
+    ab = content.balance.appointments
+    f = friendship(state, state.player_character_id, c.id)
+    return f >= ab.prompt_friendship or f <= ab.prompt_rivalry
+
+
 def change(state: GameState, a: str, b: str, delta: float) -> None:
     if a == b or delta == 0:
         return

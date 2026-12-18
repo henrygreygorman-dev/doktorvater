@@ -8,14 +8,14 @@ fine: they're for the designer, not the player.
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 from doktorvater.engine import CommandError, Content, ResolveDecision, SetAllocation
 from doktorvater.engine.calendar import TERMS_PER_YEAR
 from doktorvater.engine.model import GameState
 from doktorvater.engine.session import Session
 from doktorvater.engine.setup import new_game
-from doktorvater.engine.systems.lineage import descendants
+from doktorvater.engine.systems.lineage import descendants, heir_candidates
 from doktorvater.engine.systems.testing import revealed_contribution, true_share
 
 from .policies import Policy
@@ -95,9 +95,48 @@ class GameSummary:
     prizes_lineage: int  # won (solution or essay) by the lineage
     nobels_lineage: int
     favors: int  # favoritism posterity records
+    played_published: int = 0  # 10, Phase 0.3: published findings by any character the player played
+    # 10, Phase 0.4: the squeeze, over the terms the player played (0 when no trace was kept)
+    terms_played: int = 0
+    terms_in_debt: int = 0
+    terms_setback: int = 0  # the played character was scooped or had a finding refuted
+    terms_no_heir: int = 0  # no living descendant eligible as heir (lost students don't count)
+    squeeze_share: float = 0.0  # share of terms with two or more of those at once
+    appointment_prompts: int = 0  # 10, Phase 0.1: lobbying decisions the player was asked
 
 
-def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None = None) -> GameState:
+@dataclass
+class Trace:
+    """Per-term readings taken while a game is played (the squeeze metric, 10 Phase 0.4)."""
+
+    terms: int = 0
+    in_debt: int = 0
+    setback: int = 0
+    no_heir: int = 0
+    squeezed: int = 0
+    appointment_prompts: int = 0
+    _seen: dict[str, int] = field(default_factory=dict)
+
+    def record(self, state: GameState, content: Content) -> None:
+        p = state.player
+        if not p.alive or state.game_over is not None:
+            return
+        mine = [f for f in state.findings.values() if any(a.character_id == p.id for a in f.authors)]
+        hits = sum(f.scooped for f in mine) + sum(f.refuted for f in mine)
+        prev = self._seen.get(p.id)  # None on a character's first term as the player: nothing to compare yet
+        setback = prev is not None and hits > prev
+        self._seen[p.id] = hits
+        debt = p.money < 0
+        no_heir = not any(h.eligible and not h.lost_student for h in heir_candidates(state, content))
+        self.terms += 1
+        self.in_debt += debt
+        self.setback += setback
+        self.no_heir += no_heir
+        self.squeezed += (debt + setback + no_heir) >= 2
+
+
+def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None = None,
+              trace: Trace | None = None) -> GameState:
     state = new_game(content, seed)
     session = Session(content, state)
     terms = 0
@@ -106,6 +145,8 @@ def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None
             if not state.pending_decisions:
                 break
             pending = state.pending_decisions[0]
+            if trace is not None and pending.kind == "appointment":
+                trace.appointment_prompts += 1
             only = [o.id for o in pending.options if o.enabled]
             if len(only) == 1:  # a notice: nothing to decide, so no need to build a view
                 session.command(ResolveDecision(decision_id=pending.id, option_id=only[0]))
@@ -130,10 +171,12 @@ def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None
             continue
         session.advance(1)
         terms += 1
+        if trace is not None:
+            trace.record(state, content)
     return state
 
 
-def summarize(state: GameState, content: Content, policy: Policy) -> GameSummary:
+def summarize(state: GameState, content: Content, policy: Policy, trace: Trace | None = None) -> GameSummary:
     player_id = state.lineage_root_id
     root = state.characters[player_id]
     tree = descendants(state, player_id)
@@ -144,7 +187,8 @@ def summarize(state: GameState, content: Content, policy: Policy) -> GameSummary
         for a in f.authors:
             true_contrib[a.character_id] = true_contrib.get(a.character_id, 0.0) + revealed_contribution(f, true_share(a))
     published_all = [f for f in state.findings.values() if f.published]
-    appointments = [e for e in state.log if e.kind == "appointment" and " is appointed to " in e.text]
+    appointments = state.appointment_record
+    played = set(state.player_history)
     refutation_terms = Counter(f.refuted_term for f in published_all if f.refuted)
     weights = content.balance.prestige.lineage_weights
     lineage_score = sum(v * weights[min(depth[cid], len(weights) - 1)] for cid, v in true_contrib.items() if cid in depth)
@@ -166,10 +210,10 @@ def summarize(state: GameState, content: Content, policy: Policy) -> GameSummary
         founder_doctorates=sum(1 for c in founder_students if c.doctorate_term is not None),
         lineage_doctorates=sum(1 for c in lineage if c.doctorate_term is not None),
         lineage_chairs_at_end=sum(1 for c in lineage if c.alive and c.position.value == "ordinarius"),
-        lineage_appointments=sum(1 for e in appointments if e.character_ids and e.character_ids[0] in depth),
-        player_moves=sum(1 for e in appointments if "called from" in e.text and e.character_ids[0] in state.player_history),
-        calls_total=sum(1 for e in appointments if "called from" in e.text),
-        outsiders_total=sum(1 for e in appointments if "(from outside)" in e.text),
+        lineage_appointments=sum(1 for a in appointments if a.character_id in depth),
+        player_moves=sum(1 for a in appointments if a.from_university_id and a.character_id in played),
+        calls_total=sum(1 for a in appointments if a.from_university_id),
+        outsiders_total=sum(1 for a in appointments if a.outside),
         catchup_chairs=sum(1 for e in state.log if e.kind == "institution" and e.text.startswith("Not to fall behind")),
         lineage_score_true=round(lineage_score, 2),
         total_chairs_at_end=sum(len(u.chairs) for u in state.universities.values()),
@@ -226,6 +270,13 @@ def summarize(state: GameState, content: Content, policy: Policy) -> GameSummary
         prizes_lineage=sum(1 for q in state.prize_questions if any(w in depth for w in q.winner_ids)),
         nobels_lineage=sum(1 for n in state.nobels if n.laureate_id in depth),
         favors=len(state.favors),
+        played_published=sum(1 for f in published_all if any(a.character_id in played for a in f.authors)),
+        terms_played=trace.terms if trace else 0,
+        terms_in_debt=trace.in_debt if trace else 0,
+        terms_setback=trace.setback if trace else 0,
+        terms_no_heir=trace.no_heir if trace else 0,
+        squeeze_share=round(trace.squeezed / trace.terms, 3) if trace and trace.terms else 0.0,
+        appointment_prompts=trace.appointment_prompts if trace else 0,
     )
 
 

@@ -11,7 +11,9 @@ Building a view never touches the RNG, so looking at the game can't change it.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from functools import cached_property
+
+from pydantic import BaseModel, ConfigDict, PrivateAttr, computed_field
 
 from . import formulas as F
 from .calendar import TERMS_PER_YEAR, GameDate
@@ -202,6 +204,18 @@ class LedgerEntryView(V):
     text: str
     year: int
     affected: list[str]  # names
+    group: str | None = None  # an omission shown with others from the same event and year (Reckoning.omission_groups)
+
+
+class OmissionGroupView(V):
+    """Omissions from one event in one year, shared by several members of the lineage (10, Phase 0.5)."""
+
+    key: str
+    title: str  # the event, e.g. "The Berlin antisemitism dispute"
+    year: int
+    text: str  # e.g. "12 members of your lineage kept their heads down during ..."
+    members: list[str]  # names
+    member_ids: list[str]
 
 
 class ReckoningNode(V):
@@ -219,6 +233,7 @@ class Reckoning(V):
     lineage_score_estimated: float
     lineage_score_revealed: float
     lineage: list[ReckoningNode]
+    omission_groups: list[OmissionGroupView] = []  # acts and knowing contributions are never grouped
     favors: list[str] = []  # favoritism in elections, prizes and nominations: posterity sees it
     wrongly_refuted: list[ReckoningFinding]  # sound work the world threw out: credit lost
     undetected_errors: list[ReckoningFinding]  # unsound work the world still believes (confidence >= 50%)
@@ -441,31 +456,102 @@ class LineageNodeView(V):
 
 
 class PlayerView(V):
+    """What the player may see.
+
+    The cheap parts are fields. The expensive parts (characters, findings, problems, programs, paradigms, offices,
+    the workshop, universities, the lineage, the reckoning) are computed on first use and cached, so a headless
+    policy that reads only a few pays only for those (10, Phase 0.2). They serialize like any field.
+
+    A view describes the game at the moment it was built: read what you need from it before acting on the game.
+    """
+
     date: GameDate
     date_label: str
     game_over: str | None
     currency: str
     player: PlayerCharacterView
-    characters: dict[str, CharacterView]  # academics, lineage members and current candidates
-    universities: dict[str, UniversityView]
-    problems: dict[str, ProblemView]
-    programs: dict[str, ProgramView]
-    findings: dict[str, FindingView]
     friendships: dict[str, float]  # other character id -> the player's friendship with them
     vacancies: list[VacancyView]  # chairs the faculties will fill next term
-    workshop: WorkshopView | None  # None without a university post
-    paradigms: list[ParadigmView] = []
-    offices: OfficesView | None = None
     students: list[StudentView]
     student_capacity: int
     candidates: list[CandidateView]  # the player's recruitment pool, while open
-    lineage: list[LineageNodeView]  # depth-first from the founder
-    lineage_estimated_score: float  # weighted by depth: balance.prestige.lineage_weights
     lineage_weights: list[float]
     can_retire: bool
-    reckoning: Reckoning | None  # None until the game is over
     log: list[LogEntry]
     pending_decisions: list[Decision]
+    _parts: "_Parts" = PrivateAttr()
+
+    @computed_field  # type: ignore[prop-decorator]
+    @cached_property
+    def characters(self) -> dict[str, CharacterView]:
+        """Academics, lineage members and current candidates."""
+        return self._parts.characters()
+
+    @computed_field  # type: ignore[prop-decorator]
+    @cached_property
+    def universities(self) -> dict[str, UniversityView]:
+        return self._parts.universities()
+
+    @computed_field  # type: ignore[prop-decorator]
+    @cached_property
+    def problems(self) -> dict[str, ProblemView]:
+        return self._parts.problems()
+
+    @computed_field  # type: ignore[prop-decorator]
+    @cached_property
+    def programs(self) -> dict[str, ProgramView]:
+        return self._parts.programs()
+
+    @computed_field  # type: ignore[prop-decorator]
+    @cached_property
+    def findings(self) -> dict[str, FindingView]:
+        return self._parts.findings()
+
+    @computed_field  # type: ignore[prop-decorator]
+    @cached_property
+    def held_findings(self) -> list[FindingView]:
+        """The player character's own finished results not yet published (cheap: no scan of the literature)."""
+        return self._parts.held_findings()
+
+    @computed_field  # type: ignore[prop-decorator]
+    @cached_property
+    def workshop(self) -> WorkshopView | None:
+        """None without a university post."""
+        return self._parts.workshop()
+
+    @computed_field  # type: ignore[prop-decorator]
+    @cached_property
+    def paradigms(self) -> list[ParadigmView]:
+        return self._parts.paradigms()
+
+    @computed_field  # type: ignore[prop-decorator]
+    @cached_property
+    def offices(self) -> OfficesView | None:
+        return self._parts.offices()
+
+    @computed_field  # type: ignore[prop-decorator]
+    @cached_property
+    def lineage(self) -> list[LineageNodeView]:
+        """Depth-first from the founder."""
+        return self._parts.lineage_nodes()[0]
+
+    @computed_field  # type: ignore[prop-decorator]
+    @cached_property
+    def lineage_estimated_score(self) -> float:
+        """Weighted by depth: balance.prestige.lineage_weights."""
+        return self._parts.lineage_nodes()[1]
+
+    @computed_field  # type: ignore[prop-decorator]
+    @cached_property
+    def reckoning(self) -> Reckoning | None:
+        """None until the game is over."""
+        return self._parts.reckoning()
+
+    def force(self) -> "PlayerView":
+        """Compute every lazy part now (for tests that compare lazy and eager views)."""
+        for name in type(self).model_computed_fields:
+            getattr(self, name)
+        return self
 
 
 def _character_view(state: GameState, cid: str) -> dict:
@@ -514,8 +600,232 @@ def _budget_view(state: GameState, content: Content) -> BudgetView | None:
     )
 
 
-def player_view(state: GameState, content: Content, log_tail: int | None = 200, programs: bool = True) -> PlayerView:
-    """Everything the player may see. ``programs=False`` leaves out the Programs tab (headless policies don't read it)."""
+class _Parts:
+    """Builds the expensive parts of a view on demand, each once."""
+
+    def __init__(self, state: GameState, content: Content, programs: bool) -> None:
+        self.state, self.content, self.with_programs = state, content, programs
+        self._cache: dict[str, object] = {}
+
+    def _once(self, key: str, build):  # type: ignore[no-untyped-def]
+        if key not in self._cache:
+            self._cache[key] = build()
+        return self._cache[key]
+
+    # --- shared pieces ------------------------------------------------------------------
+    def tree(self) -> list:
+        return self._once("tree", lambda: lineage.descendants(self.state, self.state.lineage_root_id))
+
+    def lineage_ids(self) -> set[str]:
+        return self._once("lineage_ids", lambda: {e.character_id for e in self.tree()})
+
+    def visible_ids(self) -> list[str]:
+        """Characters worth knowing about: academics, the whole lineage, and current candidates."""
+        def build() -> list[str]:
+            state = self.state
+            in_lineage = self.lineage_ids()
+            pool_members = {cid for ids in state.recruitment_pools.values() for cid in ids}
+            return [
+                cid for cid in sorted(state.characters)
+                if cid in in_lineage or cid in pool_members
+                or (state.characters[cid].alive and state.characters[cid].position != Position.NONE)
+            ]
+        return self._once("visible_ids", build)
+
+    def visible_set(self) -> set[str]:
+        return self._once("visible_set", lambda: set(self.visible_ids()))
+
+    # --- the parts ----------------------------------------------------------------------
+    def characters(self) -> dict[str, CharacterView]:
+        return {cid: CharacterView(**_character_view(self.state, cid)) for cid in self.visible_ids()}
+
+    def universities(self) -> dict[str, UniversityView]:
+        return {
+            uid: UniversityView(
+                id=u.id,
+                name=u.name,
+                state=u.state,
+                prestige_by_discipline={d: round(v, 2) for d, v in u.prestige_by_discipline.items()},
+                funding=u.funding,
+                equipment=dict(sorted(u.equipment.items())),
+                institutes=list(u.institutes),
+                chairs=[ChairView(discipline_id=ch.discipline_id, holder_id=ch.holder_id, rank=ch.rank) for ch in u.chairs],
+            )
+            for uid, u in sorted(self.state.universities.items())
+        }
+
+    def problems(self) -> dict[str, ProblemView]:
+        return self._once("problems", self._build_problems)
+
+    def _build_problems(self) -> dict[str, ProblemView]:
+        state, content = self.state, self.content
+        p = state.player
+        visible = self.visible_set()
+        scale = content.balance.research.difficulty_scale
+        attemptable = {x.id for x in problems.attemptable_by(state, p.id)} if p.alive else set()
+        hinges = content.challenger_by_hinge()
+        anomalies = {a: pd.name for pd in content.paradigms.values() for a in pd.anomalies}
+        out = {}
+        prize_labels = {q.problem_id: f"{content.academies[q.academy_id].name}, deadline {q.deadline_year}"
+                        for q in state.prize_questions if q.status == "open"}
+        own_problems = {f.problem_id for f in state.findings.values() if any(a.character_id == p.id for a in f.authors)}
+        for pid in sorted(state.problems):
+            pr = state.problems[pid]
+            if not (pr.closed or problems.is_open(state, pr)):
+                continue  # not yet conceivable: unknown to the world
+            if pr.closed and pr.minor and pid not in own_problems:
+                continue  # closed minor problems are history nobody needs on screen
+            if not pr.closed and not awareness.knows(p, pr):
+                continue  # open questions the player hasn't found yet (04 "Finding problems")
+            own = pr.progress_true.get(p.joined_id if p.joined_id and pid == p.current_problem_id else p.id, 0.0)
+            months_left = None
+            if not pr.closed and p.alive:
+                rate = research.expected_progress_per_month(state, content, p, pr)
+                months_left = round((pr.difficulty - own) / rate, 1) if rate > 0 else None
+            out[pid] = ProblemView(
+                id=pr.id,
+                program_id=pr.program_id,
+                program_name=content.programs[pr.program_id].name,
+                discipline_id=pr.discipline_id,
+                name=pr.name,
+                type=pr.type,
+                minor=pr.minor,
+                difficulty=round(pr.difficulty / scale, 2),
+                importance_estimate=pr.importance_estimate,
+                requires=list(pr.requires),
+                closed=pr.closed,
+                finding_id=pr.finding_id,
+                attemptable=pid in attemptable,
+                equipment_multiplier=1.0 if pr.closed else round(equipment.multiplier(state, content, p.university_id, pr.program_id), 3),
+                needs_equipment=[] if pr.closed else [f"{content.equipment[k].name} {lvl}" for k, lvl in equipment.lacking(state, p, pr).items()],
+                founds=hinges[pid].name if pid in hinges else None,
+                anomaly_of=anomalies.get(pid),
+                prize=prize_labels.get(pid),
+                player_progress=round(own / pr.difficulty, 4),
+                player_months_left=months_left,
+                rumors={cid: v for cid, v in sorted(pr.progress_rumor.items()) if cid != p.id and cid in visible},
+            )
+        return out
+
+    def _finding_view(self, f) -> FindingView:  # type: ignore[no-untyped-def]
+        state, content = self.state, self.content
+        return FindingView(
+            id=f.id,
+            problem_id=f.problem_id,
+            problem_name=state.problems[f.problem_id].name,
+            program_id=f.program_id,
+            type=f.type,
+            authors={a.character_id: a.credit_share for a in f.authors},
+            author_names=[state.characters[a.character_id].name for a in f.authors],
+            completed_term=f.completed_term,
+            published_term=f.published_term,
+            held=f.held,
+            scooped=f.scooped,
+            rushed=f.rushed,
+            confidence=round(F.sigmoid(f.confidence_logodds), 4),
+            importance_estimate=round(f.importance_estimate, 3),
+            depends_on=list(f.depends_on),
+            discipline_id=state.problems[f.problem_id].discipline_id,
+            built_on=f.built_on,
+            replications=[
+                ReplicationView(character_id=r.character_id, name=state.characters[r.character_id].name, term=r.term, confirmed=r.confirmed)
+                for r in f.replications
+            ],
+            refuted=f.refuted,
+            refuted_term=f.refuted_term,
+            venue=(content.journals[f.venue_id].name if f.venue_kind == "journal" and f.venue_id in content.journals
+                   else "printed privately" if f.venue_kind == "private"
+                   else "proceedings" if f.venue_kind == "proceedings" else None),
+            in_press=f.in_press,
+            withdrawn=f.withdrawn,
+        )
+
+    def findings(self) -> dict[str, FindingView]:
+        pid = self.state.player_character_id
+        return {
+            fid: self._finding_view(f)
+            for fid, f in sorted(self.state.findings.items())
+            # Unpublished work is secret to everyone but its authors.
+            if f.published or any(a.character_id == pid for a in f.authors)
+        }
+
+    def held_findings(self) -> list[FindingView]:
+        pid = self.state.player_character_id
+        return [
+            self._finding_view(f) for _, f in sorted(self.state.findings.items())
+            if f.held and any(a.character_id == pid for a in f.authors)
+        ]
+
+    def workshop(self) -> WorkshopView | None:
+        return _workshop(self.state, self.content)
+
+    def paradigms(self) -> list[ParadigmView]:
+        return _paradigms(self.state, self.content, self.lineage_ids())
+
+    def offices(self) -> OfficesView | None:
+        return _offices(self.state, self.content, self.lineage_ids())
+
+    def programs(self) -> dict[str, ProgramView]:
+        if not self.with_programs:
+            return {}
+        visible = self.visible_set()
+        names = {cid: self.state.characters[cid].name for cid in visible}
+        return _programs(self.state, self.content, self.problems(), names, self.lineage_ids())
+
+    def lineage_nodes(self) -> tuple[list[LineageNodeView], float]:
+        return self._once("lineage_nodes", self._build_lineage_nodes)
+
+    def _build_lineage_nodes(self) -> tuple[list[LineageNodeView], float]:
+        state, content = self.state, self.content
+        p = state.player
+        contribution: dict[str, float] = {}
+        for f in state.findings.values():
+            if f.published:
+                for a in f.authors:
+                    contribution[a.character_id] = contribution.get(a.character_id, 0.0) + testing.estimated_contribution(
+                        f, a.credit_share
+                    )
+        weights = content.balance.prestige.lineage_weights
+        nodes = []
+        score = 0.0
+        for e in self.tree():
+            c = state.characters[e.character_id]
+            est = contribution.get(c.id, 0.0)
+            score += est * weights[min(e.depth, len(weights) - 1)]
+            nodes.append(
+                LineageNodeView(
+                    id=c.id,
+                    name=c.name,
+                    depth=e.depth,
+                    parent_id=e.parent_id,
+                    birth_year=c.birth_year,
+                    death_year=c.death_year,
+                    alive=c.alive,
+                    position=c.position,
+                    university=state.universities[c.university_id].name if c.university_id else None,
+                    discipline_id=c.discipline_id,
+                    affinity_to_advisor=round(c.affinity_to_advisor, 1),
+                    prestige=round(c.prestige, 1),
+                    estimated_contribution=round(est, 2),
+                    is_player=c.id == p.id,
+                    was_player=c.id in state.player_history,
+                )
+            )
+        return nodes, round(score, 2)
+
+    def reckoning(self) -> Reckoning | None:
+        if self.state.game_over is None:
+            return None
+        return _reckoning(self.state, self.content, self.tree())
+
+
+def player_view(state: GameState, content: Content, log_tail: int | None = 200, programs: bool = True,
+                eager: bool = False) -> PlayerView:
+    """Everything the player may see.
+
+    ``programs=False`` leaves out the Programs tab (headless policies don't read it). The expensive parts are lazy;
+    ``eager`` computes them all at once.
+    """
     p = state.player
     budget = _budget_view(state, content)
     player = PlayerCharacterView(
@@ -535,50 +845,19 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
         team=_team(state),
         joined_lead=state.characters[p.joined_id].name if p.joined_id in state.characters else None,
     )
+    parts = _Parts(state, content, programs)
     sb = content.balance.students
     now = state.date.index
 
-    # --- the lineage --------------------------------------------------------------
-    contribution: dict[str, float] = {}
-    published_authors: set[str] = set()
-    for f in state.findings.values():
-        if f.published:
-            for a in f.authors:
-                published_authors.add(a.character_id)
-                contribution[a.character_id] = contribution.get(a.character_id, 0.0) + testing.estimated_contribution(
-                    f, a.credit_share
-                )
-    tree = lineage.descendants(state, state.lineage_root_id)
-    weights = content.balance.prestige.lineage_weights
-    lineage_nodes = []
-    score = 0.0
-    for e in tree:
-        c = state.characters[e.character_id]
-        est = contribution.get(c.id, 0.0)
-        score += est * weights[min(e.depth, len(weights) - 1)]
-        lineage_nodes.append(
-            LineageNodeView(
-                id=c.id,
-                name=c.name,
-                depth=e.depth,
-                parent_id=e.parent_id,
-                birth_year=c.birth_year,
-                death_year=c.death_year,
-                alive=c.alive,
-                position=c.position,
-                university=state.universities[c.university_id].name if c.university_id else None,
-                discipline_id=c.discipline_id,
-                affinity_to_advisor=round(c.affinity_to_advisor, 1),
-                prestige=round(c.prestige, 1),
-                estimated_contribution=round(est, 2),
-                is_player=c.id == p.id,
-                was_player=c.id in state.player_history,
-            )
-        )
-
     # --- students and candidates ------------------------------------------------------------
     student_views = []
-    for s in state.students_index().get(p.id, []):
+    my_students = state.students_index().get(p.id, [])
+    published_authors: set[str] = set()
+    if my_students:
+        mine = {s.id for s in my_students}
+        published_authors = {a.character_id for f in state.findings.values() if f.published
+                             for a in f.authors if a.character_id in mine}
+    for s in my_students:
         pr = state.problems.get(s.current_problem_id or "")
         terms = now - (s.enrolled_term or now)
         student_views.append(
@@ -633,136 +912,26 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
             )
         )
 
-    # Characters worth knowing about: academics, the whole lineage, and current candidates.
-    in_lineage = {e.character_id for e in tree}
-    pool_members = {cid for ids in state.recruitment_pools.values() for cid in ids}
-    characters = {
-        cid: CharacterView(**_character_view(state, cid))
-        for cid in sorted(state.characters)
-        if cid in in_lineage
-        or cid in pool_members
-        or (state.characters[cid].alive and state.characters[cid].position != Position.NONE)
-    }
-    universities = {
-        uid: UniversityView(
-            id=u.id,
-            name=u.name,
-            state=u.state,
-            prestige_by_discipline={d: round(v, 2) for d, v in u.prestige_by_discipline.items()},
-            funding=u.funding,
-            equipment=dict(sorted(u.equipment.items())),
-            institutes=list(u.institutes),
-            chairs=[ChairView(discipline_id=ch.discipline_id, holder_id=ch.holder_id, rank=ch.rank) for ch in u.chairs],
-        )
-        for uid, u in sorted(state.universities.items())
-    }
-
-    scale = content.balance.research.difficulty_scale
-    attemptable = {x.id for x in problems.attemptable_by(state, p.id)} if p.alive else set()
-    hinges = content.challenger_by_hinge()
-    anomalies = {a: pd.name for pd in content.paradigms.values() for a in pd.anomalies}
-    problem_views = {}
-    prize_labels = {q.problem_id: f"{content.academies[q.academy_id].name}, deadline {q.deadline_year}"
-                    for q in state.prize_questions if q.status == "open"}
-    own_problems = {f.problem_id for f in state.findings.values() if any(a.character_id == p.id for a in f.authors)}
-    for pid in sorted(state.problems):
-        pr = state.problems[pid]
-        if not (pr.closed or problems.is_open(state, pr)):
-            continue  # not yet conceivable: unknown to the world
-        if pr.closed and pr.minor and pid not in own_problems:
-            continue  # closed minor problems are history nobody needs on screen
-        if not pr.closed and not awareness.knows(p, pr):
-            continue  # open questions the player hasn't found yet (04 "Finding problems")
-        own = pr.progress_true.get(p.joined_id if p.joined_id and pid == p.current_problem_id else p.id, 0.0)
-        months_left = None
-        if not pr.closed and p.alive:
-            rate = research.expected_progress_per_month(state, content, p, pr)
-            months_left = round((pr.difficulty - own) / rate, 1) if rate > 0 else None
-        problem_views[pid] = ProblemView(
-            id=pr.id,
-            program_id=pr.program_id,
-            program_name=content.programs[pr.program_id].name,
-            discipline_id=pr.discipline_id,
-            name=pr.name,
-            type=pr.type,
-            minor=pr.minor,
-            difficulty=round(pr.difficulty / scale, 2),
-            importance_estimate=pr.importance_estimate,
-            requires=list(pr.requires),
-            closed=pr.closed,
-            finding_id=pr.finding_id,
-            attemptable=pid in attemptable,
-            equipment_multiplier=1.0 if pr.closed else round(equipment.multiplier(state, content, p.university_id, pr.program_id), 3),
-            needs_equipment=[] if pr.closed else [f"{content.equipment[k].name} {lvl}" for k, lvl in equipment.lacking(state, p, pr).items()],
-            founds=hinges[pid].name if pid in hinges else None,
-            anomaly_of=anomalies.get(pid),
-            prize=prize_labels.get(pid),
-            player_progress=round(own / pr.difficulty, 4),
-            player_months_left=months_left,
-            rumors={cid: v for cid, v in sorted(pr.progress_rumor.items()) if cid != p.id and cid in characters},
-        )
-
-    findings = {
-        fid: FindingView(
-            id=f.id,
-            problem_id=f.problem_id,
-            problem_name=state.problems[f.problem_id].name,
-            program_id=f.program_id,
-            type=f.type,
-            authors={a.character_id: a.credit_share for a in f.authors},
-            author_names=[state.characters[a.character_id].name for a in f.authors],
-            completed_term=f.completed_term,
-            published_term=f.published_term,
-            held=f.held,
-            scooped=f.scooped,
-            rushed=f.rushed,
-            confidence=round(F.sigmoid(f.confidence_logodds), 4),
-            importance_estimate=round(f.importance_estimate, 3),
-            depends_on=list(f.depends_on),
-            discipline_id=state.problems[f.problem_id].discipline_id,
-            built_on=f.built_on,
-            replications=[
-                ReplicationView(character_id=r.character_id, name=state.characters[r.character_id].name, term=r.term, confirmed=r.confirmed)
-                for r in f.replications
-            ],
-            refuted=f.refuted,
-            refuted_term=f.refuted_term,
-            venue=(content.journals[f.venue_id].name if f.venue_kind == "journal" and f.venue_id in content.journals
-                   else "printed privately" if f.venue_kind == "private"
-                   else "proceedings" if f.venue_kind == "proceedings" else None),
-            in_press=f.in_press,
-            withdrawn=f.withdrawn,
-        )
-        for fid, f in sorted(state.findings.items())
-        # Unpublished work is secret to everyone but its authors.
-        if f.published or any(a.character_id == p.id for a in f.authors)
-    }
+    visible = parts.visible_set()
     friendships = {}
     for key in sorted(state.relationships):
         a, b = key.split("|")
         other = b if a == p.id else a if b == p.id else None
-        if other is not None and other in characters:
+        if other is not None and other in visible:
             friendships[other] = round(state.relationships[key].friendship, 1)
     log = state.log if log_tail is None else state.log[-log_tail:] if log_tail > 0 else []
-    return PlayerView(
+    view = PlayerView(
         date=state.date,
         date_label=str(state.date),
         game_over=state.game_over.reason if state.game_over else None,
         currency=content.economy.currency,
         player=player,
-        characters=characters,
-        universities=universities,
-        problems=problem_views,
-        findings=findings,
         friendships=friendships,
-        workshop=_workshop(state, content),
-        paradigms=_paradigms(state, content, {e.character_id for e in tree}),
-        offices=_offices(state, content, {e.character_id for e in tree}),
         vacancies=[
             VacancyView(
                 id=vac.id, university_id=vac.university_id, university_name=state.universities[vac.university_id].name,
                 discipline_id=vac.discipline_id, rank=vac.rank, opened_term=vac.opened_term,
-                candidate_ids=[c for c in vac.candidate_ids if c in characters],
+                candidate_ids=[c for c in vac.candidate_ids if c in visible],
                 player_lobbied_for=sorted(vac.lobby),  # only the player's lobbying is stored on the vacancy
             )
             for vac in state.vacancies
@@ -770,20 +939,19 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
         students=student_views,
         student_capacity=students.capacity(p, content),
         candidates=candidates,
-        lineage=lineage_nodes,
-        lineage_estimated_score=round(score, 2),
-        lineage_weights=list(weights),
+        lineage_weights=list(content.balance.prestige.lineage_weights),
         can_retire=(
             p.alive
             and state.game_over is None
             and p.age(state.date.year) >= content.balance.succession.retire_min_age
             and p.position not in (Position.EMERITUS, Position.STUDENT)
         ),
-        programs=_programs(state, content, problem_views, characters, {e.character_id for e in tree}) if programs else {},
-        reckoning=_reckoning(state, content, tree) if state.game_over is not None else None,
         log=[e.model_copy() for e in log],
         pending_decisions=[d.model_copy(deep=True) for d in state.pending_decisions],
     )
+    view._parts = parts
+    return view.force() if eager else view
+
 
 def _offices(state: GameState, content: Content, lineage_ids: set[str]) -> OfficesView:
     p = state.player
@@ -939,7 +1107,7 @@ def _paradigms(state: GameState, content: Content, lineage_ids: set[str]) -> lis
 STANCE_ORDER = {"converts": 0, "waits": 1, "resists": 2}
 
 
-def _programs(state: GameState, content: Content, problem_views: dict, characters: dict, lineage_ids: set[str]) -> dict:
+def _programs(state: GameState, content: Content, problem_views: dict, names: dict[str, str], lineage_ids: set[str]) -> dict:
     p = state.player
     out = {}
     published = programs.published_by_program(state)
@@ -965,7 +1133,7 @@ def _programs(state: GameState, content: Content, problem_views: dict, character
                 solved_minor += 1
                 if not (f and any(a.character_id in lineage_ids for a in f.authors)):
                     continue
-            working = [characters[c].name for c in pv.rumors if c in characters]
+            working = [names[c] for c in pv.rumors if c in names]
             if not pr.closed and p.current_problem_id == pid:
                 working.insert(0, p.name)
             rows.append(ProgramProblemView(
@@ -994,6 +1162,44 @@ def _programs(state: GameState, content: Content, problem_views: dict, character
     return out
 
 
+def _omission_groups(state: GameState, content: Content, in_tree: set[str]) -> list[tuple[OmissionGroupView, list[str]]]:
+    """Omissions by lineage members that share an event and a year, when there are two or more (10, Phase 0.5).
+
+    Returns each group with the ids of its ledger entries.
+    """
+    by_key: dict[tuple[str, int], list] = {}
+    for entry in state.ledger:
+        if entry.kind == "omission" and entry.source_event_id and entry.character_id in in_tree:
+            by_key.setdefault((entry.source_event_id, entry.term // TERMS_PER_YEAR), []).append(entry)
+    out = []
+    for (source, year), entries in sorted(by_key.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        if len(entries) < 2:
+            continue
+        ev = content.events.get(source)
+        texts = {e.text for e in entries}
+        shared = _group_text(ev, year) or (next(iter(texts)) if len(texts) == 1 else None)
+        n = len(entries)
+        text = (f"{n} members of your lineage {shared[:1].lower()}{shared[1:]}" if shared
+                else f"{n} members of your lineage, each in their own way.")
+        out.append((OmissionGroupView(
+            key=f"{source}:{year}", title=ev.title if ev else source, year=year, text=text,
+            members=[state.characters[e.character_id].name for e in entries],
+            member_ids=[e.character_id for e in entries],
+        ), [e.id for e in entries]))
+    return out
+
+
+def _group_text(ev, year: int) -> str | None:  # type: ignore[no-untyped-def]
+    """An event's own wording for an omission many shared (``group_text`` on its ledger effect), if it has one."""
+    if ev is None:
+        return None
+    for effects in [ev.effects, ev.npc_effects] + [o.effects for o in ev.options]:
+        for e in effects:
+            if e.get("type") == "ledger" and e.get("kind") == "omission" and e.get("group_text"):
+                return str(e["group_text"]).replace("{year}", str(year))
+    return None
+
+
 def _reckoning(state: GameState, content: Content, tree: list) -> Reckoning:
     """The end-of-game reveal. Only ever built once the game is over."""
     weights = content.balance.prestige.lineage_weights
@@ -1003,11 +1209,15 @@ def _reckoning(state: GameState, content: Content, tree: list) -> Reckoning:
         for a in f.authors:
             est[a.character_id] = est.get(a.character_id, 0.0) + testing.estimated_contribution(f, a.credit_share)
             rev[a.character_id] = rev.get(a.character_id, 0.0) + testing.revealed_contribution(f, testing.true_share(a))
+    in_tree = {e.character_id for e in tree}
+    groups = _omission_groups(state, content, in_tree)
+    grouped = {eid: g.key for g, ids in groups for eid in ids}
     ledger: dict[str, list[LedgerEntryView]] = {}
     for entry in state.ledger:
         ledger.setdefault(entry.character_id, []).append(LedgerEntryView(
-            kind=entry.kind, text=entry.text, year=entry.term // 3,
+            kind=entry.kind, text=entry.text, year=entry.term // TERMS_PER_YEAR,
             affected=[state.characters[a].name for a in entry.affected_ids if a in state.characters],
+            group=grouped.get(entry.id),
         ))
     nodes = []
     score_est = score_rev = 0.0
@@ -1031,12 +1241,12 @@ def _reckoning(state: GameState, content: Content, tree: list) -> Reckoning:
         )
 
     published = [state.findings[k] for k in sorted(state.findings) if state.findings[k].published]
-    in_tree = {e.character_id for e in tree}
     by_importance = lambda f: -f.importance_true  # noqa: E731
     return Reckoning(
         lineage_score_estimated=round(score_est, 2),
         lineage_score_revealed=round(score_rev, 2),
         lineage=nodes,
+        omission_groups=[g for g, _ in groups],
         favors=list(state.favors),
         wrongly_refuted=[rf(f) for f in sorted((f for f in published if f.refuted and f.sound_true), key=by_importance)[:20]],
         undetected_errors=[

@@ -333,6 +333,10 @@ class AppointmentsBalance(C):
     catchup_threshold: float  # a polity catches up when its best university is below this share of the leader
     funding_growth: float  # yearly, plus...
     funding_prestige_growth: float  # extra yearly growth per 100 points of average discipline prestige
+    prompt_adjacency: float  # a vacancy at the player's university asks them if its field is at least this close
+    prompt_friendship: float  # ...and any vacancy does if a candidate is at least this friendly
+    prompt_rivalry: float  # ...or at most this
+    prompt_top_candidates: int  # ...and only if that candidate is among this many best placed
 
 
 class EventsBalance(C):
@@ -632,6 +636,15 @@ class JournalDef(C):
     reputation: float  # starting value, 0..100
 
 
+class EpigraphDef(C):
+    """A line from Faust for a turning point (10, Phase 0.6): Goethe's German, our own plain gloss."""
+
+    id: str  # the screen or moment
+    german: str
+    gloss: str
+    speaker: str
+
+
 class AcademyDef(C):
     """An academy (03 "Academies and prizes"): members elected by the members."""
 
@@ -853,6 +866,7 @@ class Content(C):
     paradigms: dict[str, ParadigmDef] = {}
     journals: dict[str, JournalDef] = {}
     academies: dict[str, AcademyDef] = {}
+    epigraphs: dict[str, EpigraphDef] = {}
     fingerprint: str = ""
 
     DEFAULT_ADJACENCY: ClassVar[float] = 0.05
@@ -1077,6 +1091,7 @@ def load_raw_content(content_dir: Path = DEFAULT_CONTENT_DIR) -> dict[str, Any]:
         "paradigms": _index(_read_yaml(d / "paradigms.yaml")["paradigms"], "paradigm"),
         "journals": _index(_read_yaml(d / "journals.yaml")["journals"], "journal"),
         "academies": _index(_read_yaml(d / "academies.yaml")["academies"], "academy"),
+        "epigraphs": _index(_read_yaml(d / "epigraphs.yaml")["epigraphs"], "epigraph"),
     }
 
 

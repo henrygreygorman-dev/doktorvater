@@ -33,6 +33,24 @@ def _normalized(alloc: dict[ActionType, float]) -> dict[ActionType, float]:
     return {a: alloc.get(a, 0.0) / total for a in ActionType}
 
 
+def _with_floor(alloc: dict[ActionType, float], floor: float) -> dict[ActionType, float]:
+    """Raise research and reading to ``floor`` together, taking the difference evenly from everything else."""
+    bench = alloc[A.RESEARCH] + alloc[A.READ]
+    if floor <= 0 or bench >= floor - 1e-9:
+        return alloc
+    rest = 1.0 - bench
+    need = floor - bench
+    out = {a: v * (1.0 - need / rest) for a, v in alloc.items() if a not in (A.RESEARCH, A.READ)}
+    research_share = alloc[A.RESEARCH] / bench if bench > 0 else 1.0
+    out[A.RESEARCH] = floor * research_share
+    out[A.READ] = floor * (1.0 - research_share)
+    return {a: out.get(a, 0.0) for a in ActionType}
+
+
+def _lerp(a: float, b: float, t: float) -> float:
+    return a + (b - a) * max(0.0, min(1.0, t))
+
+
 class Policy:
     name = "base"
     allocation: dict[ActionType, float] = {
@@ -65,11 +83,17 @@ class Policy:
                 return o.id
         return STAY_OUT
 
+    research_floor = 0.0  # research + reading never fall below this share (10, Phase 0.3)
+
+    def target_allocation(self, view: PlayerView) -> dict[ActionType, float]:
+        """The allocation this policy wants now (by default, fixed)."""
+        return dict(self.allocation)
+
     def choose_allocation(self, view: PlayerView) -> dict[ActionType, float] | None:
         """Return a new standing allocation, or None to keep the current one."""
-        target = _normalized(self.allocation)
+        target = _with_floor(_normalized(self.target_allocation(view)), self.research_floor)
         current = view.player.allocation
-        if any(abs(current.get(a, 0.0) - target[a]) > 1e-9 for a in ActionType):
+        if any(abs(current.get(a, 0.0) - target[a]) > 1e-6 for a in ActionType):
             return target
         return None
 
@@ -79,7 +103,7 @@ class Policy:
         if decision.kind == PUBLISH_OR_HOLD:
             return "hold" if self.hold_terms > 0 else "publish"
         if decision.kind == CREDIT_SPLIT:
-            return self.credit_split
+            return self.split_credit(view, decision)
         if decision.kind == COLLAB_INVITE:
             return "accept" if self.accept_invitations else "decline"
         if decision.kind == STANCE:
@@ -130,8 +154,15 @@ class Policy:
         c = next(c for c in view.candidates if c.id == candidate_id)
         return (c.exam["insight"] + c.letter["insight"] + c.exam["rigor"] + c.letter["rigor"]) / 4
 
+    def split_credit(self, view: PlayerView, decision: Decision) -> str:
+        return self.credit_split
+
+    def student_cap(self, view: PlayerView) -> int:
+        """How many current students this policy wants."""
+        return self.max_students
+
     def recruit(self, view: PlayerView, decision: Decision) -> str:
-        if len(view.students) >= self.max_students:
+        if len(view.students) >= self.student_cap(view):
             return DONE_OPTION
         # Policies don't petition for auditors; they take whom the rules let them.
         ids = [o.id for o in decision.options if o.enabled and o.id != DONE_OPTION and not o.id.startswith(PETITION_PREFIX)]
@@ -170,8 +201,8 @@ class Policy:
         out: list[Command] = []  # type: ignore[valid-type]
         if self.hold_terms > 0:
             now = view.date.index
-            for f in view.findings.values():
-                if f.held and view.player.id in f.authors and now - f.completed_term >= self.hold_terms:
+            for f in view.held_findings:
+                if now - f.completed_term >= self.hold_terms:
                     out.append(PublishFinding(finding_id=f.id))
         if self.replicate_every and view.player.replicating_finding_id is None and view.date.index % self.replicate_every == 0:
             target = self.replication_target(view)
@@ -287,6 +318,7 @@ class MaxResearch(Policy):
 class SchoolBuilder(Policy):
     name = "school_builder"
     allocation = {A.RESEARCH: 0.25, A.READ: 0.05, A.ADVISE: 0.4, A.LECTURE: 0.1, A.CULTIVATE: 0.1, A.CORRESPOND: 0.1}
+    research_floor = 0.3  # a strategy, not a caricature (10, Phase 0.3)
     invest_reserve = 6000.0
     petition_min_chance = 0.4
     credit_split = "generous"
@@ -330,6 +362,42 @@ class ProdigyHunter(Policy):
         return out
 
 
+class CareerArc(Policy):
+    """The way the design expects a good player to play (10, Phase 0.3); the default for balance reads.
+
+    Research-heavy until about 40, shifting to advising by 55. Students from about 30, up to four at a time.
+    Generous with students' credit, fair with colleagues'.
+    """
+
+    name = "career_arc"
+    young = {A.RESEARCH: 0.55, A.READ: 0.10, A.ADVISE: 0.15}
+    old = {A.RESEARCH: 0.25, A.READ: 0.10, A.ADVISE: 0.40}
+    scutwork = {A.LECTURE: 0.3, A.FUNDRAISE: 0.2, A.CULTIVATE: 0.2, A.CORRESPOND: 0.2, A.ADMINISTRATION: 0.1}
+    shift_from, shift_to = 40, 55
+    students_from = 30
+    max_students = 4
+    invest_reserve = 6000.0
+    petition_min_chance = 0.5
+    use_hands = True
+    invite_friends = True
+    lobby_with_name = True
+
+    def target_allocation(self, view: PlayerView) -> dict[ActionType, float]:
+        t = (view.player.age - self.shift_from) / (self.shift_to - self.shift_from)
+        core = {a: _lerp(self.young.get(a, 0.0), self.old.get(a, 0.0), t) for a in (A.RESEARCH, A.READ, A.ADVISE)}
+        rest = 1.0 - sum(core.values())
+        return {**core, **{a: rest * w for a, w in self.scutwork.items()}}
+
+    def student_cap(self, view: PlayerView) -> int:
+        return self.max_students if view.player.age >= self.students_from else 0
+
+    def split_credit(self, view: PlayerView, decision: Decision) -> str:
+        f = view.findings.get(decision.payload.get("finding_id", ""))
+        mine = {s.id for s in view.students}
+        others = [a for a in (f.authors if f else {}) if a != view.player.id]
+        return "generous" if others and all(a in mine for a in others) else "contribution"
+
+
 POLICIES: dict[str, type[Policy]] = {
-    p.name: p for p in (NullPolicy, MaxResearch, SchoolBuilder, Cautious, ProdigyHunter)
+    p.name: p for p in (NullPolicy, MaxResearch, SchoolBuilder, Cautious, ProdigyHunter, CareerArc)
 }

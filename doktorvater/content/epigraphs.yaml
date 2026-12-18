@@ -1,0 +1,67 @@
+# Faust epigraphs (10, Phase 0.6), shown at the game's turning points.
+#
+# id:      the screen or moment (the engine and the page refer to these ids):
+#          title | player_death | refuted | rival_attack | student_leaves | paradigm_falls
+#          | stress | program_completed | reckoning
+# german:  Goethe's text (public domain), the main line; line breaks as in the verse.
+# gloss:   a plain English gloss in our own words. Never a modern copyrighted translation;
+#          a public-domain one (Bayard Taylor, 1870-71) may be quoted instead.
+# speaker: who says it in Faust.
+
+epigraphs:
+  - id: title
+    german: |-
+      Habe nun, ach! Philosophie,
+      Juristerei und Medizin,
+      Und leider auch Theologie
+      Durchaus studiert, mit heißem Bemühn.
+    gloss: "Philosophy, law and medicine, and theology too, alas: I have studied them through and through, with burning effort."
+    speaker: "Faust"
+
+  - id: player_death
+    german: |-
+      Ach Gott! die Kunst ist lang;
+      Und kurz ist unser Leben.
+    gloss: "Ah, God! Art is long, and our life is short."
+    speaker: "Wagner, the famulus"
+
+  - id: refuted
+    german: "Es irrt der Mensch, solang er strebt."
+    gloss: "Man errs as long as he strives."
+    speaker: "The Lord"
+
+  - id: rival_attack
+    german: "Ich bin der Geist, der stets verneint!"
+    gloss: "I am the spirit that always denies."
+    speaker: "Mephistopheles"
+
+  - id: student_leaves
+    german: |-
+      Grau, teurer Freund, ist alle Theorie,
+      Und grün des Lebens goldner Baum.
+    gloss: "All theory, dear friend, is grey, and green the golden tree of life."
+    speaker: "Mephistopheles, to a student"
+
+  - id: paradigm_falls
+    german: |-
+      Grau, teurer Freund, ist alle Theorie,
+      Und grün des Lebens goldner Baum.
+    gloss: "All theory, dear friend, is grey, and green the golden tree of life."
+    speaker: "Mephistopheles, to a student"
+
+  - id: stress  # M9: acting against conviction
+    german: "Zwei Seelen wohnen, ach! in meiner Brust."
+    gloss: "Two souls, alas, live in my breast."
+    speaker: "Faust"
+
+  - id: program_completed
+    german: "Verweile doch! du bist so schön!"
+    gloss: "Stay a while! You are so fair!"
+    speaker: "Faust, the words of his wager"
+
+  - id: reckoning
+    german: |-
+      Wer immer strebend sich bemüht,
+      Den können wir erlösen.
+    gloss: "Whoever strives and keeps on striving, him we can redeem."
+    speaker: "Angels, in Part Two"

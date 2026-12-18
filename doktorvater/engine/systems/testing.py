@@ -83,10 +83,19 @@ def refute(state: GameState, content: Content, f: Finding, *, by: str | None = N
     how = f" by {refuter.name}" if refuter is not None else (" in a cascade" if depth else "")
     lineage = _player_lineage_ids(state)
     ids = [a.character_id for a in f.authors] + ([refuter.id] if refuter else [])
-    state.add_log(f"{_names(state, f)}’s “{p.name}” is refuted{how}.", kind="refutation", character_ids=ids)
-    if _is_players(state, f):
+    mine = _is_players(state, f)
+    epigraph = None
+    if mine:
+        from .relationships import friendship
+
+        rival = refuter is not None and refuter.id != state.player_character_id and friendship(
+            state, state.player_character_id, refuter.id) <= content.balance.appointments.prompt_rivalry
+        epigraph = "rival_attack" if rival else "refuted"
+    state.add_log(f"{_names(state, f)}’s “{p.name}” is refuted{how}.", kind="refutation", character_ids=ids,
+                  epigraph=epigraph)
+    if mine:
         _notice(state, f"Your result “{p.name}” has been refuted{how}. You lose the prestige it earned you, "
-                       f"the question is open again, and work resting on it is now in doubt.")
+                       f"the question is open again, and work resting on it is now in doubt.", epigraph=epigraph)
         if refuter is not None and refuter.id != state.player_character_id:
             state.event_hooks.append(EventHook(
                 kind="refutation", roles={"refuter": refuter.id, "finding": f.id},

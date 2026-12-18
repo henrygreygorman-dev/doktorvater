@@ -43,6 +43,7 @@ def open_decision(
     *,
     character_id: str | None = None,
     payload: dict[str, Any] | None = None,
+    epigraph: str | None = None,
 ) -> Decision:
     resolver_for(kind)  # fail early if nobody can resolve it
     if not any(o.enabled for o in options):
@@ -55,6 +56,7 @@ def open_decision(
         prompt=prompt,
         options=options,
         payload=payload or {},
+        epigraph=epigraph,
     )
     state.pending_decisions.append(d)
     return d

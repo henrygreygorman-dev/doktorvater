@@ -3,8 +3,10 @@
 When a chair is empty at the end of a term, a vacancy opens with a list of
 candidates: Privatdozenten and Extraordinarii in the discipline, sitting
 professors at clearly weaker universities (poaching), and an outside name.
-If the player has a stake (their university, their lineage, themselves), they
-can lobby with favor, influence or their own prestige. Next term the faculty
+If the vacancy touches the player (their own chair's field at their
+university, themselves, someone close to them, a friend or a rival; 10,
+Phase 0.1), they can lobby with favor, influence or their own prestige. The
+others go into a one-line digest in the log each term. Next term the faculty
 scores the candidates:
 
     score = prestige + 0.5 x Respectability
@@ -22,10 +24,10 @@ from __future__ import annotations
 from ..characters import generate_character
 from ..content import Content
 from ..decisions import open_decision, register_resolver
-from ..model import Character, DecisionOption, EventHook, GameState, Position, Vacancy
+from ..model import AppointmentRecord, Character, DecisionOption, EventHook, GameState, Position, Vacancy
 from . import awareness, rules
 from .lineage import current_students, descendants
-from .relationships import friendship
+from .relationships import close_to_player, friendship, matters_to_player
 from .research import _notice
 
 APPOINTMENT = "appointment"
@@ -170,25 +172,49 @@ def open_vacancies(state: GameState, content: Content) -> None:
             vac.candidate_ids = candidates_for(state, content, vac)
             state.vacancies.append(vac)
             _maybe_open_lobbying(state, content, vac)
-            # Elsewhere, someone may write to ask the player's frank opinion of a candidate from the lineage.
+            # Elsewhere, someone may write to ask the player's frank opinion of a candidate close to them.
             if state.player.alive and state.player.university_id != uid:
-                lineage = _lineage_ids(state)
                 for cid in vac.candidate_ids:
-                    if cid in lineage and cid != state.player_character_id:
+                    c = state.characters[cid]
+                    if cid != state.player_character_id and matters_to_player(state, content, c):
                         state.event_hooks.append(EventHook(
                             kind="vacancy_candidate", roles={"candidate": cid},
                             data={"vacancy_id": vac.id, "university": uid, "chair": chair_title(content, state, vac)},
                         ))
 
 
-def _stake(state: GameState, vac: Vacancy) -> bool:
+def _stake(state: GameState, content: Content, vac: Vacancy) -> bool:
+    """Whether this vacancy touches the player enough to ask them (10, Phase 0.1)."""
     p = state.player
     if not p.alive:
         return False
     if p.university_id == vac.university_id and p.position in (Position.ORDINARIUS, Position.EXTRAORDINARIUS):
-        return True
-    lineage = _lineage_ids(state)
-    return any(cid in lineage or cid == p.id for cid in vac.candidate_ids)
+        if vac.discipline_id == p.discipline_id or content.adjacency(
+                p.discipline_id, vac.discipline_id, state.date.year) >= content.balance.appointments.prompt_adjacency:
+            return True
+        if p.position == Position.ORDINARIUS and _expected_to_have_a_view(state, content, vac.discipline_id):
+            return True
+    # Those who matter, unless they already hold a full chair (a call would only move someone who is settled).
+    close = [cid for cid in vac.candidate_ids
+             if matters_to_player(state, content, state.characters[cid])
+             and (cid == p.id or state.characters[cid].position != Position.ORDINARIUS)]
+    if not close:
+        return False
+    # Only if someone who matters has a real chance: among the best few by visible standing.
+    work = work_by_discipline(state)
+    ranked = sorted(vac.candidate_ids, key=lambda cid: (
+        -visible_standing(state, content, vac, state.characters[cid], work=work), cid))
+    top = set(ranked[: content.balance.appointments.prompt_top_candidates])
+    return any(cid in top for cid in close)
+
+
+def _expected_to_have_a_view(state: GameState, content: Content, discipline_id: str) -> bool:
+    """A professor who sits in an academy (which spans the sciences) or edits a journal in the field."""
+    from .offices import academy_of, journals_edited
+
+    pid = state.player_character_id
+    return academy_of(state, pid) is not None or any(
+        discipline_id in content.journals[j].disciplines for j in journals_edited(state, pid) if j in content.journals)
 
 
 def chair_title(content: Content, state: GameState, vac: Vacancy) -> str:
@@ -201,15 +227,15 @@ def _upper_first(s: str) -> str:
 
 
 def _maybe_open_lobbying(state: GameState, content: Content, vac: Vacancy) -> None:
-    if not _stake(state, vac) or not vac.candidate_ids:
+    if not vac.candidate_ids or not _stake(state, content, vac):
         return
+    vac.prompted = True
     ab = content.balance.appointments
     p = state.player
     lineage = _lineage_ids(state)
-    cands = sorted(
-        (state.characters[cid] for cid in vac.candidate_ids),
-        key=lambda c: -visible_standing(state, content, vac, c),
-    )
+    work = work_by_discipline(state)
+    standing = {cid: visible_standing(state, content, vac, state.characters[cid], work=work) for cid in vac.candidate_ids}
+    cands = sorted((state.characters[cid] for cid in vac.candidate_ids), key=lambda c: -standing[c.id])
     can_spend = p.favor + p.influence >= 0.5
     mana_bonus = p.favor * ab.lobby_favor_weight + p.influence * ab.lobby_influence_weight
     options: list[DecisionOption] = [DecisionOption(id=STAY_OUT, label="Stay out of it")]
@@ -232,10 +258,10 @@ def _maybe_open_lobbying(state: GameState, content: Content, vac: Vacancy) -> No
             continue
         penalty = rules.formal_penalty(state, content, c, vac.rank, vac.university_id)
         desc = (f"{c.name}{mark}, {c.age(state.date.year)}, {c.position.value} at {where}, prestige {c.prestige:.0f}, "
-                f"standing ≈ {visible_standing(state, content, vac, c):.0f}"
+                f"standing ≈ {standing[c.id]:.0f}"
                 + (f" (the climate costs {c.name.split()[0]} {penalty:.0f})" if penalty else "")
                 + (f", your friendship {f:+.0f}" if c.id != p.id and f else "")
-                + (f", from {content.disciplines[c.discipline_id].name} (fit {fit(state, content, c, vac.discipline_id):.0%})"
+                + (f", from {content.disciplines[c.discipline_id].name} (fit {fit(state, content, c, vac.discipline_id, work):.0%})"
                    if c.discipline_id != vac.discipline_id else ""))
         options.append(DecisionOption(
             id=f"favor:{c.id}",
@@ -315,7 +341,10 @@ def _outsider(state: GameState, content: Content, vac: Vacancy) -> Character:
     return c
 
 
-def resolve_vacancies(state: GameState, content: Content) -> None:
+def resolve_vacancies(state: GameState, content: Content) -> list[tuple[str, str]]:
+    """Fill the vacancies opened last term. Returns the digest: (character id, line) for appointments nobody asked
+    the player about, to be logged together at the end of the institutions phase."""
+    digest: list[tuple[str, str]] = []
     ab = content.balance.appointments
     rng = state.rng
     now = state.date.index
@@ -383,9 +412,17 @@ def resolve_vacancies(state: GameState, content: Content) -> None:
             appointed = c
             break
         if appointed is not None:
-            appoint(state, content, appointed, vac)
+            appoint(state, content, appointed, vac, digest=None if vac.prompted else digest)
         if outsider is not appointed:
             del state.characters[outsider.id]
+    return digest
+
+
+def log_digest(state: GameState, digest: list[tuple[str, str]]) -> None:
+    """One line for the term's appointments the player wasn't asked about."""
+    if digest:
+        state.add_log("Appointments: " + "; ".join(line for _, line in digest) + ".", kind="appointment",
+                      character_ids=[cid for cid, _ in digest])
 
 
 def _ministry_intervenes(state: GameState, content: Content, vac: Vacancy, cands: list[Character],
@@ -471,7 +508,9 @@ def _resolve_call(state: GameState, content: Content, d, option_id: str) -> None
                   f"{state.universities[p.university_id].name} keeps them.", kind="appointment", character_ids=[p.id])
 
 
-def appoint(state: GameState, content: Content, c: Character, vac: Vacancy) -> None:
+def appoint(state: GameState, content: Content, c: Character, vac: Vacancy,
+            digest: list[tuple[str, str]] | None = None) -> None:
+    """Appoint ``c``. With a ``digest`` list, the log line goes there (unless it's the player or someone close)."""
     ab = content.balance.appointments
     new = state.universities[vac.university_id]
     old_id = c.university_id
@@ -508,9 +547,20 @@ def appoint(state: GameState, content: Content, c: Character, vac: Vacancy) -> N
     new.chairs[vac.chair_index].holder_id = c.id
     if vac in state.vacancies:
         state.vacancies.remove(vac)
-    state.add_log(f"{c.name} is appointed to {chair_title(content, state, vac)}{called_from}.",
-                  kind="appointment", character_ids=[c.id])
-    if c.id == state.player_character_id:
+    state.appointment_record.append(AppointmentRecord(
+        term=state.date.index, character_id=c.id, university_id=new.id, discipline_id=vac.discipline_id, rank=vac.rank,
+        from_university_id=old_id if old_id not in (None, new.id) else None,
+        outside=old_id is None and c.id != state.player_character_id,
+    ))
+    is_player = c.id == state.player_character_id
+    close = not is_player and state.player.alive and close_to_player(state, c)
+    if digest is not None and not is_player and not close:
+        mark = " (your lineage)" if c.id in _lineage_ids(state) else ""
+        digest.append((c.id, f"{c.name}{mark} to {chair_title(content, state, vac)}{called_from}"))
+    else:
+        state.add_log(f"{c.name} is appointed to {chair_title(content, state, vac)}{called_from}.",
+                      kind="appointment", character_ids=[c.id])
+    if is_player:
         _notice(state, f"You are appointed to {chair_title(content, state, vac)}{called_from}.")
-    elif c.id in _lineage_ids(state) and state.player.alive:
+    elif close:
         _notice(state, f"{c.name}, of your lineage, is appointed to {chair_title(content, state, vac)}{called_from}.")

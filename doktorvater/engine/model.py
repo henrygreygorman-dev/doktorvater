@@ -176,6 +176,7 @@ class LedgerEntry(Model):
     affected_ids: list[str] = Field(default_factory=list)  # named people the game knows
     magnitude: float | None = None
     source_finding_ids: list[str] = Field(default_factory=list)
+    source_event_id: str | None = None  # the event or decision that produced it (omissions are grouped by it)
     revealed: bool = True  # hidden entries come out later, at the latest at the reckoning
 
 
@@ -208,6 +209,19 @@ class Vacancy(Model):
     waivers: list[str] = Field(default_factory=list)  # excluded by rule, but the ministry made an exception
     imposed_id: str | None = None  # the ministry's own candidate, if it overrode the faculty
     displaced_id: str | None = None  # the faculty's choice it overrode
+    prompted: bool = False  # the player was asked about it (10, Phase 0.1); otherwise it goes in the digest
+
+
+class AppointmentRecord(Model):
+    """One appointment, for the record (the simulator's reads; later, the dominance metrics of 10, M10)."""
+
+    term: int
+    character_id: str
+    university_id: str
+    discipline_id: str
+    rank: Literal["ordinarius", "extraordinarius"]
+    from_university_id: str | None = None  # where they were called from, if they moved
+    outside: bool = False  # from outside the universities
 
 
 class University(Model):
@@ -320,6 +334,7 @@ class LogEntry(Model):
     text: str
     kind: str = "info"
     character_ids: list[str] = Field(default_factory=list)
+    epigraph: str | None = None  # a Faust line for a turning point (content/epigraphs.yaml)
 
 
 class DecisionOption(Model):
@@ -339,6 +354,7 @@ class Decision(Model):
     prompt: str
     options: list[DecisionOption]
     payload: dict[str, Any] = Field(default_factory=dict)
+    epigraph: str | None = None  # a Faust line for a turning point (content/epigraphs.yaml)
 
 
 class ProgramState(Model):
@@ -467,6 +483,7 @@ class GameState(Model):
     # Public reputation of each discipline: recent published importance, decaying yearly. Drives new chairs.
     discipline_reputation: dict[str, float] = Field(default_factory=dict)
     vacancies: list[Vacancy] = Field(default_factory=list)
+    appointment_record: list[AppointmentRecord] = Field(default_factory=list)
     ledger: list[LedgerEntry] = Field(default_factory=list)
     event_hooks: list[EventHook] = Field(default_factory=list)  # cleared every term by the events phase
     event_history: dict[str, int] = Field(default_factory=dict)  # event id (or id:character) -> term last fired
@@ -510,10 +527,10 @@ class GameState(Model):
         if flag in self.event_flags:
             self.event_flags.remove(flag)
 
-    def add_log(self, text: str, kind: str = "info", character_ids: list[str] | None = None) -> None:
-        self.log.append(
-            LogEntry(term_index=self.date.index, text=text, kind=kind, character_ids=character_ids or [])
-        )
+    def add_log(self, text: str, kind: str = "info", character_ids: list[str] | None = None,
+                epigraph: str | None = None) -> None:
+        self.log.append(LogEntry(term_index=self.date.index, text=text, kind=kind,
+                                 character_ids=character_ids or [], epigraph=epigraph))
 
     @property
     def player(self) -> Character:

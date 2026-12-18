@@ -188,3 +188,26 @@ Add to this list as decisions come up during implementation. When something is d
   - **The lineage takes a large share of honors:** school_builder wins 13 of 42 prize questions and 10 of 28 Nobel Prizes (6–16), with 34 academicians; prodigy_hunter and cautious about 7 Nobels each. This tracks the lineage's share of the field (school_builder holds 20 chairs at the end) more than favoritism (median 0–0.5 recorded favors). It's the same question as lineage size (M5 read): the player's school becomes most of German science. Real dynasties (the Göttingen and Leipzig schools) were large but not this dominant.
   - **Paradigm variance holds with offices** (30 games): structure theory founded 1853–1873, adopted 1859–1897; field theory 1858–1879 and 1866–1901; the Neogrammarians 1873–1909 and 1881–1913. About a quarter of foundings are cranks'.
   - Journal reputations stay between about 30 and 70; the field's leader tends to stay ahead, and famous rejections are rare (0–1 a game).
+
+## Phase 0 decisions (provisional)
+
+- **Appointment prompts** (0.1) follow 10's rule with two additions, because the rule alone still asked about 350–470 vacancies a game: a candidate who matters (the player, someone close, a friend or rival) must be among the **three best placed** by visible standing (`appointments.prompt_top_candidates`), and close people who **already hold a full chair** don't trigger a prompt (a call would only move someone settled; the player's own candidacy still does). "Close" uses `months_advised_by_player`, which counts advising by any character the player has played, so a grand-student advised decades ago still counts.
+- **An academician sits in an academy of all the sciences**, so an academician who is an ordinarius is asked about every chair at their own university. The founder starts in an academy.
+- **The lineage notice** ("X, of your lineage, is appointed") now comes only for people close to the player; the rest of the lineage appears, marked, in the term's digest line. Appointments are also kept as structured records (`state.appointment_record`), which the simulator reads instead of log text.
+- **Lazy views** (0.2): `PlayerView`'s expensive parts are computed on first use (characters, universities, problems, programs, findings, held findings, workshop, paradigms, offices, lineage, reckoning) and serialize like fields. A view describes the moment it was built: read what you need before acting. A 50-year test checks that lazy and eager views give the same game.
+- **Speed** (0.2, measured on 4 games each, two policies running side by side): school_builder 129 s → 24 s a game, cautious 81 s → 15 s, about 5×. Most of it came from not rebuilding the whole view for every decision, and from the appointment prompts, which re-totalled everyone's published work for every candidate.
+- **The research floor for school_builder** (0.3) is set at 30%, which its allocation already met (25% research + 5% reading). Its low output isn't the allocation share: with up to eight students, advising and teaching take the months. Left as is: school_builder is meant to be the extreme.
+- **The squeeze metric** (0.4) counts terms played by the player; "no eligible heir" means no living descendant who is old enough and loyal enough, not counting lost students. "Setback" is a term in which one of the played character's findings was scooped or refuted.
+- **Grouped omissions** (0.5) group by event and year, two or more lineage members; an event may give the group wording (`group_text`). Acts and knowing contributions are never grouped; per-character ledgers stay complete.
+- **Epigraphs** (0.6) appear on the title screen and the Reckoning, and on the decision or log line for a played character's death, a refutation of the player's work (Mephistopheles' line if the refuter is a rival), a student of the player's giving up, a paradigm falling (superseded, or collapsing with its founding result), and a program's last milestone. The font comes from Google Fonts; offline, headings fall back to the serif.
+- **First Phase 0 read** (12 games per policy, medians; `career_arc` is now the default):
+
+  | Policy | Reach 1914 | Generations | Lineage | True score | Founder pubs | Played pubs | Terms in debt | No heir | Squeeze | Prompts |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | career_arc | 12/12 | 5 | 281 | 324 | 10 | 57.5 | 116 | 160 | 0.22 | 142 |
+  | school_builder | 12/12 | 6 | 310 | 295 | 4 | 23.5 | 154 | 154 | 0.23 | 144 |
+  | prodigy_hunter | 12/12 | 5 | 176 | 215 | 4 | 24 | 84 | 102 | 0.11 | 158 |
+  | cautious | 12/12 | 5.5 | 136 | 189 | 2 | 18.5 | 59 | 141 | 0.12 | 172 |
+  | max_research | 6/12 | 3.5 | 50 | 170 | 13.5 | 31 | 41 | 237 | 0.22 | 52 |
+
+  Of about 310 terms played. Appointment prompts were 360–720 a game for school_builder before Phase 0. `career_arc` gets the best true score with the founder publishing 10 findings and the played characters 57; it holds 19.5 of 59.5 chairs at the end and 12.5 Nobels, so dominance (M10) is as before. Scooping and refutation of the player's own work are rare (0–2 terms a game): the squeeze is mostly debt and succession. **Debt is common**: school_builder spends half its terms in debt. Worth watching: does that make the game harder or only noisier?

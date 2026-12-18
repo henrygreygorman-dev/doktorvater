@@ -21,7 +21,7 @@ import yaml
 from doktorvater.engine import load_content
 
 from .policies import POLICIES
-from .runner import GameSummary, play_game, summarize, summary_row
+from .runner import GameSummary, Trace, play_game, summarize, summary_row
 
 
 def parse_overrides(pairs: list[str]) -> dict[str, object]:
@@ -37,7 +37,8 @@ def parse_overrides(pairs: list[str]) -> dict[str, object]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m doktorvater.sim", description=__doc__.split("\n\n")[0])
     ap.add_argument("--games", type=int, default=100)
-    ap.add_argument("--policy", choices=sorted(POLICIES), default="null")
+    ap.add_argument("--policy", choices=sorted(POLICIES), default="career_arc",
+                    help="career_arc (the default) plays the way the design expects a good player to")
     ap.add_argument("--seed", type=int, default=1, help="seed of the first game; game i uses seed + i")
     ap.add_argument("--max-terms", type=int, default=None, help="stop each game after this many terms")
     ap.add_argument("--set", dest="overrides", action="append", default=[], metavar="PATH=VALUE",
@@ -56,8 +57,9 @@ def main(argv: list[str] | None = None) -> int:
         writer = csv.DictWriter(out, fieldnames=[f.name for f in fields(GameSummary)])
         writer.writeheader()
         for i in range(args.games):
-            state = play_game(content, args.seed + i, policy, max_terms=args.max_terms)
-            writer.writerow(summary_row(summarize(state, content, policy)))
+            trace = Trace()
+            state = play_game(content, args.seed + i, policy, max_terms=args.max_terms, trace=trace)
+            writer.writerow(summary_row(summarize(state, content, policy, trace)))
     finally:
         if out is not sys.stdout:
             out.close()

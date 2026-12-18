@@ -117,13 +117,14 @@ def phase_institutions(ctx: TermContext) -> None:
     """Graduation; NPCs recruit from last vacation's pools; new pools each vacation."""
     state, content = ctx.state, ctx.content
     students.graduation(state, content)
-    appointments.resolve_vacancies(state, content)
+    digest = appointments.resolve_vacancies(state, content)
     if state.recruitment_pools:
         students.npc_recruitment(state, content)
         students.dispose_pools(state)
     if state.date.term == Term.VACATION:
         students.generate_pools(state, content)
         students.open_recruitment(state, content)
+    appointments.log_digest(state, digest)
 
 
 def phase_aging_and_mortality(ctx: TermContext) -> None:
