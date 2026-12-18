@@ -81,6 +81,33 @@ def refute(state: GameState, content: Content, f: Finding, *, by: str | None = N
         p.progress_rumor = {}
 
     how = f" by {refuter.name}" if refuter is not None else (" in a cascade" if depth else "")
+    from . import stress
+
+    if refuter is not None:
+        from . import knowledge
+        from .relationships import friendship
+
+        knowledge.public_act(state, refuter, f"refuted {_names(state, f)}’s “{p.name}”, {state.date.year}",
+                             ["combative"])
+        feel = [friendship(state, refuter.id, a.character_id) for a in f.authors if a.character_id != refuter.id]
+        rb = content.balance.relationships
+        if any(x >= rb.friend_threshold for x in feel):
+            stress.choice(state, content, refuter, "refute_friend")
+        elif any(x <= rb.rival_threshold for x in feel):
+            stress.choice(state, content, refuter, "refute_rival")
+    for a in f.authors:
+        author = state.characters[a.character_id]
+        if refuter is not None and refuter.id == state.player_character_id and author is not refuter:
+            state.add_flag(f"beaten:{author.id}")
+        if author.alive and author is not refuter:
+            vain = "vain" in author.traits or "vain" in author.hidden_traits
+            stress.circumstance(state, content, author, "refuted", "your work refuted",
+                                content.stress.circumstance["refuted_vain_multiplier"] if vain and content.stress else 1.0)
+            if refuter is not None:
+                from .relationships import friendship as _fr
+
+                if _fr(state, author.id, refuter.id) <= content.balance.relationships.rival_threshold:
+                    stress.circumstance(state, content, author, "rival_attack", "a rival's attack")
     lineage = _player_lineage_ids(state)
     ids = [a.character_id for a in f.authors] + ([refuter.id] if refuter else [])
     mine = _is_players(state, f)

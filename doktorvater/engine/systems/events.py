@@ -385,6 +385,9 @@ def reveal_trait(state: GameState, content: Content, c: Character, trait: str) -
         c.traits.append(trait)
         state.add_log(f"{c.name} turns out to be {content.traits[trait].name.lower()}.", kind="trait",
                       character_ids=[c.id])
+        from . import knowledge
+
+        knowledge.observe(state, c, trait, "public", evidence=f"shown in a crisis, {state.date.year}")
 
 
 def apply_effects(state: GameState, content: Content, effects: list[dict[str, Any]], ctx: Ctx) -> None:
@@ -504,6 +507,9 @@ def _apply(state: GameState, content: Content, e: dict[str, Any], ctx: Ctx) -> N
                 if e["remove"] in lst:
                     lst.remove(e["remove"])
     elif t == "dismiss":
+        from . import stress
+
+        stress.circumstance(state, content, c, "dismissed", "dismissal")
         lifecycle.vacate_positions(state, c)
         c.position = Position.NONE
         c.university_id = None
@@ -537,6 +543,27 @@ def _apply(state: GameState, content: Content, e: dict[str, Any], ctx: Ctx) -> N
         vac = next((v for v in state.vacancies if v.id == ctx.data.get("vacancy_id")), None)
         if vac is not None:
             vac.lobby[c.id] = round(vac.lobby.get(c.id, 0.0) + _amount(e, ctx, c), 3)
+    elif t == "stress":
+        from . import stress
+
+        stress.add(state, content, c, _amount(e, ctx, c), fmt(state, content, e.get("reason", ev_title(ctx)), ctx))
+    elif t == "demand_months":
+        # An event claims months from one of the player's pools for some terms (a colleague's lectures to cover).
+        from ..model import MonthDemand
+
+        state.month_demands.append(MonthDemand(
+            pool=e["pool"], months=float(e["months"]), until_term=state.date.index + int(e.get("terms", 1)),
+            reason=fmt(state, content, e.get("reason", ev_title(ctx)), ctx)))
+    elif t == "reassign_students":
+        # The target's doctoral students go to another role's care (quietly).
+        to = _char(state, ctx, e["to"])
+        if to is not None and to.alive:
+            for s in sorted(state.students_index().get(c.id, []), key=lambda x: x.id):
+                s.advisor_ids = [to.id]
+                s.university_id = to.university_id
+                s.affinity_to_advisor = float(e.get("affinity", 30.0))
+                s.chosen_by_player = to.id == state.player_character_id
+                state.add_log(f"{s.name} goes on with {to.name}.", kind="student", character_ids=[s.id, to.id])
     elif t == "change_advisor":
         to = _char(state, ctx, e["to"])
         if to is not None and to.alive:
@@ -547,6 +574,10 @@ def _apply(state: GameState, content: Content, e: dict[str, Any], ctx: Ctx) -> N
             c.months_advised_by_player = 0.0
     else:
         raise ValueError(f"unknown effect type {t!r}")
+
+
+def ev_title(ctx: Ctx) -> str:
+    return ctx.event.title
 
 
 def _vindicate(state: GameState, content: Content, f: Finding | None, e: dict[str, Any]) -> None:
@@ -607,6 +638,10 @@ def temperament_weight(state: GameState, content: Content, o: EventOptionDef, c:
             )
             if hit:
                 w *= v
+    if content.stress is not None and c.stress > 0:  # a mild aversion to stressful options, when already stressed
+        price = option_price(content, o, c)
+        if price > 0:
+            w *= max(0.1, 1.0 - content.stress.npc_aversion_per_stress * c.stress * price / 30.0)
     return max(0.0, w)
 
 
@@ -617,6 +652,28 @@ def _available(state: GameState, content: Content, ev: EventDef, c: Character) -
         if shown and enabled:
             out.append(o)
     return out
+
+
+def _option_stress(state: GameState, content: Content, o: EventOptionDef, c: Character) -> None:
+    """The felt price of an event choice (10, M9.3)."""
+    from . import stress
+
+    if o.stress_choice:
+        stress.choice(state, content, c, o.stress_choice)
+        if o.defining and content.stress is not None:
+            stress.maybe_flip(state, content, c, o.stress_choice, content.stress.defining_flip_chance)
+    if o.against_ideologies:
+        stress.against_conviction(state, content, c, o.against_ideologies)
+
+
+def option_price(content: Content, o: EventOptionDef, c: Character) -> float:
+    """What an option would cost ``c`` in stress (for labels and NPC aversion)."""
+    from . import stress
+
+    total = sum(v for _, v in stress.choice_price(content, c, o.stress_choice)) if o.stress_choice else 0.0
+    if o.against_ideologies and c.ideology in o.against_ideologies and content.stress is not None:
+        total += content.stress.against_conviction * c.conviction
+    return total
 
 
 def npc_choose(state: GameState, content: Content, ev: EventDef, c: Character) -> EventOptionDef | None:
@@ -636,6 +693,13 @@ def _choose_and_apply(state: GameState, content: Content, ev: EventDef, ctx: Ctx
     for opt in ev.options:  # choosing an option that rests on a hidden trait reveals it
         if opt.id == o.id and "trait" in opt.requires:
             reveal_trait(state, content, c, opt.requires["trait"])
+    # The choice is seen (10, M9.1): on the record, and evidence for the traits that favour it.
+    from . import knowledge
+
+    _option_stress(state, content, o, c)
+    favoured = [k.split(":", 1)[1] for k, v in o.npc_mods.items() if k.startswith("trait:") and v >= 1.5]
+    knowledge.public_act(state, c, f"{ev.title}, {state.date.year}: {fmt(state, content, o.label, ctx.with_target(c.id))}",
+                         favoured)
     apply_effects(state, content, o.effects, ctx.with_target(c.id))
 
 
@@ -713,6 +777,9 @@ def fire(state: GameState, content: Content, ev: EventDef, ctx: Ctx) -> None:
     target = state.characters[ctx.target_id] if ctx.target_id else None
     if ev.shattering:
         if p.alive:
+            from . import stress
+
+            stress.circumstance(state, content, p, "shattering", ev.title.lower())
             # One choice in substance. The UI shows a single "Continue"; dismissing it faster than one could
             # read it sends LOOKED_AWAY instead, which the log records and nothing else (08).
             options = [DecisionOption(id=SEEN, label="Continue"), DecisionOption(id=LOOKED_AWAY, label="Continue")]
@@ -730,6 +797,9 @@ def fire(state: GameState, content: Content, ev: EventDef, ctx: Ctx) -> None:
             label = fmt(state, content, o.label, ctx)
             if "trait" in o.requires and o.requires["trait"] in target.hidden_traits:
                 label += " (you didn't know you had it in you)"
+            from . import stress
+
+            label += stress.price_label(content, target, o.stress_choice, o.against_ideologies)
             options.append(DecisionOption(id=o.id, label=label, enabled=enabled, locked_reason=why))
         if any(o.enabled for o in options):
             open_decision(state, EVENT, text, options, character_id=p.id, payload={
@@ -771,6 +841,8 @@ def _resolve_event(state: GameState, content: Content, d, option_id: str) -> Non
         reveal_trait(state, content, c, o.requires["trait"])
     state.add_log(f"{ev.title}: {fmt(state, content, o.label, ctx)}.", kind="event",
                   character_ids=[d.character_id] if d.character_id else [])
+    if c is not None:
+        _option_stress(state, content, o, c)
     apply_effects(state, content, o.effects, ctx)
 
 

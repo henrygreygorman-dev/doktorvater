@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .content import Content
 from .decisions import resolver_for
 from .model import ActionType, GameState, Position
-from .systems import awareness, collaboration, equipment, offices, paradigms, research, succession, testing
+from .systems import awareness, collaboration, equipment, interactions, offices, paradigms, research, succession, testing
 from .systems.lineage import current_students
 
 
@@ -123,6 +123,25 @@ class ResignEditorship(_Cmd):
     journal_id: str
 
 
+class QueueInteraction(_Cmd):
+    """Plan an interaction with a person (10, M9.2): paid next term from its pool's months.
+
+    ``params`` as the interaction needs: finding_id (share_result), vacancy_id (ask_recommendation,
+    lobby_against), candidate_id (ask_recommendation)."""
+
+    type: Literal["queue_interaction"] = "queue_interaction"
+    interaction_id: str
+    target_id: str
+    params: dict[str, str] = Field(default_factory=dict)
+
+
+class CancelInteraction(_Cmd):
+    """Drop a planned interaction."""
+
+    type: Literal["cancel_interaction"] = "cancel_interaction"
+    queue_id: str
+
+
 class Retire(_Cmd):
     """Retire as emeritus and hand the game to an heir (opens the succession choice)."""
 
@@ -132,7 +151,8 @@ class Retire(_Cmd):
 Command = Annotated[
     SetAllocation | ResolveDecision | ChooseProblem | PublishFinding | RushPublication
     | AssignStudentProblem | SetAdvisingWeight | Retire | StartReplication | StopReplication
-    | BuyEquipment | PetitionInstitute | InviteCollaborator | EndCollaboration | DeclareStance | ResignEditorship,
+    | BuyEquipment | PetitionInstitute | InviteCollaborator | EndCollaboration | DeclareStance | ResignEditorship
+    | QueueInteraction | CancelInteraction,
     Field(discriminator="type"),
 ]
 
@@ -275,6 +295,20 @@ def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # 
     if isinstance(cmd, ResignEditorship):
         try:
             offices.resign(state, content, cmd.journal_id)
+        except ValueError as e:
+            raise CommandError(str(e)) from None
+        return
+
+    if isinstance(cmd, QueueInteraction):
+        try:
+            interactions.queue(state, content, cmd.interaction_id, cmd.target_id, cmd.params)
+        except ValueError as e:
+            raise CommandError(str(e)) from None
+        return
+
+    if isinstance(cmd, CancelInteraction):
+        try:
+            interactions.cancel(state, cmd.queue_id)
         except ValueError as e:
             raise CommandError(str(e)) from None
         return

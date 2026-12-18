@@ -1,0 +1,152 @@
+# Targeted interactions (10, M9.2): what the player does with a particular person.
+#
+# Interactions spend months from the allocation pools that already exist. The
+# player queues them from the person panel; at the start of the next term they
+# are paid, in order, from their pool's months. What is left of the pool works
+# passively as before. If the pool runs dry, the rest wait for the next term.
+#
+# id:            used by the engine (each interaction's mechanics live in
+#                engine/systems/interactions.py; its numbers live here)
+# pool:          correspond | cultivate | advise | administration
+# cost:          months from the pool; cost_same_university for a colleague at
+#                your own university (visits, conversations)
+# vacation_only: away from your own university, only in the vacation term
+# gate:          who it can be aimed at:
+#                  known           anyone the player knows of
+#                  student         one of the player's doctoral students
+#                  other_student   someone else's doctoral student who knows you
+#                  min_friendship / max_friendship: the player's friendship with them
+#                  beaten          the player refuted or scooped them, not yet answered
+#                  held_finding    the player has a finished result to share
+#                  vacancy         an open vacancy (anywhere; at your university for lobby_against)
+# friendship:    gain (or loss) per month spent, scaled by Charm / 10
+# follow_up:     an event (hook "interaction:<id>") that may fire afterwards, with a chance
+# Numbers are first guesses for the simulator to tune.
+
+interactions:
+  - id: write_to
+    name: Write to them
+    description: "A letter. Friendship, news of what they are working on, perhaps a glimpse of their character."
+    pool: correspond
+    cost: 0.25
+    gate: {known: true}
+    friendship: 12
+    trait_chance: 0.15
+
+  - id: ask_work
+    name: Ask what they're working on
+    description: "Their problem and how far along they are. A possessive scholar or a rival may mislead you."
+    pool: correspond
+    cost: 0.25
+    gate: {known: true, min_friendship: 0}
+    friendship: 4
+    mislead_chance: 0.5          # if Possessive or Jealous
+    follow_up: {event: a_cool_reply, chance: 0.15}
+
+  - id: share_result
+    name: Share a result early
+    description: "Show them a finished result you are holding. They are pleased, and may build on it; a possessive or jealous colleague may race you to print."
+    pool: correspond
+    cost: 0.25
+    gate: {known: true, held_finding: true}
+    friendship: 24
+    race_chance: 0.5             # if Possessive or Jealous: they start on the problem, a long way in
+    race_head_start: 0.5         # of the difficulty
+    follow_up: {event: a_result_leaks, chance: 0.1}
+
+  - id: ask_recommendation
+    name: Ask for a recommendation
+    description: "A letter to a faculty with a vacancy, for your candidate. Weighs as much as their standing with that faculty."
+    pool: correspond
+    cost: 0.5
+    gate: {known: true, min_friendship: 20, vacancy: true}
+    lobby_per_faculty_friendship: 0.3   # lobbying bonus per point of their friendship with each faculty member
+    lobby_base: 5                        # plus this, for a letter from an ordinarius anywhere
+    lobby_max: 40
+
+  - id: gracious_letter
+    name: Write graciously
+    description: "After you beat or refuted them. Eases the rivalry; their wavering students may come round to you."
+    pool: correspond
+    cost: 0.25
+    gate: {known: true, beaten: true}
+    friendship: 60
+    wavering_affinity: 30        # their students below this affinity...
+    win_over_friendship: 10      # ...warm to you
+
+  - id: visit
+    name: Visit
+    description: "A month away in the vacation, or an afternoon at your own university. Much warmer relations, and you learn a good deal about them."
+    pool: cultivate
+    cost: 1.0
+    cost_same_university: 0.25
+    vacation_only: true
+    gate: {known: true, min_friendship: -20}
+    friendship: 12               # per month: 12 for a visit away, 3 for an afternoon at home (x Charm / 10)...
+    friendship_flat: 8           # ...plus this, either way
+    facts: 3
+    follow_up: {event: a_friend_struggling, chance: 0.25}
+
+  - id: reconcile
+    name: Seek a reconciliation
+    description: "Repair a rivalry. Charm helps, and their nature: honest and conciliatory people listen, vain and combative ones resist. A refusal deepens it."
+    pool: cultivate
+    cost: 0.5
+    gate: {known: true, max_friendship: -20}
+    base_chance: 0.3
+    charm_per_point: 0.025       # + (Charm - 10) x this
+    trait_mods: {honest: 0.15, conciliatory: 0.15, vain: -0.15, combative: -0.15, stubborn: -0.1}
+    success_friendship: 35
+    refusal_friendship: -10
+
+  - id: talk_future
+    name: Talk about their future
+    description: "What they hope for and what they fear. Affinity grows, and you may see a side of them you hadn't."
+    pool: advise
+    cost: 0.5
+    gate: {student: true}
+    affinity: 4
+    hidden_trait_chance: 0.3
+
+  - id: mentor_closely
+    name: Mentor closely
+    description: "A month or two given to one student alone: their training and your sense of their gifts, concentrated."
+    pool: advise
+    cost: 1.0
+    gate: {student: true}
+    efficiency: 1.5              # x the effect of the same months of general advising
+
+  - id: lure_student
+    name: Lure their student
+    description: "Invite someone else's doctoral student to finish with you. Their teacher will not forgive it, and people talk."
+    pool: cultivate
+    cost: 0.5
+    gate: {other_student: true}
+    base_chance: 0.15
+    disaffection_weight: 0.006   # + (50 - their affinity to their advisor) x this
+    prestige_weight: 0.002       # + (your prestige - their advisor's) x this
+    advisor_friendship: -40
+    noticed_chance: 0.5          # if it fails, the advisor hears of it anyway
+    failed_friendship: -20
+
+  - id: lobby_against
+    name: Lobby against
+    description: "Quietly lower a candidate's standing for a chair at your university. It may be noticed."
+    pool: administration
+    cost: 0.5
+    gate: {known: true, vacancy: true}
+    lobby: -12                   # x (1 + your influence / 10)
+    noticed_base: 0.35           # minus your Respectability x noticed_per_respectability
+    noticed_per_respectability: 0.015
+    noticed_friendship: -30
+
+# NPCs come to the player too (once a year, low rates): a friend visits, a friend asks for a
+# recommendation, an ambitious professor tries to lure a disaffected student of the player's.
+npc:
+  visit_chance: 0.12               # per friend (>= visit_min_friendship) per year
+  visit_min_friendship: 30
+  visit_friendship: 6
+  ask_recommendation_chance: 0.5   # when a friend is a candidate elsewhere, per vacancy
+  ask_min_friendship: 30
+  lure_chance: 0.08                # per disaffected student of the player's, per year
+  lure_max_affinity: 25

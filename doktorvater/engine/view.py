@@ -16,11 +16,12 @@ from functools import cached_property
 from pydantic import BaseModel, ConfigDict, PrivateAttr, computed_field
 
 from . import formulas as F
-from .calendar import TERMS_PER_YEAR, GameDate
+from .calendar import TERMS_PER_YEAR, GameDate, Term
 from .content import Content
 from .model import HIDDEN_STATS, STAT_NAMES, ActionType, Decision, GameState, LogEntry, Position
 from .systems import (
-    awareness, collaboration, economy, equipment, lineage, offices, paradigms, problems, programs, research, students,
+    awareness, collaboration, economy, equipment, interactions, knowledge, lineage, offices, paradigms, problems,
+    programs, research, stress, students,
     testing,
 )
 from .systems.budget import compute_budget
@@ -70,6 +71,11 @@ class BudgetView(V):
     in_debt: bool
     income_per_term: float
     household_need_per_term: float
+    # M9: months already spoken for (queued interactions and events' claims), by pool, and what the allocation
+    # would do to the player's stress in a term like this (by action; negative is relief).
+    reserved_months: dict[str, float] = {}
+    stress_by_action: dict[str, float] = {}
+    stress_multiplier: float = 1.0  # what stress leaves of the work-months
 
 
 class PlayerCharacterView(CharacterView):
@@ -89,6 +95,105 @@ class PlayerCharacterView(CharacterView):
     replication_months_left: float
     team: list["TeamMemberView"] = []  # working on the player's problem (04 "Collaboration")
     joined_lead: str | None = None  # the name of the lead whose problem the player is working on
+    # M9: the player's own stress, exactly (their vulnerability stays hidden).
+    stress: float = 0.0
+    stress_level: int = 0
+    stress_word: str = ""
+    episode_terms_left: int = 0
+    stress_notes: list["StressNoteView"] = []  # recent reasons, newest first
+
+
+class StressNoteView(V):
+    term: int
+    date_label: str
+    reason: str
+    amount: float
+
+
+class QueuedView(V):
+    id: str
+    interaction_id: str
+    name: str
+    target_id: str
+    target_name: str
+    pool: str
+    cost: float
+    waiting: str | None
+    detail: str = ""
+
+
+class FactView(V):
+    key: str
+    name: str
+    source: str
+    reliability: float
+    evidence: str | None
+    via_name: str | None
+    term: int
+
+
+class ActionOptionView(V):
+    id: str
+    name: str
+    description: str
+    pool: str
+    cost: float
+    locked: str | None  # why not, or None
+    needs: list[str] = []  # params the UI must ask for: finding_id, vacancy_id, candidate_id
+
+
+class ChoiceView(V):
+    id: str
+    label: str
+    candidates: list[tuple[str, str]] = []  # for a vacancy: (id, name)
+
+
+class RecordLine(V):
+    year: int
+    text: str
+
+
+class PersonView(V):
+    """Everything the player knows about one person (10, M9.1), and what they can do with them."""
+
+    id: str
+    name: str
+    age: int
+    alive: bool
+    death_year: int | None
+    sex: str
+    registered_religion: str
+    origin: str
+    ideology: str
+    position: Position
+    university_id: str | None
+    university_name: str | None
+    discipline_id: str
+    discipline_name: str
+    prestige: float
+    is_player: bool
+    stats_visible: dict[str, float]
+    estimates: dict[str, EstimateView]
+    estimate_ranges: dict[str, tuple[float, float]]  # Insight and Rigor: a likely range
+    estimate_source: str
+    traits: list[FactView]
+    work: str | None
+    work_source: str | None
+    findings: list[tuple[str, str, int, float, bool]]  # (id, problem name, year, importance estimate, refuted)
+    record: list[RecordLine]
+    friendship: float | None
+    history: list[str]
+    known_friends: list[tuple[str, str]]  # (id, name)
+    known_rivals: list[tuple[str, str]]
+    advisor: tuple[str, str] | None
+    students: list[tuple[str, str]]
+    mood: str | None
+    mood_reliability: str
+    hopes: str | None
+    actions: list[ActionOptionView]
+    queued: list[QueuedView]
+    held_findings: list[ChoiceView]
+    vacancies: list[ChoiceView]
 
 
 class TeamMemberView(V):
@@ -479,6 +584,7 @@ class PlayerView(V):
     can_retire: bool
     log: list[LogEntry]
     pending_decisions: list[Decision]
+    interaction_queue: list[QueuedView] = []  # M9: planned interactions, paid next term
     _parts: "_Parts" = PrivateAttr()
 
     @computed_field  # type: ignore[prop-decorator]
@@ -571,7 +677,7 @@ def _character_view(state: GameState, cid: str) -> dict:
         position=c.position,
         discipline_id=c.discipline_id,
         prestige=round(c.prestige, 2),
-        traits=list(c.traits),
+        traits=knowledge.known_trait_ids(state, c),  # only what the player has seen evidence of (10, M9.1)
         ideology=c.ideology,
         romantic_axis=c.romantic_axis,
         advisor_ids=list(c.advisor_ids),
@@ -588,6 +694,20 @@ def _budget_view(state: GameState, content: Content) -> BudgetView | None:
     b = compute_budget(p, content, state.date, has_students=bool(state.students_index().get(p.id)),
                        office_months=offices.office_months(state, content, p))
     income, need = economy.term_income_and_need(state, content, p, b)
+    reserved: dict[str, float] = {}
+    for d in state.month_demands:
+        if d.until_term >= state.date.index:
+            reserved[d.pool] = reserved.get(d.pool, 0.0) + d.months
+    for q in state.interaction_queue:
+        idef = content.interactions.interactions.get(q.interaction_id)
+        c = state.characters.get(q.target_id)
+        if idef is not None and c is not None:
+            reserved[idef.pool] = reserved.get(idef.pool, 0.0) + max(0.0, interactions.cost(state, idef, c) - q.paid)
+    by_action: dict[str, float] = {}
+    for _, amount, a in stress.allocation_stress(content, p, b.months, vacation=state.date.term == Term.VACATION,
+                                                 n_students=len(state.students_index().get(p.id, []))):
+        if a is not None:
+            by_action[a.value] = round(by_action.get(a.value, 0.0) + amount, 2)
     return BudgetView(
         work_months=round(b.total_months, 3),
         teaching_months=round(b.teaching_months, 3),
@@ -597,6 +717,9 @@ def _budget_view(state: GameState, content: Content) -> BudgetView | None:
         in_debt=b.in_debt,
         income_per_term=round(income, 2),
         household_need_per_term=round(need, 2),
+        reserved_months={k: round(v, 3) for k, v in sorted(reserved.items())},
+        stress_by_action=by_action,
+        stress_multiplier=round(stress.work_multiplier(content, p, state.date.index), 3),
     )
 
 
@@ -827,6 +950,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
     ``eager`` computes them all at once.
     """
     p = state.player
+    now = state.date.index
     budget = _budget_view(state, content)
     player = PlayerCharacterView(
         **_character_view(state, p.id),
@@ -844,6 +968,12 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
         replication_months_left=round(p.replication_months_left, 2),
         team=_team(state),
         joined_lead=state.characters[p.joined_id].name if p.joined_id in state.characters else None,
+        stress=round(p.stress, 1),
+        stress_level=stress.level(content, p),
+        stress_word=stress.word(content, p),
+        episode_terms_left=max(0, (p.episode_until or -1) - now + 1) if p.episode_until is not None else 0,
+        stress_notes=[StressNoteView(term=n.term, date_label=_term_label(n.term), reason=n.reason, amount=n.amount)
+                      for n in reversed(state.stress_notes)],
     )
     parts = _Parts(state, content, programs)
     sb = content.balance.students
@@ -868,7 +998,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
                 background=s.background,
                 registered_religion=s.registered_religion,
                 origin=s.origin,
-                traits=list(s.traits),
+                traits=knowledge.known_trait_ids(state, s),
                 terms_enrolled=terms,
                 terms_until_eligible=max(0, sb.min_terms - terms),
                 has_publication=s.id in published_authors,
@@ -932,7 +1062,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
                 id=vac.id, university_id=vac.university_id, university_name=state.universities[vac.university_id].name,
                 discipline_id=vac.discipline_id, rank=vac.rank, opened_term=vac.opened_term,
                 candidate_ids=[c for c in vac.candidate_ids if c in visible],
-                player_lobbied_for=sorted(vac.lobby),  # only the player's lobbying is stored on the vacancy
+                player_lobbied_for=sorted(k for k, v in vac.lobby.items() if v > 0),  # only the player's lobbying is stored on the vacancy
             )
             for vac in state.vacancies
         ],
@@ -948,6 +1078,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
         ),
         log=[e.model_copy() for e in log],
         pending_decisions=[d.model_copy(deep=True) for d in state.pending_decisions],
+        interaction_queue=_queue_views(state, content),
     )
     view._parts = parts
     return view.force() if eager else view
@@ -1258,4 +1389,169 @@ def _reckoning(state: GameState, content: Content, tree: list) -> Reckoning:
         lineage_findings=[rf(f) for f in sorted(
             (f for f in published if any(a.character_id in in_tree for a in f.authors)), key=by_importance
         )],
+    )
+
+
+# --- M9: people -------------------------------------------------------------------------------------
+
+
+def _term_label(index: int) -> str:
+    year, term = divmod(index, TERMS_PER_YEAR)
+    return f"{['Winter', 'Summer', 'Vacation'][term]} {year}"
+
+
+def _queue_views(state: GameState, content: Content) -> list[QueuedView]:
+    out = []
+    for q in state.interaction_queue:
+        idef = content.interactions.interactions.get(q.interaction_id)
+        c = state.characters.get(q.target_id)
+        if idef is None or c is None:
+            continue
+        detail = ""
+        if "finding_id" in q.params and q.params["finding_id"] in state.findings:
+            detail = state.problems[state.findings[q.params["finding_id"]].problem_id].name
+        if "candidate_id" in q.params and q.params["candidate_id"] in state.characters:
+            detail = f"for {state.characters[q.params['candidate_id']].name}"
+        out.append(QueuedView(id=q.id, interaction_id=idef.id, name=idef.name, target_id=c.id, target_name=c.name,
+                              pool=idef.pool, cost=interactions.cost(state, idef, c), waiting=q.waiting, detail=detail))
+    return out
+
+
+def _needs(idef) -> list[str]:  # type: ignore[no-untyped-def]
+    out = []
+    if idef.gate.get("held_finding"):
+        out.append("finding_id")
+    if idef.gate.get("vacancy"):
+        out.append("vacancy_id")
+    if idef.id == "ask_recommendation":
+        out.append("candidate_id")
+    return out
+
+
+def person_view(state: GameState, content: Content, cid: str) -> PersonView:
+    """What the player knows about ``cid``: only what the player character would know (design rule 3)."""
+    from .systems.appointments import chair_title
+    from .systems.relationships import friendship
+
+    c = state.characters.get(cid)
+    if c is None:
+        raise KeyError(cid)
+    p = state.player
+    is_player = c.id == p.id
+    base = _character_view(state, cid)
+    names = {x.id: x.name for x in state.characters.values()}
+    uni = state.universities.get(c.university_id or "")
+    year = state.date.year
+
+    # Traits: with evidence and source.
+    if is_player:
+        traits = [FactView(key=t, name=content.traits[t].name if t in content.traits else t, source="yourself",
+                           reliability=1.0, evidence=None, via_name=None, term=state.date.index) for t in c.traits]
+    else:
+        traits = [FactView(key=f.key, name=content.traits[f.key].name if f.key in content.traits else f.key,
+                           source=f.source, reliability=f.reliability, evidence=f.evidence,
+                           via_name=names.get(f.via_id or ""), term=f.term) for f in knowledge.known_traits(state, cid)]
+
+    # Gifts: exact public stats; a likely range for Insight and Rigor.
+    ranges = {s: (round(max(1.0, e.mean - 1.5 * e.sd), 1), round(min(20.0, e.mean + 1.5 * e.sd), 1))
+              for s, e in sorted(c.stats_estimate.items())}
+    src = knowledge.fact(state, cid, "stat", "estimate_source")
+    if is_player:
+        est_source = "yourself"
+    elif p.id in c.advisor_ids:
+        est_source = "advised"
+    else:
+        est_source = str(src.value) if src is not None else "reputation"
+
+    # Work: what they are on, if the player has reason to know.
+    work, work_source = None, None
+    pr = state.problems.get(c.current_problem_id or "")
+    close = is_player or p.id in c.advisor_ids or (c.university_id is not None and c.university_id == p.university_id)
+    if pr is not None and close:
+        work, work_source = pr.name, "yourself" if is_player else "close at hand"
+    else:
+        wf = knowledge.fact(state, cid, "work", "problem")
+        if wf is not None:
+            work, work_source = str(wf.value), f"{wf.source}, {_term_label(wf.term)}"
+    findings = []
+    for f in sorted(state.findings.values(), key=lambda x: (x.published_term or 0, x.id)):
+        if f.published and any(a.character_id == cid for a in f.authors):
+            findings.append((f.id, state.problems[f.problem_id].name, f.published_term // TERMS_PER_YEAR,
+                             round(f.importance_estimate, 2), f.refuted))
+
+    # The public record.
+    record: list[RecordLine] = []
+    for r in state.appointment_record:
+        if r.character_id == cid:
+            u = state.universities.get(r.university_id)
+            record.append(RecordLine(year=r.term // TERMS_PER_YEAR,
+                                     text=f"called as {r.rank} to {u.name if u else r.university_id}"))
+    for aid, ast in sorted(state.academies.items()):
+        if cid in ast.elected:
+            record.append(RecordLine(year=ast.elected[cid], text=f"elected to the {content.academies[aid].name}"))
+    for q in state.prize_questions:
+        if cid in q.winner_ids and q.awarded_year is not None:
+            record.append(RecordLine(year=q.awarded_year,
+                                     text=f"won the {content.academies[q.academy_id].name}'s prize question"
+                                          + (" (accessit)" if q.status == "accessit" else "")))
+    for n in state.nobels:
+        if n.laureate_id == cid:
+            record.append(RecordLine(year=n.year, text=f"Nobel Prize ({content.disciplines[n.discipline_id].name})"))
+    for jid, js in sorted(state.journals.items()):
+        for et in js.editors:
+            if et.character_id == cid:
+                record.append(RecordLine(year=et.from_year, text=f"editor of {content.journals[jid].name}"))
+    if c.doctorate_term is not None:
+        record.append(RecordLine(year=c.doctorate_term // TERMS_PER_YEAR, text="doctorate"))
+    for f in knowledge.facts(state, cid):
+        if f.kind == "act":
+            record.append(RecordLine(year=f.term // TERMS_PER_YEAR, text=str(f.value)))
+    record.sort(key=lambda r: (r.year, r.text))
+
+    # Relationships.
+    fr = None if is_player else round(friendship(state, p.id, cid), 1)
+    rel = None if is_player else state.relationships.get("|".join(sorted((p.id, cid))))
+    known_friends, known_rivals = [], []
+    for f in knowledge.facts(state, cid):
+        if f.kind == "relationship" and f.value is True:
+            kind, other = f.key.split(":", 1)
+            if other in names:
+                (known_friends if kind == "friend" else known_rivals).append((other, names[other]))
+    adv = state.characters.get(c.advisor_ids[0]) if c.advisor_ids else None
+    their_students = sorted(((s.id, s.name) for s in state.characters.values() if cid in s.advisor_ids),
+                            key=lambda x: x[1])
+
+    mood, mood_rel = stress.others_word(state, content, c) if c.alive else (None, "unknown")
+    hopes = knowledge.fact(state, cid, "mood", "hopes")
+
+    actions, held, vacs = [], [], []
+    if not is_player and c.alive and p.alive:
+        for idef, cost, why in interactions.options_for(state, content, c):
+            actions.append(ActionOptionView(id=idef.id, name=idef.name, description=idef.description, pool=idef.pool,
+                                            cost=cost, locked=why, needs=_needs(idef)))
+        # The twelfth: the existing invitation to collaborate (04), which acts at once.
+        why = None if p.current_problem_id else "you have no problem of your own in hand"
+        if why is None:
+            why = collaboration.invite_status(state, content, p, c)
+        actions.append(ActionOptionView(id="invite_collaborator", name="Invite to collaborate",
+                                        description="Ask them to join your work on your current problem. They work on it "
+                                                    "with you; credit is split at publication.",
+                                        pool="research", cost=0.0, locked=why))
+        held = [ChoiceView(id=f.id, label=state.problems[f.problem_id].name) for f in interactions._held(state)]
+        for v in state.vacancies:
+            vacs.append(ChoiceView(id=v.id, label=chair_title(content, state, v),
+                                   candidates=[(x, names[x]) for x in v.candidate_ids if x in names]))
+    return PersonView(
+        id=c.id, name=c.name, age=base["age"], alive=c.alive, death_year=c.death_year, sex=c.sex,
+        registered_religion=c.registered_religion, origin=c.origin, ideology=c.ideology, position=c.position,
+        university_id=c.university_id, university_name=uni.name if uni else None, discipline_id=c.discipline_id,
+        discipline_name=content.disciplines[c.discipline_id].name, prestige=round(c.prestige, 1), is_player=is_player,
+        stats_visible=base["stats_visible"] if not is_player else {s: round(c.stats_true.get(s), 2) for s in STAT_NAMES},
+        estimates=base["estimates"], estimate_ranges=ranges, estimate_source=est_source, traits=traits,
+        work=work, work_source=work_source, findings=findings, record=record, friendship=fr,
+        history=list(rel.history) if rel else [], known_friends=known_friends, known_rivals=known_rivals,
+        advisor=(adv.id, adv.name) if adv else None, students=their_students, mood=mood, mood_reliability=mood_rel,
+        hopes=str(hopes.value) if hopes else None, actions=actions, queued=[q for q in _queue_views(state, content)
+                                                                              if q.target_id == cid],
+        held_findings=held, vacancies=vacs,
     )

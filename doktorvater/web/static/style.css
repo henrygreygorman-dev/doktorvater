@@ -214,7 +214,7 @@ body.nolog .split { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
 .tree .q.open { font-weight: 500; }
 
 /* --- allocation --- */
-.alloc { display: grid; grid-template-columns: 150px 1fr 60px 70px; gap: 6px 12px; align-items: center; max-width: 720px; }
+.alloc { display: grid; grid-template-columns: 150px 1fr 60px 70px 60px; gap: 6px 12px; align-items: center; max-width: 780px; }
 .alloc input[type="range"] { width: 100%; accent-color: var(--accent); }
 .alloc .pct, .alloc .mo { text-align: right; font-variant-numeric: tabular-nums; }
 .alloc .mo { color: var(--muted); }
@@ -358,3 +358,15 @@ blockquote.epigraph .who { font-size: 11px; color: var(--faint); margin-top: 2px
 .entry blockquote.epigraph { margin: 3px 0 4px 10px; }
 .entry blockquote.epigraph .de { font-size: 13px; }
 #boot-epigraph blockquote.epigraph { margin-bottom: 22px; }
+
+/* --- people (10, M9) --- */
+.drawer h3 { margin: 14px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.drawer ul.facts, .drawer ul.record, ul.queued { list-style: none; padding-left: 0; margin: 4px 0; }
+.drawer ul.facts li { margin: 3px 0; }
+.drawer .src { float: right; font-size: 11px; color: var(--muted); margin-left: 6px; }
+.drawer ul.record .yr { display: inline-block; width: 3.2em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.drawer .actions { display: flex; flex-direction: column; gap: 4px; }
+.drawer .action { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+.drawer .action.locked { opacity: .6; }
+.drawer .action select { max-width: 100%; font-size: 12px; }
+ul.queued li { margin: 3px 0; }

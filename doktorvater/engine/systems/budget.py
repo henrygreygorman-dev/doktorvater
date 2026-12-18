@@ -26,13 +26,17 @@ def compute_budget(c: Character, content: Content, date: GameDate, *, has_studen
                    office_months: float = 0.0) -> TermBudget:
     """Pure: obligations first (teaching, then offices), then the standing allocation, then slippage."""
     b = content.balance.budget
+    from .stress import work_multiplier
+
     total = F.work_months_per_term(c.stats_true.sitzfleisch, b)
+    total *= work_multiplier(content, c, date.index)  # stress and episodes (10, M9.3)
+    episode = c.episode_until is not None and date.index <= c.episode_until
     in_debt = c.money < 0
     if in_debt:
         total *= 1.0 - content.balance.money.debt_work_penalty
     mult = max(0.25, F.scutwork_cost_multiplier(c.stats_true.forbearance, b))
 
-    teaching = F.teaching_months(c.position, date.is_teaching, b)
+    teaching = 0.0 if episode else F.teaching_months(c.position, date.is_teaching, b)  # no lectures in an episode
     teaching_cost = min(total, teaching * mult)
     teaching_delivered = teaching_cost / mult
     remaining = total - teaching_cost

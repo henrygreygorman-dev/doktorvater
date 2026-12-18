@@ -30,10 +30,13 @@ from .systems import (
     equipment,
     events,
     institutions,
+    interactions,
+    knowledge,
     lifecycle,
     problems,
     relationships,
     research,
+    stress,
     students,
     succession,
     testing,
@@ -72,6 +75,8 @@ def phase_allocation(ctx: TermContext) -> None:
         b = compute_budget(c, content, state.date, has_students=bool(index.get(c.id)),
                            office_months=offices.office_months(state, content, c))
         ctx.budgets[c.id] = b
+        if c.id == state.player_character_id:
+            interactions.resolve(state, content, b)  # queued interactions are paid from the pools first (10, M9.2)
         c.correspond_months = round(b.months.get(ActionType.CORRESPOND, 0.0), 3)
         if c.id != state.player_character_id and c.current_problem_id is None:
             candidates = [p for p in open_now
@@ -110,6 +115,7 @@ def phase_prestige_and_money(ctx: TermContext) -> None:
     economy.apply_actions_and_money(ctx.state, ctx.content, ctx.budgets)
     students.pay_stipends(ctx.state, ctx.content)
     relationships.term_update(ctx.state, ctx.content, ctx.budgets)
+    stress.term_update(ctx.state, ctx.content, ctx.budgets)
     economy.decay_prestige(ctx.state, ctx.content)
 
 
@@ -138,6 +144,9 @@ def phase_aging_and_mortality(ctx: TermContext) -> None:
         paradigms.year_end(ctx.state, ctx.content)
         offices.year_end(ctx.state, ctx.content)
         relationships.year_end(ctx.state, ctx.content)
+        knowledge.year_end(ctx.state, ctx.content)
+        stress.year_end(ctx.state, ctx.content)
+        interactions.npc_year_end(ctx.state, ctx.content)
     appointments.open_vacancies(ctx.state, ctx.content)  # the faculty decides next term
 
 

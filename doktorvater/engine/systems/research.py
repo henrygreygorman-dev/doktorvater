@@ -13,7 +13,7 @@ from .. import formulas as F
 from ..content import Content
 from ..decisions import open_decision, register_resolver
 from ..model import Authorship, Character, Decision, DecisionOption, EventHook, Finding, GameState, Position, Problem
-from . import awareness, collaboration, equipment, paradigms
+from . import awareness, collaboration, equipment, paradigms, stress
 from .problems import attemptable_by, is_open
 
 NOTICE = "notice"
@@ -214,6 +214,12 @@ def _resolve_race(state: GameState, content: Content, f: Finding, p: Problem, wi
             kind="scooped",
             character_ids=losers,
         )
+        from . import stress
+
+        for lid in losers:
+            stress.circumstance(state, content, state.characters[lid], "scooped", "scooped")
+            if player_id in winners and lid != player_id:
+                state.add_flag(f"beaten:{lid}")  # a gracious letter may answer it (10, M9.2)
         if player_id in losers:
             _notice(state, f"You have been scooped. {_names(state, f)} published “{p.name}” first; "
                            "the result you were holding has lost its priority.")
@@ -364,8 +370,10 @@ def open_publish_or_hold(state: GameState, content: Content, f: Finding) -> None
         PUBLISH_OR_HOLD,
         f"A result on “{p.name}” is ready (importance ≈ {f.importance_estimate:.1f}).{rival_txt}",
         [
-            DecisionOption(id="publish", label="Publish now and claim priority"),
-            DecisionOption(id="hold", label=f"Hold it and keep polishing (+{growth - 1:.0%} value per term, risk of being scooped)"),
+            DecisionOption(id="publish", label="Publish now and claim priority"
+                           + stress.price_label(content, state.player, "publish_at_once")),
+            DecisionOption(id="hold", label=f"Hold it and keep polishing (+{growth - 1:.0%} value per term, risk of being scooped)"
+                           + stress.price_label(content, state.player, "hold")),
         ],
         character_id=state.player_character_id,
         payload={"finding_id": f.id},
@@ -375,6 +383,8 @@ def open_publish_or_hold(state: GameState, content: Content, f: Finding) -> None
 @register_resolver(PUBLISH_OR_HOLD)
 def _resolve_publish_or_hold(state: GameState, content: Content, d: Decision, option_id: str) -> None:
     f = state.findings[d.payload["finding_id"]]
+    pc = state.player
+    stress.choice(state, content, pc, "publish_at_once" if option_id == "publish" else "hold")
     if option_id == "publish" and f.held:
         publish(state, content, f)
 
@@ -392,6 +402,7 @@ def rush(state: GameState, content: Content, c: Character) -> Finding:
         raise ValueError(f"rushing needs {r.rush_threshold:.0%} progress; at {progress / p.difficulty:.0%}")
     f = create_finding(state, content, c, p, rigor_penalty=r.rush_rigor_penalty, rushed=True)
     publish(state, content, f)
+    stress.choice(state, content, c, "rush")
     return f
 
 

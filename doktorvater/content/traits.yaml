@@ -31,6 +31,10 @@
 - {id: drinker, name: Drinker, rare: true, hidden_chance: 0.6}
 - {id: devoted, name: Devoted, rare: true}
 
+# Acquired under stress (10, M9.3), never rolled at birth.
+- {id: recluse, name: Recluse, rare: true, acquired: true, description: "Finds relief in solitary work; friendships fade faster."}
+- {id: irascible, name: Irascible, rare: true, acquired: true, description: "Finds relief in a fight; falls out more easily."}
+
 - id: antisemite
   name: Antisemite
   rare: true

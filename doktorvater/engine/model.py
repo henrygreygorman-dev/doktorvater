@@ -144,6 +144,12 @@ class Character(Model):
     private_income: float = 0.0  # marks per year from family means
     favor: float = 0.0  # mana: goodwill with ministry and colleagues
     influence: float = 0.0  # mana: weight in appointments
+    # M9: stress (10, 9.3). Vulnerability is hidden, even from the character's player.
+    stress: float = 0.0  # 0..100
+    vulnerability: float = 0.35  # 0..1: how readily stress at the top level becomes an episode
+    episode_until: int | None = None  # in an episode until this term (inclusive)
+    stressed_this_term: bool = False  # a stressor struck this term (no vacation recovery)
+    against_type_years: dict[str, int] = Field(default_factory=dict)  # trait -> years running acting against it
 
     @property
     def alive(self) -> bool:
@@ -151,6 +157,53 @@ class Character(Model):
 
     def age(self, year: int) -> int:
         return year - self.birth_year
+
+
+FactSource = Literal["advised", "collaborated", "colleague", "letter", "visit", "public", "rumor", "inherited",
+                     "examination"]
+
+
+class Fact(Model):
+    """Something the player character knows about someone, and how (10, M9.1)."""
+
+    subject_id: str
+    kind: Literal["stat", "trait", "act", "relationship", "mood", "work"]
+    key: str  # e.g. "insight", "courageous", "friend:c123", "problem"
+    value: str | float | bool
+    source: FactSource
+    via_id: str | None = None  # who told you, for letters and rumors
+    term: int
+    reliability: float  # 0..1
+    evidence: str | None = None  # e.g. "attacked Weber's result, 1842"
+
+
+class StressNote(Model):
+    """One reason the player character's stress moved this term (shown to them in full)."""
+
+    term: int
+    reason: str
+    amount: float
+
+
+class QueuedInteraction(Model):
+    """An interaction the player has queued, paid from its pool at the start of the next term (10, M9.2)."""
+
+    id: str
+    interaction_id: str
+    target_id: str
+    params: dict[str, str] = Field(default_factory=dict)  # finding_id, vacancy_id, candidate_id
+    queued_term: int
+    paid: float = 0.0  # months paid so far: a thin pool pays over several terms
+    waiting: str | None = None  # why it hasn't happened yet
+
+
+class MonthDemand(Model):
+    """An event's claim on the player's months from a pool (a colleague's lectures to cover)."""
+
+    pool: str
+    months: float
+    until_term: int
+    reason: str
 
 
 class StatModifier(Model):
@@ -475,6 +528,11 @@ class GameState(Model):
     nobels: list[NobelPrize] = Field(default_factory=list)
     nobel_nominations: dict[str, str] = Field(default_factory=dict)  # the player's, discipline -> character id
     favors: list[str] = Field(default_factory=list)  # favoritism in votes and prizes: posterity sees it
+    # M9 (10): what the player character knows about others; queued interactions; claims on their months.
+    knowledge: dict[str, list[Fact]] = Field(default_factory=dict)  # subject id -> facts
+    interaction_queue: list[QueuedInteraction] = Field(default_factory=list)
+    month_demands: list[MonthDemand] = Field(default_factory=list)
+    stress_notes: list[StressNote] = Field(default_factory=list)  # the player character's, recent terms
     problems: dict[str, Problem] = Field(default_factory=dict)
     findings: dict[str, Finding] = Field(default_factory=dict)
     relationships: dict[str, Relationship] = Field(default_factory=dict)

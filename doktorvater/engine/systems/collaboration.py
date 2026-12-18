@@ -164,7 +164,19 @@ def apply_split(state: GameState, content: Content, f: Finding, how: str) -> Non
     for a in f.authors:
         a.credit_share = round(shares[a.character_id], 4)
     f.credit_split = how
+    from . import stress
+
+    if how in ("generous", "self_serving"):
+        stress.choice(state, content, lead, f"credit_{how}")
     _tell_player(state, f, lead, how)
+    if lead.id != state.player_character_id and any(a.character_id == state.player_character_id for a in f.authors):
+        from . import knowledge
+
+        word = {"generous": "gave the junior names first", "self_serving": "took the lion's share"}.get(how)
+        if word:
+            for t in ("generous",) if how == "generous" else ("possessive", "vain"):
+                knowledge.observe(state, lead, t, "collaborated",
+                                  evidence=f"{word} on “{state.problems[f.problem_id].name}”, {state.date.year}")
     if how == "contribution":
         return
     for a in f.authors[1:]:
@@ -226,7 +238,10 @@ def open_credit_split(state: GameState, content: Content, f: Finding) -> None:
     for how, label in (("generous", "Generous: put their names first"), ("contribution", "By contribution"),
                        ("self_serving", "Self-serving: take the lion's share")):
         sh = split_shares(work, lead.id, how, content)
-        opts.append(DecisionOption(id=how, label=f"{label} (you {sh[lead.id]:.0%})"))
+        from . import stress
+
+        price = stress.price_label(content, lead, f"credit_{how}") if how != "contribution" else ""
+        opts.append(DecisionOption(id=how, label=f"{label} (you {sh[lead.id]:.0%}){price}"))
     open_decision(
         state, CREDIT_SPLIT,
         f"Your joint work on “{state.problems[f.problem_id].name}” is done. Who did the work: {lines}. "
@@ -309,6 +324,11 @@ def invite(state: GameState, content: Content, lead: Character, c: Character) ->
         state.add_flag(f"invite_declined:{c.id}@{state.date.year}")
         state.add_log(f"{c.name} declines to join {lead.name}'s work on “{p.name}”.", kind="collaboration",
                       character_ids=[lead.id, c.id])
+        if lead.id == state.player_character_id:
+            from . import knowledge
+
+            for t in ("solitary", "possessive"):
+                knowledge.observe(state, c, t, "letter", evidence=f"declined your invitation, {state.date.year}")
         return False
     learn(state, c, p, "invitation")
     join(state, c, lead)

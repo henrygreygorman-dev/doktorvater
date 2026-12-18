@@ -238,6 +238,13 @@ function rerenderTable(id) {
 // ---------------------------------------------------------------------------------------------
 // Character panel (left)
 // ---------------------------------------------------------------------------------------------
+function stressTip(p) {
+  const head = "Stress costs work-months: ×0.95 from 25, ×0.85 from 50, ×0.7 from 75 (and the risk of being unable to work). " +
+    "Acting against your nature or convictions raises it; quiet vacations, friends nearby and time bring it down.";
+  const notes = (p.stress_notes || []).slice(0, 10).map((n) => `${n.date_label}: ${n.amount > 0 ? "+" : ""}${n.amount} ${n.reason}`);
+  return notes.length ? `${head}\n\nRecently:\n${notes.join("\n")}` : head;
+}
+
 function renderCharacter() {
   const p = V.player;
   const uni = V.universities[p.university_id || ""];
@@ -260,7 +267,9 @@ function renderCharacter() {
     <span${tip("Standing in the field. Earned by publishing; fades over time.")}>Prestige</span><span class="v">${num(p.prestige)}</span>
     <span>Money</span><span class="v">${money(p.money)}</span>
     <span${tip("Favor with patrons and officials / influence in faculty business. Spent on lobbying and petitions.")}>Favor / influence</span><span class="v">${num(p.favor)} / ${num(p.influence)}</span>
-    <span${tip(G.contribution)}>Est. contribution</span><span class="v">${num(est)}</span>`;
+    <span${tip(G.contribution)}>Est. contribution</span><span class="v">${num(est)}</span>
+    <span${tip(stressTip(p))}>Stress</span><span class="v ${["", "", "yellow", "red"][p.stress_level]}">${num(p.stress, 0)} · ${esc(p.stress_word)}</span>`;
+  if (p.episode_terms_left) h += `<span class="red bold" style="grid-column:1/span 2">Unwell: ${p.episode_terms_left} more term(s) of very little work</span>`;
   if (V.offices && V.offices.player_offices.length)
     h += `<span${tip(V.offices.player_offices.join("\n"))}>Offices</span><span class="v">${num(V.offices.office_months, 2)} mo/term</span>`;
   if (p.budget) {
@@ -607,11 +616,13 @@ function tabAllocation() {
   const a = V.player.allocation;
   const b = V.player.budget;
   let h = `<p class="hint">How you split the time left after obligations. Drag the sliders (they're normalized to 100%), then apply. The months column shows what each action got this term.</p><div class="alloc">`;
-  h += `<b>Action</b><b></b><b class="pct">Share</b><b class="mo">Months</b>`;
+  h += `<b>Action</b><b></b><b class="pct">Share</b><b class="mo">Months</b><b class="mo"${tip("What this row does to your stress in a term like the next one (negative is relief), from your temperament.")}>Stress</b>`;
   for (const [k, label, t] of ACTIONS) {
     const v = Math.round((a[k] || 0) * 100);
+    const s = b && b.stress_by_action ? b.stress_by_action[k] : undefined;
+    const sTxt = s ? `<span class="${s > 0 ? "red" : "green"}">${s > 0 ? "+" : ""}${num(s, 1)}</span>` : "";
     h += `<span${tip(t)}>${label}</span><input type="range" min="0" max="100" step="1" value="${v}" data-alloc="${k}">
-      <span class="pct" id="alloc-pct-${k}">${v}%</span><span class="mo">${b ? num(b.months[k] || 0, 2) : ""}</span>`;
+      <span class="pct" id="alloc-pct-${k}">${v}%</span><span class="mo">${b ? num(b.months[k] || 0, 2) : ""}</span><span class="mo">${sTxt}</span>`;
   }
   h += `</div><div class="toolbar" style="margin-top:12px"><button class="primary" data-act="apply-alloc">Apply allocation</button>
     <button data-act="reset-alloc">Undo changes</button><span class="hint" id="alloc-note"></span></div>`;
@@ -619,7 +630,17 @@ function tabAllocation() {
     h += `<div class="card" style="max-width:720px;margin-top:14px">
       <div>Next term (${esc(V.date_label)}): <b>${num(b.work_months, 2)}</b> work-months, ${num(b.teaching_months, 2)} on obligatory teaching (scutwork ×${num(b.scutwork_multiplier, 2)}).</div>`;
     if (b.slipped_months > 0) h += `<div class="yellow">Low Forbearance: ${num(b.slipped_months, 2)} months of scutwork will slip into research.</div>`;
-    h += `<div>Income ${money(b.income_per_term)} vs. household need ${money(b.household_need_per_term)} per term.</div></div>`;
+    h += `<div>Income ${money(b.income_per_term)} vs. household need ${money(b.household_need_per_term)} per term.</div>`;
+    if (b.stress_multiplier < 1) h += `<div class="yellow">Stress leaves you ×${num(b.stress_multiplier, 2)} of your work-months.</div>`;
+    h += `</div>`;
+  }
+  const q = V.interaction_queue || [];
+  h += `<h3 style="margin-top:18px">Plans for next term</h3>`;
+  if (!q.length) h += `<p class="hint">Nothing planned. Open a person (click a name) to write to them, visit, reconcile, mentor a student closely…</p>`;
+  else {
+    const res = (b && b.reserved_months) || {};
+    h += `<p class="hint">Paid in order from the pools, over several terms if a pool is thin: ${Object.entries(res).map(([k, m]) => `${esc(POOL_LABEL[k] || k)} ${num(m, 2)} mo still owed, ${num((b.months[k] || 0), 2)} a term`).join(", ")}.</p>`;
+    h += `<ul class="queued">${q.map((x) => `<li>${esc(x.name)}: ${who(x.target_id, x.target_name)}${x.detail ? ` (${esc(x.detail)})` : ""} · ${num(x.cost, 2)} mo ${esc(POOL_LABEL[x.pool] || x.pool)}${x.waiting ? ` <span class="yellow">${esc(x.waiting)}</span>` : ""} <button class="small" data-act="cancel-interaction" data-id="${esc(x.id)}">Cancel</button></li>`).join("")}</ul>`;
   }
   return h;
 }
@@ -899,45 +920,105 @@ const TAB_RENDER = {
 // ---------------------------------------------------------------------------------------------
 // Character drawer
 // ---------------------------------------------------------------------------------------------
-function openCharacter(id, quiet = false) {
-  const c = id === V.player.id ? V.player : V.characters[id];
-  if (!c) { UI.drawer = null; $("#drawer-root").innerHTML = ""; return; }
+const SOURCE_TIP = {
+  advised: "You advised them", examination: "At their examination", collaborated: "You worked together",
+  colleague: "A colleague at your university", letter: "From their letters", visit: "From a visit",
+  public: "On the public record", rumor: "Second-hand: a rumor", inherited: "Your teacher knew it (inherited)",
+  yourself: "Yourself", reputation: "Their reputation only",
+};
+const POOL_LABEL = { correspond: "Correspondence", cultivate: "Cultivation", advise: "Advising", administration: "Administration" };
+
+async function openCharacter(id, quiet = false) {
+  if (!V) return;
   UI.drawer = id;
-  const uni = V.universities[c.university_id || ""];
-  const friend = V.friendships[id];
-  const advisors = c.advisor_ids.map((a) => who(a)).join(", ");
-  const students = Object.values(V.characters).filter((x) => x.advisor_ids.includes(id));
-  const works = Object.values(V.findings).filter((f) => id in f.authors && f.published_term != null)
-    .sort((a, b) => b.importance_estimate * b.confidence - a.importance_estimate * a.confidence);
+  const pv = JSON.parse(await call("person", id));
+  if (UI.drawer !== id) return;  // another drawer was opened meanwhile
+  if (!pv) { UI.drawer = null; $("#drawer-root").innerHTML = ""; return; }
+  UI.person = pv;
+  $("#drawer-root").innerHTML = `<div class="drawer">${personHtml(pv)}</div>`;
+}
+
+function personHtml(c) {
+  const rel = (r) => (r >= 0.85 ? "" : r >= 0.6 ? " (fairly sure)" : " (uncertain)");
   let h = `<button class="close small" data-act="close-drawer">✕</button>
     <h2 style="margin-top:0">${esc(c.name)}</h2>
-    <p class="muted">${c.alive ? `Age ${c.age}` : `Died ${c.death_year}`} · <span${tip(POSITION_TIP[c.position])}>${esc(c.position)}</span> of ${esc(c.discipline_id)}${uni ? `, ${esc(uni.name)}` : ""}<br>
-    ${esc(nice(c.background))} · ${esc(c.registered_religion)} · from ${esc(c.origin)}<br>
-    ${esc(cap(nice(c.ideology)))}${c.traits.length ? ` · ${esc(c.traits.join(", "))}` : ""}</p>
+    <p class="muted">${c.alive ? `Age ${c.age}` : `Died ${c.death_year}`} · <span${tip(POSITION_TIP[c.position])}>${esc(c.position)}</span> of ${esc(c.discipline_name)}${c.university_name ? `, ${esc(c.university_name)}` : ""}<br>
+    ${esc(c.registered_religion)} · from ${esc(c.origin)} · ${esc(cap(nice(c.ideology)))}</p>
     <div class="kv"><span>Prestige</span><span class="v">${num(c.prestige)}</span>`;
-  if (friend !== undefined && id !== V.player.id) h += `<span${tip(G.friendship)}>Friendship</span><span class="v">${friendText(friend) || "0"}</span>`;
-  if (c.advisor_ids.length) h += `<span${tip(G.affinity)}>Affinity to advisor</span><span class="v">${c.affinity_to_advisor.toFixed(0)}</span>`;
-  h += `</div><table class="stats" style="margin-top:10px">`;
+  if (c.friendship != null) h += `<span${tip(G.friendship)}>Friendship with you</span><span class="v">${friendText(c.friendship) || "0"}</span>`;
+  if (c.mood) h += `<span${tip(c.mood_reliability === "approximate" ? "Your impression; it may be off." : "How they seem to you.")}>State of mind</span><span class="v">${esc(c.mood)}${c.mood_reliability === "approximate" ? "?" : ""}</span>`;
+  h += `</div>`;
+
+  // Gifts
+  h += `<h3>Gifts</h3><table class="stats">`;
   for (const [k, label, t] of STATS) {
-    if (c.estimates && c.estimates[k]) {
-      const e = c.estimates[k];
-      h += `<tr${tip(t)}><td>${label}≈</td><td class="num">${e.mean.toFixed(0)} ± ${e.sd.toFixed(0)}</td><td class="bar">${meter(e.mean / 20)}</td></tr>`;
-    } else if (c.stats_visible && c.stats_visible[k] != null) {
+    if (c.estimate_ranges[k] && !c.is_player) {
+      const [lo, hi] = c.estimate_ranges[k];
+      h += `<tr${tip(t + "\nA likely range; source: " + (SOURCE_TIP[c.estimate_source] || c.estimate_source))}><td>${label}</td><td class="num">${num(lo, 0)}–${num(hi, 0)}</td><td class="bar">${meter((lo + hi) / 40)}</td></tr>`;
+    } else if (c.stats_visible[k] != null) {
       h += `<tr${tip(t)}><td>${label}</td><td class="num">${num(c.stats_visible[k])}</td><td class="bar">${meter(c.stats_visible[k] / 20)}</td></tr>`;
-    } else if (c.stats && c.stats[k] != null) {
-      h += `<tr${tip(t)}><td>${label}</td><td class="num">${num(c.stats[k])}</td><td class="bar">${meter(c.stats[k] / 20)}</td></tr>`;
     }
   }
   h += `</table>`;
-  h += `<p><button class="small" data-act="log-person" data-id="${esc(c.name)}"${tip("Filter the chronicle to entries naming them")}>Show in the chronicle</button></p>`;
-  if (advisors) h += `<p>Doctorate under ${advisors}.</p>`;
-  if (students.length) h += `<p>Students: ${students.map((s) => who(s.id)).join(", ")}</p>`;
-  if (works.length) {
-    h += `<h3>Published work (${works.length})</h3><ul>${works.slice(0, 15).map((f) =>
-      `<li${f.refuted ? ' class="muted"' : ""}>“${esc(f.problem_name)}” — ${termLabel(f.published_term)}, importance ≈ ${num(f.importance_estimate, 2)}, ${pct(f.confidence)}${f.refuted ? " (refuted)" : ""}</li>`).join("")}</ul>`;
-    if (works.length > 15) h += `<p class="muted">and ${works.length - 15} more.</p>`;
+
+  // Character
+  h += `<h3>Character</h3>`;
+  if (!c.traits.length) h += `<p class="muted">You know nothing yet of what they are like.</p>`;
+  else h += `<ul class="facts">${c.traits.map((f) =>
+    `<li><b>${esc(f.name)}</b>${rel(f.reliability)}${f.evidence ? `: <span class="muted">${esc(f.evidence)}</span>` : ""}
+     <span class="src"${tip(SOURCE_TIP[f.source] || f.source)}>${esc(f.source)}${f.via_name ? `, via ${esc(f.via_name)}` : ""}</span></li>`).join("")}</ul>`;
+
+  // Work
+  h += `<h3>Work</h3>`;
+  h += c.work ? `<p>Working on “${esc(c.work)}” <span class="muted">(${esc(c.work_source)})</span></p>` : `<p class="muted">You don't know what they are working on.</p>`;
+  if (c.findings.length) {
+    const fs = [...c.findings].reverse();
+    h += `<ul>${fs.slice(0, 12).map(([fid, name, yr, imp, refuted]) =>
+      `<li${refuted ? ' class="muted"' : ""}>“${esc(name)}”, ${yr}, importance ≈ ${num(imp, 2)}${refuted ? " (refuted)" : ""}</li>`).join("")}</ul>`;
+    if (fs.length > 12) h += `<p class="muted">and ${fs.length - 12} more.</p>`;
   }
-  $("#drawer-root").innerHTML = `<div class="drawer">${h}</div>`;
+
+  // Record
+  if (c.record.length) h += `<h3>Record</h3><ul class="record">${c.record.map((r) => `<li><span class="yr">${r.year}</span> ${esc(r.text)}</li>`).join("")}</ul>`;
+
+  // People
+  const ppl = [];
+  if (c.advisor) ppl.push(`Doctorate under ${who(c.advisor[0], c.advisor[1])}.`);
+  if (c.students.length) ppl.push(`Students: ${c.students.map(([i, n]) => who(i, n)).join(", ")}.`);
+  if (c.known_friends.length) ppl.push(`Friends: ${c.known_friends.map(([i, n]) => who(i, n)).join(", ")}.`);
+  if (c.known_rivals.length) ppl.push(`Rivals: ${c.known_rivals.map(([i, n]) => who(i, n)).join(", ")}.`);
+  if (c.hopes) ppl.push(`Hopes for: ${esc(c.hopes)}.`);
+  if (ppl.length || c.history.length) {
+    h += `<h3>People</h3>${ppl.map((x) => `<p>${x}</p>`).join("")}`;
+    if (c.history.length) h += `<p class="muted">Between you: ${c.history.map(esc).join("; ")}.</p>`;
+  }
+  h += `<p><button class="small" data-act="log-person" data-id="${esc(c.name)}"${tip("Filter the chronicle to entries naming them")}>Show in the chronicle</button></p>`;
+
+  // Actions
+  if (c.actions.length) {
+    h += `<h3>Do something</h3><p class="hint">Paid next term from the pool's months (see Allocation). What's left of a pool works as before.</p>`;
+    if (c.queued.length) h += `<ul class="queued">${c.queued.map((q) => `<li>Planned: ${esc(q.name)}${q.detail ? ` (${esc(q.detail)})` : ""}${q.waiting ? ` <span class="yellow">${esc(q.waiting)}</span>` : ""} <button class="small" data-act="cancel-interaction" data-id="${esc(q.id)}">Cancel</button></li>`).join("")}</ul>`;
+    h += `<div class="actions">`;
+    for (const a of c.actions) {
+      const cost = a.pool === "research" ? "at once" : `${num(a.cost, 2)} mo ${esc(POOL_LABEL[a.pool] || a.pool)}`;
+      let extra = "";
+      if (!a.locked && a.needs.includes("finding_id"))
+        extra += `<select data-param="finding_id">${c.held_findings.map((f) => `<option value="${esc(f.id)}">${esc(f.label)}</option>`).join("")}</select>`;
+      if (!a.locked && a.needs.includes("vacancy_id")) {
+        const vacs = a.id === "lobby_against" ? c.vacancies.filter((v) => v.candidates.some(([i]) => i === c.id)) : c.vacancies;
+        extra += `<select data-param="vacancy_id">${vacs.map((v) => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("")}</select>`;
+        if (a.needs.includes("candidate_id")) {
+          const cands = vacs.length ? vacs[0].candidates : [];
+          extra += `<select data-param="candidate_id">${cands.map(([i, n]) => `<option value="${esc(i)}">${esc(n)}</option>`).join("")}</select>`;
+        }
+      }
+      h += `<div class="action${a.locked ? " locked" : ""}" data-interaction="${esc(a.id)}">
+        <button class="small" data-act="interact" data-id="${esc(a.id)}"${a.locked ? " disabled" : ""}${tip(a.description + (a.locked ? `\n\nNot now: ${a.locked}` : ""))}>${esc(a.name)}</button>
+        <span class="muted">${cost}${a.locked ? ` · ${esc(a.locked)}` : ""}</span>${extra}</div>`;
+    }
+    h += `</div>`;
+  }
+  return h;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1170,6 +1251,15 @@ const ACT = {
     rerenderLog();
   },
   "close-drawer": () => { UI.drawer = null; $("#drawer-root").innerHTML = ""; },
+  interact: async (d, el) => {
+    if (d.id === "invite_collaborator") return command({ type: "invite_collaborator", character_id: UI.drawer }, false);
+    const row = el.closest("[data-interaction]");
+    const params = {};
+    row.querySelectorAll("[data-param]").forEach((s) => { if (s.value) params[s.dataset.param] = s.value; });
+    const ok = await command({ type: "queue_interaction", interaction_id: d.id, target_id: UI.drawer, params }, false);
+    if (ok) toast("Planned for next term.");
+  },
+  "cancel-interaction": (d) => command({ type: "cancel_interaction", queue_id: d.id }, false),
   "choose-problem": (d) => command({ type: "choose_problem", problem_id: d.id }),
   "read-widely": () => command({ type: "choose_problem", problem_id: null }),
   rush: () => command({ type: "rush_publication" }),

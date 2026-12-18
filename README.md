@@ -105,6 +105,8 @@ Dull work costs more for scholars with low *Forbearance*, and some of it quietly
 
 **Insight and Rigor are hidden**, even your own heirs'. You see estimates that sharpen as you advise someone.
 
+**Stress** (0–100) is the price of acting against your nature, your convictions or your circumstances: publishing in a hurry when you're a perfectionist, staying silent when you're courageous, debt, grief. It costs work-months from 25, 50 and 75, and at 75 you may break down for a term or more. Quiet vacations, friends nearby and time bring it down. Options that cost stress say so; hover over Stress to see what moved it.
+
 ### Research
 
 - **Problems** belong to **research programs** (Higher Arithmetic, Electromagnetism, Comparative Philology and others) and sit in dependency trees: solving one opens the next.
@@ -129,6 +131,7 @@ Dull work costs more for scholars with low *Forbearance*, and some of it quietly
 - **Apparatus** (observatories, laboratories, libraries) speeds the programs it serves, compared with what's normal for the period. A few problems need it outright. Buy it yourself or petition the ministry for an institute (Research tab). An institute also brings salaried assistant posts that keep your doctors in academia.
 - **Colleagues:** friendships and rivalries matter. Invite friends onto your problem, or put your students to work as your hands. As lead you divide the credit, and posterity knows who really did the work.
 - The **Colleagues** and **Universities** tabs show the people and places.
+- **People:** click any name to see what *you* know of them and how you know it: a trait shows only once you've seen it at work ("Combative: refuted Weber's result, 1842"), and rumors can be wrong. From the same panel you can write to them, visit, share a result, ask for a recommendation, reconcile, mentor a student closely, lure someone else's student or lobby against a candidate. These are paid next term from your allocation's months (correspondence, cultivation, advising, administration); the Allocation tab shows what's planned.
 
 ### Paradigms
 

@@ -18,6 +18,7 @@ from ..model import ActionType, Character, GameState, Position, relationship_key
 from . import rules
 from .budget import TermBudget
 
+IRASCIBLE_LOSS = 1.5  # stress.yaml coping.irascible_friendship_loss (kept here: change() has no content)
 ACADEMIC = (Position.PRIVATDOZENT, Position.EXTRAORDINARIUS, Position.ORDINARIUS, Position.EMERITUS)
 
 
@@ -46,6 +47,10 @@ def matters_to_player(state: GameState, content: Content, c: Character) -> bool:
 def change(state: GameState, a: str, b: str, delta: float) -> None:
     if a == b or delta == 0:
         return
+    if delta < 0:  # the Irascible fall out more easily (10, M9.3)
+        ca, cb = state.characters.get(a), state.characters.get(b)
+        if any(x is not None and "irascible" in x.traits for x in (ca, cb)):
+            delta *= IRASCIBLE_LOSS
     rel = state.relationship(a, b)
     rel.friendship = round(max(-100.0, min(100.0, rel.friendship + delta)), 3)
 
@@ -109,7 +114,10 @@ def year_end(state: GameState, content: Content) -> None:
             continue
         if a.university_id != b.university_id:
             letters = min(1.0, max(a.correspond_months, b.correspond_months))
-            rel.friendship = round(rel.friendship * (1.0 - rb.distance_decay + rb.correspondence_retention * letters), 3)
+            decay = rb.distance_decay
+            if content.stress is not None and ("recluse" in a.traits or "recluse" in b.traits):
+                decay *= float(content.stress.coping["recluse_distance_decay"])
+            rel.friendship = round(rel.friendship * (1.0 - decay + rb.correspondence_retention * letters), 3)
         if abs(rel.friendship) < rb.prune_below and not rel.history:
             del state.relationships[key]
 

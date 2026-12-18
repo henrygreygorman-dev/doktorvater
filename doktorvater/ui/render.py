@@ -73,6 +73,7 @@ def character_panel(view: PlayerView) -> Group:
     t.add_row("Prestige", f"{p.prestige:,.1f}")
     t.add_row("Money", money(view, p.money))
     t.add_row("Favor / influence", f"{p.favor:.1f} / {p.influence:.1f}")
+    t.add_row("Stress", f"{p.stress:.0f} ({p.stress_word})" + (f", unwell {p.episode_terms_left} term(s)" if p.episode_terms_left else ""))
     est = sum(
         f.importance_estimate * f.confidence * f.authors.get(p.id, 0.0)
         for f in view.findings.values()

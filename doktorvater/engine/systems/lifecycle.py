@@ -33,6 +33,21 @@ def die(state: GameState, content: Content, c: Character, cause: str | None = No
     how = cause or "has died"
     state.add_log(f"{c.name} {how}, aged {c.age(state.date.year)}.", kind="death", character_ids=[c.id])
     state.event_hooks.append(EventHook(kind="death", roles={"deceased": c.id}))
+    # Grief (10, M9.3): their teachers, and their friends.
+    from . import stress
+    from .relationships import friendship
+
+    th = content.balance.relationships.friend_threshold
+    for aid in c.advisor_ids:
+        a = state.characters.get(aid)
+        if a is not None and a.alive:
+            stress.circumstance(state, content, a, "death_of_student", f"the death of {c.name}")
+    for key, rel in list(state.relationships.items()):
+        x, y = key.split("|")
+        if c.id in (x, y) and rel.friendship >= th:
+            other = state.characters.get(y if x == c.id else x)
+            if other is not None and other.alive and other.id not in c.advisor_ids:
+                stress.circumstance(state, content, other, "death_of_friend", f"the death of {c.name}")
 
 
 def expire_modifiers(state: GameState, content: Content) -> None:

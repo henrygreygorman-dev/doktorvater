@@ -1,0 +1,99 @@
+# Stress (10, M9.3). Stress runs 0..100, with levels at 25 / 50 / 75. A hidden
+# vulnerability (0..1, drawn at birth; higher for the Melancholic) sets how
+# readily stress at the top level turns into an episode. Episodes are not tied
+# to Insight and are never a reward (01).
+#
+# All numbers are first guesses for the simulator to tune. Positive costs stress,
+# negative relieves it.
+
+levels: [25, 50, 75]
+work_multiplier: [1.0, 0.95, 0.85, 0.7]   # by level 0..3
+
+vulnerability:
+  mean: 0.35
+  sd: 0.15
+  melancholic_bonus: 0.25
+
+# Acting against temperament, per month of allocation spent on these actions in a term
+# (actions: research read advise lecture fundraise cultivate correspond administration).
+temperament:
+  solitary:
+    per_month: {cultivate: 1.5, correspond: 1.0}
+    relief_per_month: {research: -0.3, read: -0.3}
+    relief_vacation_only: true
+    students_over: {count: 3, per_student: 2}   # per term, per current student above this
+  gregarious:
+    bench_share_over: {share: 0.8, stress: 4}   # per term, when research + reading are at least this share
+    relief_per_month: {cultivate: -0.5, correspond: -0.5, advise: -0.3}
+
+# Choices: stress when a character with this trait chooses something against it, relief for the reverse.
+# The keys name moments the engine knows; event options use against_traits and for_traits (see events.yaml).
+choices:
+  credit_self_serving: {generous: 8, possessive: -4}
+  credit_generous: {possessive: 8, generous: -4}
+  share_result: {possessive: 8}
+  rush: {perfectionist: 12}
+  publish_at_once: {perfectionist: 4, prolific: -3}
+  hold: {prolific: 4, perfectionist: -3}
+  gracious_letter: {combative: 6}
+  reconcile: {combative: 8, conciliatory: -6}
+  lobby_against: {conciliatory: 8}
+  refute_friend: {conciliatory: 8}
+  refute_rival: {combative: -6}
+  decline_call: {ambitious: 10}
+  passed_over: {ambitious: 8}
+  accept_call: {contented: 10, ambitious: -10}
+  keep_head_down: {courageous: 15, cautious: -5}
+  take_a_stand: {cautious: 15, courageous: -5}
+
+# An event choice that cuts against the character's ideology costs this x conviction.
+# Event options say which ideologies they cut against (against_ideologies).
+against_conviction: 30
+
+# Circumstance.
+circumstance:
+  debt_per_term: 2.5                  # chronic: doesn't spoil a vacation (09, M9)
+  privatdozent_years_free: 5          # waiting longer than this...
+  privatdozent_per_term: 1.5          # ...costs this per term (chronic)
+  scooped: 12
+  refuted: 15
+  refuted_vain_multiplier: 2
+  rival_attack: 8                     # on top of the refutation, when the refuter is a rival
+  death_of_student: 15
+  death_of_friend: 10                 # friendship at least friend_threshold
+  shattering: 25
+  dismissed: 20
+  barred: 6                           # an exclusion rule applied to you (a post refused, a habilitation barred)
+  scutwork_over: {months: 4.5, stress: 4}   # per term
+
+recovery:
+  vacation: -4                        # a vacation term with no (acute) stressor
+  teaching_term: -1
+  friend_same_university: -1          # per friend (>= friend_threshold) at your university, per term
+  friend_relief_max: -3
+
+# Coping and episodes.
+coping:
+  chance_per_year: 0.3                # at level 2 or above; a second only at level 3
+  traits: [drinker, recluse, irascible, melancholic]
+  drinker_relief: -5                  # per term
+  drinker_rigor_per_year: -1
+  recluse_relief: -3                  # per term with mostly solitary work
+  irascible_friendship_loss: 1.5      # friendship losses x this
+  recluse_distance_decay: 1.5         # friendships at a distance fade faster
+episode:
+  chance_per_term: 0.15               # x vulnerability, at level 3
+  terms: [1, 3]
+  work_multiplier: 0.3
+  stress_after: 40
+
+# Acting against type can change you.
+defining_flip_chance: 0.3             # a defining event option taken against a trait
+allocation_flip_years: 4              # acting against a trait in allocation this many years running...
+allocation_flip_chance: 0.05          # ...has this yearly chance of turning it to its opposite
+
+# What others can tell of someone's state of mind (design rule 3).
+words: ["at ease", "strained", "struggling", "at the end of their tether"]
+
+# NPCs: mild aversion to stressful event options, scaled by current stress.
+npc_aversion_per_stress: 0.01         # option weight x (1 - this x stress x share of the option's stress / 30)

@@ -27,7 +27,7 @@ def pick_traits(state: GameState, content: Content, origin: str | None = None) -
     """
     rng = state.rng
     common = sorted(t.id for t in content.traits.values() if not t.rare)
-    rare = sorted(t.id for t in content.traits.values() if t.rare and not t.independent_chance)
+    rare = sorted(t.id for t in content.traits.values() if t.rare and not t.independent_chance and not t.acquired)
     n = 2 if rng.random() < 0.6 else 3
     chosen: list[str] = []
     while len(chosen) < n:
@@ -91,10 +91,19 @@ def generate_character(
         s: Estimate(mean=round(stats.get(s) + rng.normal(0.0, sig), 2), sd=sig) for s in HIDDEN_STATS
     }
 
+    vulnerability = 0.35
+    if content.stress is not None:  # hidden; higher for the Melancholic (10, M9.3)
+        vb = content.stress.vulnerability
+        vulnerability = rng.normal(vb["mean"], vb["sd"])
+        if "melancholic" in visible or "melancholic" in hidden:
+            vulnerability += vb["melancholic_bonus"]
+        vulnerability = round(_clip(vulnerability, 0.0, 1.0), 3)
+
     return Character(
         id=state.new_id("c"),
         name=name,
         birth_year=birth_year,
+        vulnerability=vulnerability,
         sex=sex,  # type: ignore[arg-type]
         registered_religion=religion,
         background=background,

@@ -70,6 +70,13 @@ class WebGame:
         self._log_sent = len(v.log)
         return json.dumps(data, ensure_ascii=False)
 
+    def person(self, character_id: str) -> str:
+        """What the player knows about one person, and what they can do with them (the drawer, 10 M9.1)."""
+        try:
+            return self._s.person(character_id).model_dump_json()
+        except KeyError:
+            return json.dumps(None)
+
     def tick(self) -> str:
         """What auto-advance needs between terms: the date, whether it can go on, and the new log entries."""
         s = self._s

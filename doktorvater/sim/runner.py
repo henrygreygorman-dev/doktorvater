@@ -103,6 +103,13 @@ class GameSummary:
     terms_no_heir: int = 0  # no living descendant eligible as heir (lost students don't count)
     squeeze_share: float = 0.0  # share of terms with two or more of those at once
     appointment_prompts: int = 0  # 10, Phase 0.1: lobbying decisions the player was asked
+    # 10, M9: stress
+    terms_stress_level: tuple[int, int, int, int] = (0, 0, 0, 0)  # terms the played character spent at each level
+    player_episodes: int = 0
+    work_months_lost: float = 0.0  # share of the played characters' work-months stress took
+    coping_share: float = 0.0  # long-lived professors (ordinarius, lived to 60) who took up a coping trait
+    npc_episodes: int = 0
+    interactions_done: int = 0
 
 
 @dataclass
@@ -115,7 +122,12 @@ class Trace:
     no_heir: int = 0
     squeezed: int = 0
     appointment_prompts: int = 0
+    stress_levels: list[int] = field(default_factory=lambda: [0, 0, 0, 0])
+    episodes: int = 0
+    months_full: float = 0.0
+    months_lost: float = 0.0
     _seen: dict[str, int] = field(default_factory=dict)
+    _in_episode: set[str] = field(default_factory=set)
 
     def record(self, state: GameState, content: Content) -> None:
         p = state.player
@@ -133,6 +145,18 @@ class Trace:
         self.setback += setback
         self.no_heir += no_heir
         self.squeezed += (debt + setback + no_heir) >= 2
+        from doktorvater.engine.systems import stress
+
+        self.stress_levels[stress.level(content, p)] += 1
+        ep = stress.in_episode(state, p)
+        if ep and p.id not in self._in_episode:
+            self.episodes += 1
+            self._in_episode.add(p.id)
+        elif not ep:
+            self._in_episode.discard(p.id)
+        mult = stress.work_multiplier(content, p, state.date.index)
+        self.months_full += 1.0
+        self.months_lost += 1.0 - mult
 
 
 def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None = None,
@@ -277,7 +301,21 @@ def summarize(state: GameState, content: Content, policy: Policy, trace: Trace |
         terms_no_heir=trace.no_heir if trace else 0,
         squeeze_share=round(trace.squeezed / trace.terms, 3) if trace and trace.terms else 0.0,
         appointment_prompts=trace.appointment_prompts if trace else 0,
+        terms_stress_level=tuple(trace.stress_levels) if trace else (0, 0, 0, 0),  # type: ignore[arg-type]
+        player_episodes=trace.episodes if trace else 0,
+        work_months_lost=round(trace.months_lost / trace.months_full, 3) if trace and trace.months_full else 0.0,
+        coping_share=_coping_share(state),
+        npc_episodes=sum(1 for e in state.log if e.kind == "stress" and "withdraws from work" in e.text),
+        interactions_done=sum(1 for e in state.log if e.kind == "interaction"),
     )
+
+
+def _coping_share(state: GameState) -> float:
+    profs = {r.character_id for r in state.appointment_record if r.rank == "ordinarius"}
+    long_lived = [c for cid in profs if (c := state.characters[cid]).age(c.death_year or state.date.year) >= 60]
+    if not long_lived:
+        return 0.0
+    return round(sum(1 for c in long_lived if any(m.startswith("coping:") for m in c.marks)) / len(long_lived), 3)
 
 
 def summary_row(s: GameSummary) -> dict[str, object]:

@@ -636,6 +636,49 @@ class JournalDef(C):
     reputation: float  # starting value, 0..100
 
 
+class InteractionDef(C):
+    """A targeted interaction (10, M9.2). Its mechanics are in engine/systems/interactions.py; numbers here."""
+
+    id: str
+    name: str
+    description: str = ""
+    pool: Literal["correspond", "cultivate", "advise", "administration"]
+    cost: float
+    cost_same_university: float | None = None
+    vacation_only: bool = False  # away from your own university, only in the vacation term
+    gate: dict[str, Any] = Field(default_factory=dict)
+    follow_up: dict[str, Any] | None = None  # {event: id, chance: p}
+    numbers: dict[str, Any] = Field(default_factory=dict)  # everything else in the entry
+
+    def n(self, key: str, default: float = 0.0) -> Any:
+        return self.numbers.get(key, default)
+
+
+class Interactions(C):
+    interactions: dict[str, InteractionDef] = {}
+    npc: dict[str, float] = {}
+
+
+class StressDef(C):
+    """Stress (10, M9.3): content/stress.yaml."""
+
+    levels: list[float]
+    work_multiplier: list[float]
+    vulnerability: dict[str, float]
+    temperament: dict[str, dict[str, Any]]
+    choices: dict[str, dict[str, float]]
+    against_conviction: float
+    circumstance: dict[str, Any]
+    recovery: dict[str, float]
+    coping: dict[str, Any]
+    episode: dict[str, Any]
+    defining_flip_chance: float
+    allocation_flip_years: int
+    allocation_flip_chance: float
+    words: list[str]
+    npc_aversion_per_stress: float
+
+
 class EpigraphDef(C):
     """A line from Faust for a turning point (10, Phase 0.6): Goethe's German, our own plain gloss."""
 
@@ -717,6 +760,7 @@ class Trait(C):
     independent_chance: float = 0.0  # rolled on its own, outside the 2-3 personality traits
     excluded_origins: list[str] = []
     bigotry: Bigotry | None = None
+    acquired: bool = False  # never rolled at birth; only acquired in play (coping traits, 10 M9.3)
 
 
 class RulePenalty(C):
@@ -749,7 +793,7 @@ EFFECT_TYPES = frozenset({
     "prestige", "favor", "influence", "money", "stat", "conviction", "romantic", "ideology", "affinity",
     "students_affinity", "friendship", "trait", "dismiss", "die", "leave_academia", "flag", "ledger", "log",
     "check", "chance", "set_polity", "convert", "appoint", "lobby", "change_advisor", "vindicate", "if_sound",
-    "notice", "mark",
+    "notice", "mark", "stress", "demand_months", "reassign_students",
 })
 
 
@@ -777,6 +821,10 @@ class EventOptionDef(C):
     effects: list[dict[str, Any]] = []
     npc_weight: float = 1.0
     npc_mods: dict[str, float] = Field(default_factory=dict)  # "ideology:liberal": 3, "conviction": 2, ...
+    # M9 (10, 9.3): the felt price of the choice.
+    stress_choice: str | None = None  # a key in stress.yaml's choices, e.g. keep_head_down
+    against_ideologies: list[str] = []  # it cuts against these convictions: 30 x conviction
+    defining: bool = False  # taken against a trait, it may turn the trait into its opposite
 
 
 class EventDef(C):
@@ -867,6 +915,8 @@ class Content(C):
     journals: dict[str, JournalDef] = {}
     academies: dict[str, AcademyDef] = {}
     epigraphs: dict[str, EpigraphDef] = {}
+    interactions: Interactions = Interactions()
+    stress: StressDef | None = None
     fingerprint: str = ""
 
     DEFAULT_ADJACENCY: ClassVar[float] = 0.05
@@ -1000,6 +1050,11 @@ class Content(C):
             _check_effects(ev.npc_effects, f"event {ev.id}", errors)
             for o in ev.options:
                 _check_effects(o.effects, f"event {ev.id} option {o.id}", errors)
+                if o.stress_choice and self.stress is not None and o.stress_choice not in self.stress.choices:
+                    errors.append(f"event {ev.id} option {o.id}: unknown stress_choice {o.stress_choice}")
+                for i in o.against_ideologies:
+                    if i not in self.ideologies:
+                        errors.append(f"event {ev.id} option {o.id}: unknown ideology {i}")
             if ev.target not in ("player", "none") and ev.target not in ev.roles:
                 errors.append(f"event {ev.id}: target {ev.target} is not a role")
             if ev.shattering and ev.options:
@@ -1092,7 +1147,24 @@ def load_raw_content(content_dir: Path = DEFAULT_CONTENT_DIR) -> dict[str, Any]:
         "journals": _index(_read_yaml(d / "journals.yaml")["journals"], "journal"),
         "academies": _index(_read_yaml(d / "academies.yaml")["academies"], "academy"),
         "epigraphs": _index(_read_yaml(d / "epigraphs.yaml")["epigraphs"], "epigraph"),
+        "interactions": _interactions(_read_yaml(d / "interactions.yaml")),
+        "stress": _read_yaml(d / "stress.yaml"),
     }
+
+
+_INTERACTION_FIELDS = {"id", "name", "description", "pool", "cost", "cost_same_university", "vacation_only", "gate",
+                       "follow_up"}
+
+
+def _interactions(raw: dict[str, Any]) -> dict[str, Any]:
+    out = {}
+    for item in raw.get("interactions", []):
+        known = {k: v for k, v in item.items() if k in _INTERACTION_FIELDS}
+        known["numbers"] = {k: v for k, v in item.items() if k not in _INTERACTION_FIELDS}
+        if item["id"] in out:
+            raise ValueError(f"duplicate interaction id: {item['id']}")
+        out[item["id"]] = known
+    return {"interactions": out, "npc": raw.get("npc", {})}
 
 
 def fingerprint(raw: dict[str, Any]) -> str:

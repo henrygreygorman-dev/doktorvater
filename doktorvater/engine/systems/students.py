@@ -31,6 +31,8 @@ def capacity(c: Character, content: Content) -> int:
 
 
 def can_take_student(state: GameState, content: Content, c: Character) -> bool:
+    if c.episode_until is not None and state.date.index <= c.episode_until:
+        return False  # no new students in an episode (10, M9.3)
     return c.alive and len(current_students(state, c.id)) < capacity(c, content)
 
 
@@ -200,6 +202,10 @@ def _resolve_recruit(state: GameState, content: Content, d, option_id: str) -> N
                           kind="petition", character_ids=[p.id, cand.id])
     enroll(state, content, cand, p)
     cand.chosen_by_player = True
+    from . import knowledge
+
+    for t in cand.traits:  # what the examination and the interview showed
+        knowledge.learn(state, cand.id, "trait", t, True, "examination", evidence=f"at the examination, {state.date.year}")
     open_recruitment(state, content)  # take another?
 
 

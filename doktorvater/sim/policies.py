@@ -386,10 +386,33 @@ class CareerArc(Policy):
         t = (view.player.age - self.shift_from) / (self.shift_to - self.shift_from)
         core = {a: _lerp(self.young.get(a, 0.0), self.old.get(a, 0.0), t) for a in (A.RESEARCH, A.READ, A.ADVISE)}
         rest = 1.0 - sum(core.values())
-        return {**core, **{a: rest * w for a, w in self.scutwork.items()}}
+        alloc = {**core, **{a: rest * w for a, w in self.scutwork.items()}}
+        # Avoid sustained level 3 (10, M9): ease off whatever the budget says is costing stress.
+        b = getattr(view.player, "budget", None)
+        if getattr(view.player, "stress_level", 0) >= 3 and b is not None:
+            for a in list(alloc):
+                if b.stress_by_action.get(a.value, 0.0) > 0:
+                    alloc[a] *= 0.3
+            total = sum(alloc.values()) or 1.0
+            alloc = {a: v / total for a, v in alloc.items()}
+        return alloc
 
     def student_cap(self, view: PlayerView) -> int:
         return self.max_students if view.player.age >= self.students_from else 0
+
+    def decide(self, view: PlayerView, decision: Decision) -> str:
+        choice = super().decide(view, decision)
+        # Already strained (level 2+): take the option without a stress price, if the price is what's in the way.
+        if getattr(view.player, "stress_level", 0) >= 2:
+            chosen = next((o for o in decision.options if o.id == choice), None)
+            def priced(label: str) -> bool:
+                return re.search(r"\+\d+ stress", label) is not None
+
+            if chosen is not None and priced(chosen.label):
+                calm = [o for o in decision.options if o.enabled and not priced(o.label)]
+                if calm and decision.kind in (PUBLISH_OR_HOLD, CREDIT_SPLIT):
+                    return calm[0].id
+        return choice
 
     def split_credit(self, view: PlayerView, decision: Decision) -> str:
         f = view.findings.get(decision.payload.get("finding_id", ""))

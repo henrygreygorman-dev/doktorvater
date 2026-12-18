@@ -386,6 +386,8 @@ def test_at_the_deadline_the_best_essay_may_win_or_the_prize_lapses(content):
     p2 = state.problems[q2.problem_id]
     entrant = _person(state, content, discipline=p2.discipline_id)
     p2.progress_true[entrant.id] = 0.6 * p2.difficulty
+    if state.player.id in ast.member_ids:
+        ast.member_ids.remove(state.player.id)  # a member would be asked to judge
     O._deadline(state, content, q2)
     assert q2.status == "accessit" and q2.winner_ids == [entrant.id]
     assert p.closed is False

@@ -25,7 +25,7 @@ from ..characters import generate_character
 from ..content import Content
 from ..decisions import open_decision, register_resolver
 from ..model import AppointmentRecord, Character, DecisionOption, EventHook, GameState, Position, Vacancy
-from . import awareness, rules
+from . import awareness, rules, stress
 from .lineage import current_students, descendants
 from .relationships import close_to_player, friendship, matters_to_player
 from .research import _notice
@@ -405,6 +405,7 @@ def resolve_vacancies(state: GameState, content: Content) -> list[tuple[str, str
                 break
             if c.id != state.player_character_id and moving and holds_chair:
                 if not rng.bernoulli(ab.npc_accept_call_chance):
+                    stress.choice(state, content, c, "decline_call")
                     vac.declined_ids.append(c.id)
                     state.add_log(f"{c.name} declines a call to {chair_title(content, state, vac)}.",
                                   kind="appointment", character_ids=[c.id])
@@ -412,6 +413,9 @@ def resolve_vacancies(state: GameState, content: Content) -> list[tuple[str, str
             appointed = c
             break
         if appointed is not None:
+            pl = state.player
+            if pl.alive and appointed.id != pl.id and any(c.id == pl.id for c in cands):
+                stress.choice(state, content, pl, "passed_over")
             appoint(state, content, appointed, vac, digest=None if vac.prompted else digest)
         if outsider is not appointed:
             del state.characters[outsider.id]
@@ -485,8 +489,8 @@ def _offer_call(state: GameState, content: Content, vac: Vacancy) -> None:
         + (f"The chair is in {content.disciplines[vac.discipline_id].name}: you would change fields. "
            if vac.discipline_id != p.discipline_id else "") +
         f"Declining lets {here} keep you, with something to show for it.",
-        [DecisionOption(id=ACCEPT, label=f"Accept the call to {there.name}"),
-         DecisionOption(id=DECLINE, label=f"Decline and stay at {here}")],
+        [DecisionOption(id=ACCEPT, label=f"Accept the call to {there.name}" + stress.price_label(content, p, "accept_call")),
+         DecisionOption(id=DECLINE, label=f"Decline and stay at {here}" + stress.price_label(content, p, "decline_call"))],
         character_id=p.id, payload={"vacancy_id": vac.id},
     )
 
@@ -498,8 +502,10 @@ def _resolve_call(state: GameState, content: Content, d, option_id: str) -> None
         return
     p = state.player
     if option_id == ACCEPT:
+        stress.choice(state, content, p, "accept_call")
         appoint(state, content, p, vac)
         return
+    stress.choice(state, content, p, "decline_call")
     ab = content.balance.appointments
     vac.declined_ids.append(p.id)
     p.prestige += ab.decline_call_prestige

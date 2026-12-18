@@ -6,7 +6,7 @@ from .calendar import GameDate, Term
 from .characters import generate_character
 from .content import Content
 from .model import Chair, Character, Estimate, GameState, Position, Stats, University
-from .systems import awareness, offices, problems
+from .systems import awareness, knowledge, offices, problems
 from .turn import prepare_next_term
 
 
@@ -107,5 +107,6 @@ def new_game(content: Content, seed: int) -> GameState:
     offices.setup(state, content)  # editors for the journals that exist; academies half full
     for cid in sorted(state.characters):  # established scholars know much of their field (04 "Finding problems")
         awareness.seed(state, content, state.characters[cid])
+    knowledge.seed(state, content, founder)  # the founder knows their colleagues (10, M9.1)
     prepare_next_term(state, content)
     return state

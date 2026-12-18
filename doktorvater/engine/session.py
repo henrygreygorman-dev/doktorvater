@@ -16,7 +16,7 @@ from .model import GameState, LogEntry
 from .save import load_game, save_game, to_json
 from .setup import new_game
 from .turn import advance_term
-from .view import PlayerView, player_view
+from .view import PersonView, PlayerView, person_view, player_view
 
 
 @dataclass
@@ -53,6 +53,10 @@ class Session:
 
     def view(self, log_tail: int | None = 200, programs: bool = True) -> PlayerView:
         return player_view(self._state, self._content, log_tail=log_tail, programs=programs)
+
+    def person(self, character_id: str) -> PersonView:
+        """What the player knows about one person, and what they can do with them (10, M9.1)."""
+        return person_view(self._state, self._content, character_id)
 
     def command(self, cmd: Command) -> None:  # type: ignore[valid-type]
         apply_command(self._state, self._content, cmd)
