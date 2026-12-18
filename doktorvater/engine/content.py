@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, ClassVar, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 
 from .model import STAT_NAMES, ActionType, Position
 
@@ -968,11 +968,20 @@ class Content(C):
     fingerprint: str = ""
 
     DEFAULT_ADJACENCY: ClassVar[float] = 0.05
+    _adjacency_memo: dict = PrivateAttr(default_factory=dict)
 
     def adjacency(self, a: str, b: str, year: int) -> float:
         """How close two disciplines are in a given year: 1 for the same one (04 "Disciplines are porous")."""
         if a == b:
             return 1.0
+        memo = self.__pydantic_private__["_adjacency_memo"]  # type: ignore[index]
+        key = (a, b, year)
+        v = memo.get(key)
+        if v is None:
+            v = memo[key] = self._adjacency(a, b, year)
+        return v  # type: ignore[no-any-return]
+
+    def _adjacency(self, a: str, b: str, year: int) -> float:
         points = self.disciplines[a].adjacency.get(b) or self.disciplines[b].adjacency.get(a)
         if not points:
             return self.DEFAULT_ADJACENCY

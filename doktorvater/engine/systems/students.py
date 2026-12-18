@@ -42,8 +42,7 @@ def can_take_student(state: GameState, content: Content, c: Character) -> bool:
 
 
 def _professors_at(state: GameState, uni_id: str) -> list[Character]:
-    return [x for x in state.living_characters()
-            if x.university_id == uni_id and x.position in (Position.ORDINARIUS, Position.EXTRAORDINARIUS)]
+    return state.living_at(uni_id, Position.ORDINARIUS, Position.EXTRAORDINARIUS)
 
 
 def _make_candidate(state: GameState, content: Content, uni_id: str, disc_id: str,

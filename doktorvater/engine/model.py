@@ -40,6 +40,14 @@ STAT_MIN, STAT_MAX = 0.0, 20.0
 class Model(BaseModel):
     model_config = ConfigDict(extra="forbid", validate_assignment=False)
 
+    def __setattr__(self, name: str, value: object) -> None:
+        # Fast path (assignment is never validated): a declared field goes straight into the instance dict. Private
+        # attributes, properties and unknown names (which raise) take pydantic's way.
+        if name in type(self).__pydantic_fields__:
+            self.__dict__[name] = value
+        else:
+            super().__setattr__(name, value)
+
 
 class Position(StrEnum):
     STUDENT = "student"
@@ -97,6 +105,68 @@ ADVISOR_GEN = [0]
 # Bumped when anyone's post or life changes ("pos") or any published record changes ("work"): cache keys.
 EPOCH = {"pos": 0, "work": 0}
 _POS_FIELDS = frozenset(("position", "university_id", "death_year", "doctorate_term", "career_id"))
+# Characters whose post or life changed, so GameState's world index can re-file just them (trimmed like the above).
+POS_CHANGES: list = []
+_EMPTY: dict = {}
+POS_GEN = [0]
+
+
+class _WorldIndex:
+    """The living, in id order, and the living by (university, position). Kept current from POS_CHANGES."""
+
+    __slots__ = ("chars_id", "gen", "pos", "known", "slot", "buckets", "living", "living_set", "memo")
+
+    def __init__(self, chars: dict, gen: int, pos: int) -> None:
+        self.chars_id, self.gen, self.pos = id(chars), gen, pos
+        self.known: set[str] = set(chars)
+        self.slot: dict[str, tuple] = {}
+        self.buckets: dict[tuple, set[str]] = {}
+        self.living = [chars[k] for k in sorted(chars) if chars[k].death_year is None]
+        self.living_set = {c.id for c in self.living}
+        self.memo: dict = {}  # query -> sorted ids; cleared whenever anyone is re-filed
+        for c in self.living:
+            s = (c.university_id, c.position)
+            self.slot[c.id] = s
+            self.buckets.setdefault(s, set()).add(c.id)
+
+    def place(self, c) -> None:  # type: ignore[no-untyped-def]
+        import bisect
+
+        alive = c.death_year is None
+        new = (c.university_id, c.position) if alive else None
+        old = self.slot.get(c.id)
+        if old != new:
+            self.memo.clear()
+            if old is not None:
+                self.buckets[old].discard(c.id)
+            if new is None:
+                self.slot.pop(c.id, None)
+            else:
+                self.slot[c.id] = new
+                self.buckets.setdefault(new, set()).add(c.id)
+        if alive and c.id not in self.living_set:
+            self.memo.clear()
+            bisect.insort(self.living, c, key=lambda x: x.id)
+            self.living_set.add(c.id)
+        elif not alive and c.id in self.living_set:
+            self._unlive(c.id)
+
+    def drop(self, cid: str) -> None:
+        self.memo.clear()
+        old = self.slot.pop(cid, None)
+        if old is not None:
+            self.buckets[old].discard(cid)
+        if cid in self.living_set:
+            self._unlive(cid)
+
+    def _unlive(self, cid: str) -> None:
+        import bisect
+
+        i = bisect.bisect_left(self.living, cid, key=lambda x: x.id)
+        while self.living[i].id != cid:
+            i += 1
+        del self.living[i]
+        self.living_set.discard(cid)
 
 
 class Character(Model):
@@ -168,6 +238,10 @@ class Character(Model):
     def __setattr__(self, name: str, value: object) -> None:
         if name in _POS_FIELDS:
             EPOCH["pos"] += 1
+            if len(POS_CHANGES) > 50000:
+                POS_CHANGES.clear()
+                POS_GEN[0] += 1
+            POS_CHANGES.append(self)
         elif name == "advisor_ids":
             if len(ADVISOR_CHANGES) > 20000:
                 ADVISOR_CHANGES.clear()
@@ -408,11 +482,21 @@ class Relationship(Model):
     history: list[str] = Field(default_factory=list)
 
 
+def _new_relationship() -> "Relationship":
+    """Relationship() without validation (it has no arguments to check): the hot path creates thousands a year."""
+    r = object.__new__(Relationship)
+    object.__setattr__(r, "__dict__", {"friendship": 0.0, "history": []})
+    object.__setattr__(r, "__pydantic_fields_set__", set())
+    object.__setattr__(r, "__pydantic_extra__", None)
+    object.__setattr__(r, "__pydantic_private__", None)
+    return r
+
+
 def relationship_key(a: str, b: str) -> str:
     """Stable, order-independent key for a pair of characters."""
     if a == b:
         raise ValueError("a character has no relationship with themself")
-    lo, hi = sorted((a, b))
+    lo, hi = (a, b) if a < b else (b, a)
     return f"{lo}|{hi}"
 
 
@@ -593,7 +677,7 @@ class GameState(Model):
 
     _rng: GameRng = PrivateAttr()
     # Caches, never saved: the living (rebuilt when someone is added, removed or dies) and per-term values.
-    _living: tuple = PrivateAttr(default=((), []))
+    _world: _WorldIndex | None = PrivateAttr(default=None)
     _deaths: int = PrivateAttr(default=0)
     _term_cache: dict = PrivateAttr(default_factory=dict)
     _rel_index: dict = PrivateAttr(default_factory=dict)
@@ -641,34 +725,80 @@ class GameState(Model):
         return self.characters[self.player_character_id]
 
     def living_characters(self) -> list[Character]:
-        """Living characters in id order (deterministic). Cached until someone is added, removed or dies."""
+        """Living characters in id order (deterministic)."""
+        return list(self.world().living)
+
+    def world(self) -> _WorldIndex:
+        """The world index, brought up to date: re-files whoever changed post or life, was added or removed."""
         priv = self.__pydantic_private__
-        key = (len(self.characters), sum(self.next_ids.values()), priv["_deaths"])  # type: ignore[index]
-        living = priv["_living"]  # type: ignore[index]
-        if living[0] != key:
-            living = (key, [self.characters[k] for k in sorted(self.characters) if self.characters[k].alive])
-            priv["_living"] = living  # type: ignore[index]
-        return list(living[1])
+        w = priv["_world"]  # type: ignore[index]
+        chars = self.characters
+        if w is None or w.chars_id != id(chars) or w.gen != POS_GEN[0]:
+            w = priv["_world"] = _WorldIndex(chars, POS_GEN[0], len(POS_CHANGES))  # type: ignore[index]
+            return w  # type: ignore[no-any-return]
+        known = w.known
+        if len(known) != len(chars) or (chars and next(reversed(chars)) not in known):
+            keys = chars.keys()
+            for cid in known - keys:
+                w.drop(cid)
+            for cid in sorted(keys - known):
+                w.place(chars[cid])
+            known.intersection_update(keys)
+            known.update(keys)
+        if w.pos < len(POS_CHANGES):
+            for obj in POS_CHANGES[w.pos:]:
+                if chars.get(obj.id) is obj:
+                    w.place(obj)
+            w.pos = len(POS_CHANGES)
+        return w  # type: ignore[no-any-return]
+
+    def living_at(self, university_id: str | None, *positions: Position) -> list[Character]:
+        """The living at a university in these posts, in id order."""
+        w = self.world()
+        key = (university_id, positions)
+        ids = w.memo.get(key)
+        if ids is None:
+            ids = w.memo[key] = sorted(i for p in positions for i in w.buckets.get((university_id, p), ()))
+        chars = self.characters
+        return [chars[i] for i in ids]
+
+    def living_in(self, *positions: Position) -> list[Character]:
+        """The living in these posts anywhere, in id order."""
+        w = self.world()
+        key = ("*", positions)
+        ids = w.memo.get(key)
+        if ids is None:
+            want = set(positions)
+            ids = w.memo[key] = sorted(i for (u, p), s in w.buckets.items() if p in want for i in s)
+        chars = self.characters
+        return [chars[i] for i in ids]
 
     def relations_of(self, cid: str) -> list[tuple[str, "Relationship"]]:
         """(other id, relationship) for everyone ``cid`` has a relationship with, by other id. Rebuilt only when
         pairs are added or removed."""
         rels = self.relationships
-        known = self._rel_known
-        index = self._rel_index
+        mine = self.relation_keys(cid)
+        return [(o, rels[k]) for o, k in sorted(mine.items()) if k in rels]
+
+    def relation_keys(self, cid: str) -> dict[str, str]:
+        """Other id -> relationship key, for everyone ``cid`` has a relationship with (unordered; read-only)."""
+        priv = self.__pydantic_private__
+        rels = self.relationships
+        known = priv["_rel_known"]  # type: ignore[index]
+        index = priv["_rel_index"]  # type: ignore[index]
         if len(known) != len(rels) or (rels and next(reversed(rels)) not in known):
             keys = rels.keys()
             for k in known - keys:  # pruned
                 a, b = k.split("|")
-                index[a].remove((b, k))
-                index[b].remove((a, k))
+                index[a].pop(b, None)
+                index[b].pop(a, None)
             for k in keys - known:  # new
                 a, b = k.split("|")
-                index.setdefault(a, []).append((b, k))
-                index.setdefault(b, []).append((a, k))
+                index.setdefault(a, {})[b] = k
+                index.setdefault(b, {})[a] = k
             known.intersection_update(keys)
             known.update(keys)
-        return sorted(((o, rels[k]) for o, k in index.get(cid, ()) if k in rels), key=lambda x: x[0])
+        return index.get(cid, _EMPTY)  # type: ignore[no-any-return]
 
     def children_index(self) -> dict[str, list[str]]:
         """Advisor id -> everyone (any stage, alive or not) who had them, in id order. Read-only; cached."""
@@ -720,22 +850,31 @@ class GameState(Model):
         return slot[1]
 
     def students_index(self) -> dict[str, list[Character]]:
-        """Advisor id -> current (living) doctoral students, in id order. One pass over everyone."""
-        index: dict[str, list[Character]] = {}
-        for k in sorted(self.characters):
-            c = self.characters[k]
-            if c.alive and c.position == Position.STUDENT:
-                for a in c.advisor_ids:
-                    index.setdefault(a, []).append(c)
-        return index
+        """Advisor id -> current (living) doctoral students, in id order. Read-only; cached until anyone's post,
+        life or advisors change."""
+        def build() -> dict[str, list[Character]]:
+            index: dict[str, list[Character]] = {}
+            for c in self.living_characters():
+                if c.position == Position.STUDENT:
+                    for a in c.advisor_ids:
+                        index.setdefault(a, []).append(c)
+            return index
+
+        key = ("students", len(self.characters), sum(self.next_ids.values()), EPOCH["pos"], self.children_version())
+        return self.term_cached(key, build)  # type: ignore[no-any-return]
 
     def relationship(self, a: str, b: str) -> Relationship:
         key = relationship_key(a, b)
-        if key not in self.relationships:
-            self.relationships[key] = Relationship()
-            if self._rel_known and key not in self._rel_known:  # keep the index (relations_of) current
-                self._rel_known.add(key)
+        rels = self.relationships
+        rel = rels.get(key)
+        if rel is None:
+            rel = rels[key] = _new_relationship()
+            priv = self.__pydantic_private__
+            known = priv["_rel_known"]  # type: ignore[index]
+            if known and key not in known:  # keep the index (relations_of) current
+                known.add(key)
                 x, y = key.split("|")
-                self._rel_index.setdefault(x, []).append((y, key))
-                self._rel_index.setdefault(y, []).append((x, key))
-        return self.relationships[key]
+                index = priv["_rel_index"]  # type: ignore[index]
+                index.setdefault(x, {})[y] = key
+                index.setdefault(y, {})[x] = key
+        return rel

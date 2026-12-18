@@ -235,11 +235,10 @@ def _coped(c: Character, trait: str) -> bool:
 def _friends_here(state: GameState, content: Content) -> dict[str, int]:
     th = content.balance.relationships.friend_threshold
     out: dict[str, int] = {}
-    for key, rel in state.relationships.items():
-        if rel.friendship < th:
-            continue
+    chars = state.characters
+    for key in [k for k, rel in state.relationships.items() if rel.friendship >= th]:
         a, b = key.split("|")
-        ca, cb = state.characters.get(a), state.characters.get(b)
+        ca, cb = chars.get(a), chars.get(b)
         if ca and cb and ca.university_id is not None and ca.university_id == cb.university_id:
             out[a] = out.get(a, 0) + 1
             out[b] = out.get(b, 0) + 1

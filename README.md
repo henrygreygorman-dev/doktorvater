@@ -189,5 +189,5 @@ uv run python -m doktorvater.sim --games 100 --set balance.research.noise_sd=0.4
 
 - **The engine** (`doktorvater/engine/`) is a pure, seeded, deterministic library. A save plus its seed reproduces a game exactly. UIs only read `engine.view.player_view(...)` and act through `engine.commands`.
 - **Content and balance** (universities, disciplines, programs, events, paradigms, apparatus, every tunable number) live in YAML in `doktorvater/content/`.
-- **The headless simulator** (`doktorvater/sim/`) plays many games with simple policies (`career_arc`, the default, plus `null`, `max_research`, `school_builder`, `cautious`, `prodigy_hunter`) and writes summary statistics, for balance tuning.
+- **The headless simulator** (`doktorvater/sim/`) plays many games with simple policies (`career_arc`, the default, plus `null`, `max_research`, `school_builder`, `cautious`, `prodigy_hunter`) and writes summary statistics, for balance tuning. Games run in parallel, one process per core (`--jobs N` to choose); the CSV is the same either way.
 - **Design documents** are in `docs/`: start with `01_vision.md` for the full design and `08_mvp_spec.md` for what's being built. `09_open_questions.md` lists what's undecided, and [progress.md](docs/progress.md) tracks the milestones. `CLAUDE.md` is a brief for coding agents.

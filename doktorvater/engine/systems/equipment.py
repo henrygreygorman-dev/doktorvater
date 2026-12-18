@@ -47,7 +47,7 @@ def frozen(state: GameState) -> Iterator[None]:
 
 
 def multiplier(state: GameState, content: Content, university_id: str | None, program_id: str) -> float:
-    memo = state._term_cache.get("equipment_memo")
+    memo = state.__pydantic_private__["_term_cache"].get("equipment_memo")  # type: ignore[index]
     if memo is None:
         return _multiplier(state, content, university_id, program_id)
     key = (university_id, program_id)

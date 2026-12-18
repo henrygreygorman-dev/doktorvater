@@ -26,6 +26,7 @@ from ..content import Content
 from ..decisions import open_decision, register_resolver
 from ..model import AppointmentRecord, Character, DecisionOption, EventHook, GameState, Position, Vacancy
 from . import awareness, rules, stress
+from .careers import called_back
 from .lineage import current_students, descendants
 from .relationships import close_to_player, friendship, matters_to_player
 from .research import _notice
@@ -89,9 +90,10 @@ def _eligible(state: GameState, content: Content, c: Character, vac: Vacancy, *,
     ab = content.balance.appointments
     if not c.alive or c.id in vac.declined_ids or c.position in (Position.STUDENT, Position.EMERITUS):
         return False
-    if c.discipline_id != vac.discipline_id and fit(state, content, c, vac.discipline_id, work) < ab.min_fit:
+    if c.age(state.date.year) > ab.max_candidate_age:  # (cheap tests first; all are pure)
         return False
-    if c.age(state.date.year) > ab.max_candidate_age:
+    if c.discipline_id != vac.discipline_id and content.adjacency(c.discipline_id, vac.discipline_id, state.date.year) < ab.min_fit \
+            and fit(state, content, c, vac.discipline_id, work) < ab.min_fit:  # (fit is the larger of adjacency and work)
         return False
     if check_rules and barred(state, content, c, vac) is not None:
         return False
@@ -102,8 +104,6 @@ def _eligible(state: GameState, content: Content, c: Character, vac: Vacancy, *,
         # the lineage who were never let in (women who could not habilitate).
         if c.doctorate_term is None:
             return False
-        from .careers import called_back
-
         return (c.id == state.player_character_id or called_back(state, content, c)
                 or (c.left_academia_term is None and c.id in _lineage_ids(state)))
     if vac.rank == "extraordinarius":
@@ -135,10 +135,10 @@ def candidates_for(state: GameState, content: Content, vac: Vacancy) -> list[str
     # The lineage is always listed, even when a rule bars them: the player may petition for an exception.
     work = work_by_discipline(state)
 
-    ranks = (Position.PRIVATDOZENT, Position.EXTRAORDINARIUS, Position.ORDINARIUS)
-    pool = [c for c in state.living_characters()
-            if (c.position in ranks or (c.position == Position.NONE and c.doctorate_term is not None))  # cheap first
-            and _eligible(state, content, c, vac, check_rules=c.id not in lineage, work=work)]
+    plausible = sorted(  # the posts _eligible can accept at all, from the world index
+        state.living_in(Position.PRIVATDOZENT, Position.EXTRAORDINARIUS, Position.ORDINARIUS)
+        + [c for c in state.living_in(Position.NONE) if c.doctorate_term is not None], key=lambda c: c.id)
+    pool = [c for c in plausible if _eligible(state, content, c, vac, check_rules=c.id not in lineage, work=work)]
     must = {c.id for c in pool if c.university_id == vac.university_id or c.id in lineage}
     others = sorted(
         (c for c in pool if c.id not in must),
@@ -149,19 +149,8 @@ def candidates_for(state: GameState, content: Content, vac: Vacancy) -> list[str
 
 
 def faculty_of(state: GameState, university_id: str) -> list[Character]:
-    """The full professors at a university (cached until anyone is added, dies, is appointed or logged)."""
-    from ..model import EPOCH
-
-    key = ("faculties", len(state.characters), sum(state.next_ids.values()), EPOCH["pos"], id(state.characters))
-
-    def build() -> dict[str, list[Character]]:
-        out: dict[str, list[Character]] = {}
-        for c in state.living_characters():
-            if c.position == Position.ORDINARIUS and c.university_id is not None:
-                out.setdefault(c.university_id, []).append(c)
-        return out
-
-    return list(state.term_cached(key, build).get(university_id, []))
+    """The full professors at a university, in id order."""
+    return state.living_at(university_id, Position.ORDINARIUS)
 
 
 def visible_standing(state: GameState, content: Content, vac: Vacancy, c: Character, *, all_prejudice: bool = False,

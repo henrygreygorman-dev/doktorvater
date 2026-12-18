@@ -1105,7 +1105,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
             and p.position not in (Position.EMERITUS, Position.STUDENT)
         ),
         log=[e.model_copy() for e in log],
-        pending_decisions=[d.model_copy(deep=True) for d in state.pending_decisions],
+        pending_decisions=[Decision.model_validate(d.model_dump()) for d in state.pending_decisions],  # (a deep copy)
         interaction_queue=_queue_views(state, content),
     )
     view._parts = parts

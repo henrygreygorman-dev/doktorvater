@@ -14,6 +14,7 @@ from ..content import Content
 from ..decisions import open_decision, register_resolver
 from ..model import Authorship, Character, Decision, DecisionOption, EventHook, Finding, GameState, Position, Problem
 from . import awareness, collaboration, equipment, paradigms, stress
+from .careers import research_factor
 from .problems import attemptable_by, is_open
 
 NOTICE = "notice"
@@ -44,8 +45,6 @@ def expected_progress_per_month(state: GameState, content: Content, c: Character
     )
     if equipment.lacking(state, c, p):
         return 0.0  # moved away from the apparatus, or it fell into disrepair
-    from .careers import research_factor
-
     return (
         skill
         * equipment.multiplier(state, content, c.university_id, p.program_id)

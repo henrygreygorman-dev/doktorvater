@@ -2,6 +2,9 @@
 
     uv run python -m doktorvater.sim --games 1000 --policy max_research --out runs.csv
     uv run python -m doktorvater.sim --games 200 --set balance.research.noise_sd=0.4
+    uv run python -m doktorvater.sim --games 24 --jobs 8
+
+Games run in parallel, one process per core unless --jobs says otherwise; the CSV is the same either way.
 
 Writes one CSV row per game (to stdout unless --out is given) and a short
 summary to stderr.
@@ -20,8 +23,9 @@ import yaml
 
 from doktorvater.engine import load_content
 
+from .parallel import default_jobs, rows
 from .policies import POLICIES
-from .runner import GameSummary, Trace, play_game, summarize, summary_row
+from .runner import GameSummary
 
 
 def parse_overrides(pairs: list[str]) -> dict[str, object]:
@@ -44,10 +48,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--set", dest="overrides", action="append", default=[], metavar="PATH=VALUE",
                     help="override a content value, e.g. balance.research.noise_sd=0.4 (repeatable)")
     ap.add_argument("--out", default=None, help="CSV file to write (default: stdout)")
+    ap.add_argument("--jobs", type=int, default=0, help="processes to play games in (default: one per core)")
     args = ap.parse_args(argv)
 
-    content = load_content(overrides=parse_overrides(args.overrides))
+    overrides = parse_overrides(args.overrides)
+    content = load_content(overrides=overrides)  # (checks the overrides before any worker starts)
     policy = POLICIES[args.policy]()
+    jobs = args.jobs if args.jobs > 0 else default_jobs(args.games)
 
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
@@ -56,15 +63,16 @@ def main(argv: list[str] | None = None) -> int:
     try:
         writer = csv.DictWriter(out, fieldnames=[f.name for f in fields(GameSummary)])
         writer.writeheader()
-        for i in range(args.games):
-            trace = Trace()
-            state = play_game(content, args.seed + i, policy, max_terms=args.max_terms, trace=trace)
-            writer.writerow(summary_row(summarize(state, content, policy, trace)))
+        seeds = [args.seed + i for i in range(args.games)]
+        for row in rows(overrides, seeds, args.policy, args.max_terms, jobs):
+            writer.writerow(row)
+            out.flush()
     finally:
         if out is not sys.stdout:
             out.close()
     dt = time.perf_counter() - t0
-    print(f"{args.games} games, policy={policy.name}, content={content.fingerprint}, {dt:.1f}s", file=sys.stderr)
+    print(f"{args.games} games, policy={policy.name}, content={content.fingerprint}, {jobs} jobs, {dt:.1f}s",
+          file=sys.stderr)
     return 0
 
 

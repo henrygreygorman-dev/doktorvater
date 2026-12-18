@@ -219,6 +219,7 @@ def test_caches_do_not_change_the_game(content):
         b._children = None
         b._rel_index.clear()
         b._rel_known.clear()
+        b._world = None
         advance_term(a, content)
         advance_term(b, content)
     assert to_json(a) == to_json(b)

@@ -59,8 +59,12 @@ def academics_by(state: GameState) -> tuple[dict[str, list[Character]], dict[str
     """Living academics (Privatdozent and up) by university and by discipline, in id order."""
     by_uni: dict[str, list[Character]] = {}
     by_disc: dict[str, list[Character]] = {}
-    for c in state.living_characters():
-        if c.position in ACADEMIC or c.id == state.player_character_id:
+    people = state.living_in(*ACADEMIC)
+    p = state.player
+    if p.alive and p.position not in ACADEMIC:
+        people = sorted([*people, p], key=lambda c: c.id)
+    for c in people:
+        if True:
             if c.university_id is not None:
                 by_uni.setdefault(c.university_id, []).append(c)
             by_disc.setdefault(c.discipline_id, []).append(c)
@@ -94,32 +98,39 @@ def year_end(state: GameState, content: Content) -> None:
     rb = content.balance.relationships
     by_uni, _ = academics_by(state)
     opposes = {i.id: set(i.opposes) for i in content.ideologies.values()}
+    bigots = {t for t, d in content.traits.items() if d.bigotry is not None}
+    same, opposed, familiar = rb.same_ideology_drift, rb.opposed_ideology_drift, rb.familiarity_drift
     for uid in sorted(by_uni):
-        for a, b in itertools.combinations(by_uni[uid], 2):
-            if a.ideology == b.ideology:
-                d = rb.same_ideology_drift
-            elif b.ideology in opposes.get(a.ideology, ()) or a.ideology in opposes.get(b.ideology, ()):
-                d = rb.opposed_ideology_drift
+        people = by_uni[uid]
+        biased = {c.id for c in people if bigots.intersection(c.traits) or bigots.intersection(c.hidden_traits)}
+        for a, b in itertools.combinations(people, 2):
+            ia, ib = a.ideology, b.ideology
+            if ia == ib:
+                d = same
+            elif ib in opposes.get(ia, ()) or ia in opposes.get(ib, ()):
+                d = opposed
             else:
-                d = rb.familiarity_drift
-            d += sum(x.colleague_drift for x in rules.bigotry(content, a, b))
-            d += sum(x.colleague_drift for x in rules.bigotry(content, b, a))
+                d = familiar
+            if a.id in biased or b.id in biased:
+                d += sum(x.colleague_drift for x in rules.bigotry(content, a, b))
+                d += sum(x.colleague_drift for x in rules.bigotry(content, b, a))
             change(state, a.id, b.id, d)
-    for key in sorted(state.relationships):
+    chars = state.characters
+    rels = state.relationships
+    recluse_decay = (rb.distance_decay * float(content.stress.coping["recluse_distance_decay"])
+                     if content.stress is not None else rb.distance_decay)
+    for key, rel in list(rels.items()):  # (each pair on its own: the order does not matter)
         a_id, b_id = key.split("|")
-        a, b = state.characters.get(a_id), state.characters.get(b_id)
-        rel = state.relationships[key]
-        if a is None or b is None or not a.alive or not b.alive:
-            del state.relationships[key]
+        a, b = chars.get(a_id), chars.get(b_id)
+        if a is None or b is None or a.death_year is not None or b.death_year is not None:
+            del rels[key]
             continue
         if a.university_id != b.university_id:
             letters = min(1.0, max(a.correspond_months, b.correspond_months))
-            decay = rb.distance_decay
-            if content.stress is not None and ("recluse" in a.traits or "recluse" in b.traits):
-                decay *= float(content.stress.coping["recluse_distance_decay"])
+            decay = recluse_decay if ("recluse" in a.traits or "recluse" in b.traits) else rb.distance_decay
             rel.friendship = round(rel.friendship * (1.0 - decay + rb.correspondence_retention * letters), 3)
         if abs(rel.friendship) < rb.prune_below and not rel.history:
-            del state.relationships[key]
+            del rels[key]
 
 
 def program_multipliers(state: GameState, content: Content, research_months: dict[str, float]) -> dict[str, float]:
@@ -137,10 +148,11 @@ def program_multipliers(state: GameState, content: Content, research_months: dic
         here = set(ids)
         for cid in ids:
             rivals = friends = 0
-            for other, rel in state.relations_of(cid):  # (same as testing every pair: absent pairs are 0)
-                if other == cid or other not in here:
+            rels = state.relationships
+            for other, k in state.relation_keys(cid).items():  # (same as testing every pair: absent pairs are 0)
+                if other not in here or k not in rels:
                     continue
-                f = rel.friendship
+                f = rels[k].friendship
                 if f <= rb.rival_threshold:
                     rivals += 1
                 elif f >= rb.friend_threshold:
