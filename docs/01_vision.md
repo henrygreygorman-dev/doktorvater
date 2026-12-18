@@ -81,7 +81,7 @@ The psychological cost depends on the character: a combination of Insight, Bread
 ## Setting and scope
 
 - **Start:** c. 1810–1820, Göttingen, Kingdom of Hanover.
-- **Full game end:** c. 1950 (open question; see 09).
+- **Full game end:** the mid-1960s (decided). The MVP ends in 1914; M12 extends it to 1933 (see 10 and 11).
 - **Geography:** German states at the center; Britain, France, the Habsburg lands, America, Russia, Italy, Spain and others as destinations with distinct tradeoffs.
 - **Disciplines:** emerge over time. At the start, "natural philosophy," "mathematics," "philology" and "philosophy" are broad; physics, chemistry, physiology, physical chemistry and so on split off as programs mature.
 

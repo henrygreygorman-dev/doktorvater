@@ -2,8 +2,18 @@
 
 Add to this list as decisions come up during implementation. When something is decided, move it into the relevant doc and delete it here.
 
+## Decided after the MVP (December 2026)
+
+- **End date:** the full game runs to the mid-1960s. M12 extends play to 1933 first (`10_roadmap.md`).
+- **Lineage dominance** (M5 and M8 reads): fix it by making the world bigger, not by capping the player: more universities and chairs, disciplines that emerge over time, more programs, stronger NPC schools, and most doctors leaving academia (M10, M11). A great school may still dominate its own corner; Gauss's line really did.
+- **The ledger stays hidden until the Reckoning** (resolves the M5 question below).
+- **Crank foundings at about a quarter** are fine (M7 variance read).
+- **Editor's desk volume** stays as is; elaborating it is low priority (`11_expansions.md`).
+- **Sim speed:** the simulator already runs headless; the cost is that policies read a full player view every term. Fix with lazy views (10, Phase 0.2).
+- **Appointment prompts** fire too often in play; narrowed in Phase 0.1.
+- **School-building balance:** a `career_arc` policy and a research floor for `school_builder` (Phase 0.3).
+
 ## Setting
-- **End date** of the full game: 1945? 1950? Later?
 - **Real or fictional people?** Current lean: real places, institutions and events; fictional characters, with historical figures as inspiration only. Open: can real figures appear as NPCs (Althoff, Treitschke, Mommsen)? Probably as event characters but not lineage members.
 - **Göttingen or a fictionalized equivalent?** Real Göttingen gives the 1837 event and the 1866 annexation for free.
 

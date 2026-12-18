@@ -2,9 +2,11 @@
 
 This folder holds the design for **Doktorvater**, a turn-based dynastic simulation of academic lineages (see `README.md`).
 
-## What to build first
+## What to build
 
-Build the minimum viable version described in `docs/08_mvp_spec.md`, following its milestones in order. Documents 01–07 describe the full design. Use them for intent and flavor, but don't implement features that 08 marks as out of scope for the MVP unless asked.
+The MVP (`docs/08_mvp_spec.md`, M0–M8) is done. Build next from `docs/10_roadmap.md`, stage by stage in order (Phase 0, then M9, M10, …), and track progress in `docs/progress.md`. Documents 01–07 describe the full design; use them for intent and flavor. `docs/11_expansions.md` is a parking lot: don't build from it unless asked.
+
+The design rules at the top of 10 apply to every new feature: time is the root currency; protect the squeeze (money, research and succession competing for months); show only what the character would know; the ledger stays hidden until the Reckoning.
 
 ## Working principles
 

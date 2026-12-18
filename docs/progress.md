@@ -13,4 +13,16 @@ Where the minimum viable version (`docs/08_mvp_spec.md`) stands, milestone by mi
 - **M7 (paradigm shifts):** done. Three hand-authored challengers (field theory, structure theory, the Neogrammarians) in `content/paradigms.yaml`. Anomalies and refutations put hidden strain on a paradigm; you read it, noisily. Found the challenger too early and you're a crank. Every chair in the field converts, waits or resists each year, and your students lean your way. When half the chairs have converted, the old programs fade, apparatus and old learning lose value, and early converts are paid. When your own student takes up the founding question, you back them or turn them away. Apparatus now counts against the period norm, and NPC friends sometimes ask you to join their work.
 - **M8 (offices):** done. Ten journals (`content/journals.yaml`) with editors and reputations: every finding goes to the best journal that will take it, and the venue marks its prestige, belief and weight as paradigm evidence. Editors favor friends and their side, sit on papers, and pay for famous rejections. The player may be offered an editorship (refusing names who gets it) and works a desk of notable submissions: accept, referee, turn down or let it lie. Five academies (`content/academies.yaml`) elect members, pose prize questions on real open problems and judge essays; from 1901 the Nobel Prize in physics and chemistry, with nominations. Favoritism goes on posterity's list. An Offices tab. Paradigm shifts now vary from game to game: each field draws a hidden temper.
 - **Browser version:** done. `python -m doktorvater.web` serves a static page that runs the unchanged engine in the browser with Pyodide, in a worker. Three columns (scholar, tabs, chronicle), sortable and filterable tables, hover text, a panel for any person, saves in the browser and to files. `--build DIR` writes a static site. The terminal UI still works.
-- **Next:** after the MVP: other countries, America and cadet lines, conferences and grant committees, conditions, commercialization, WWI and the 1933 endgame (08 "Milestones"). Documents 01–07 describe the full game as currently imagined. Document 08 cuts that down to a minimum viable version: one country, a handful of universities, four disciplines, 1810–1914, minimal UI. Most numbers in 08 are first guesses meant to be tuned by simulation.
+- **The MVP is done.**
+
+## After the MVP
+
+The plan is in `docs/10_roadmap.md`; unscheduled ideas are parked in `docs/11_expansions.md`.
+
+- **Phase 0 (consolidate):** next. Appointment prompts only when they matter; lazy views for faster headless games; a `career_arc` policy; a squeeze metric; grouped ledger omissions; Fraktur headings and Faust epigraphs.
+- **M9 (people):** planned. The person panel as what you know and how you know it; interactions paid from the time pools; stress, coping traits and episodes.
+- **M10 (a bigger world of work):** planned. About 15 universities; stronger NPC schools; most doctors leaving academia; careers outside the chair; chemistry contracts; women's work outside the universities.
+- **M11 (breadth):** planned. Emerging disciplines (history, physiology, physical chemistry, psychology); more programs; content tools; fieldwork and archives; bookmark starts.
+- **M12 (1914–1933):** draft. War, a thin foreign layer, the ledger's consequence tracing, Weimar and the Notgemeinschaft.
+
+Documents 01–07 describe the full game as currently imagined; 08 is the MVP as specified and built.
