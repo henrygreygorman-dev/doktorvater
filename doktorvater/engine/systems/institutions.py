@@ -34,8 +34,29 @@ def chair_growth_chance(state: GameState, content: Content, uid: str, discipline
     )
 
 
+def found_and_rename(state: GameState, content: Content) -> None:
+    """Universities founded during the game open their doors; some move or are renamed (10, M10.1)."""
+    from ..setup import build_university
+
+    year = state.date.year + 1  # at year end: what the coming year brings
+    for uid in sorted(content.universities):
+        u = content.universities[uid]
+        if uid not in state.universities:
+            if u.founded is not None and u.founded <= year:
+                state.universities[uid] = build_university(content, u, year)
+                state.add_log(f"The University of {u.name_in(year)} is founded, with {len(u.chairs)} chairs to fill.",
+                              kind="institution")
+            continue
+        name = u.name_in(year)
+        if state.universities[uid].name != name:
+            old = state.universities[uid].name
+            state.universities[uid].name = name
+            state.add_log(f"The University of {old} moves and becomes the University of {name}.", kind="institution")
+
+
 def year_end(state: GameState, content: Content) -> None:
     """New chairs, then the yearly decay of disciplines' public reputation."""
+    found_and_rename(state, content)
     ib = content.balance.institutions
     ab = content.balance.appointments
     for uid in sorted(state.universities):

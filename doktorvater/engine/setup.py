@@ -10,12 +10,26 @@ from .systems import awareness, knowledge, offices, problems
 from .turn import prepare_next_term
 
 
-def _build_universities(content: Content) -> dict[str, University]:
+def build_university(content: Content, u, year: int) -> University:  # type: ignore[no-untyped-def]
+    return University(
+        id=u.id,
+        name=u.name_in(year),
+        state=u.state,
+        prestige_by_discipline={d: u.prestige_by_discipline.get(d, 0.0) for d in sorted(content.disciplines)},
+        funding=u.funding,
+        chairs=[Chair(discipline_id=d) for d in u.chairs],
+        equipment=dict(sorted(u.equipment.items())),
+    )
+
+
+def _build_universities(content: Content, year: int) -> dict[str, University]:
     out: dict[str, University] = {}
     for u in content.universities.values():
+        if u.founded is not None and u.founded > year:
+            continue  # founded later (institutions.found_and_rename)
         out[u.id] = University(
             id=u.id,
-            name=u.name,
+            name=u.name_in(year),
             state=u.state,
             prestige_by_discipline={d: u.prestige_by_discipline.get(d, 0.0) for d in sorted(content.disciplines)},
             funding=u.funding,
@@ -63,7 +77,7 @@ def new_game(content: Content, seed: int) -> GameState:
         player_character_id="",
         lineage_root_id="",
     )
-    state.universities = _build_universities(content)
+    state.universities = _build_universities(content, sc.start_year)
 
     founder = _make_founder(state, content)
     state.characters[founder.id] = founder

@@ -10,7 +10,8 @@ from ..model import Character, GameState, Position
 
 def students_of_any(state: GameState, advisor_id: str) -> list[Character]:
     """Everyone (alive or not, any career stage) who had this advisor, in id order."""
-    return [state.characters[k] for k in sorted(state.characters) if advisor_id in state.characters[k].advisor_ids]
+    chars = state.characters
+    return [chars[k] for k in state.children_index().get(advisor_id, ()) if k in chars]
 
 
 def current_students(state: GameState, advisor_id: str) -> list[Character]:
@@ -28,10 +29,7 @@ def descendants(state: GameState, root_id: str) -> list[LineageEntry]:
     """Depth-first walk of the academic family tree below ``root_id`` (root included, depth 0)."""
     out: list[LineageEntry] = []
     seen: set[str] = set()
-    children: dict[str, list[str]] = {}
-    for k in sorted(state.characters):  # one pass, in id order
-        for a in state.characters[k].advisor_ids:
-            children.setdefault(a, []).append(k)
+    children = state.children_index()  # in id order
 
     def walk(cid: str, depth: int, parent: str | None) -> None:
         if cid in seen:

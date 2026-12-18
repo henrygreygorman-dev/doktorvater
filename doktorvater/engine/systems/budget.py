@@ -20,6 +20,24 @@ class TermBudget:
     slipped_months: float  # scutwork budget that drifted into research
     months: dict[ActionType, float] = field(default_factory=dict)  # effective months per action
     in_debt: bool = False
+    terms: int = 1  # a background character's budget covers the whole year (10, M10 performance)
+
+
+def year_budget(parts: list[TermBudget]) -> TermBudget:
+    """Three terms' budgets as one, for a character simulated once a year."""
+    months: dict[ActionType, float] = {}
+    for p in parts:
+        for k, v in p.months.items():
+            months[k] = months.get(k, 0.0) + v
+    return TermBudget(
+        total_months=sum(p.total_months for p in parts),
+        teaching_months=sum(p.teaching_months for p in parts),
+        scutwork_multiplier=parts[-1].scutwork_multiplier,
+        slipped_months=sum(p.slipped_months for p in parts),
+        months=months,
+        in_debt=any(p.in_debt for p in parts),
+        terms=len(parts),
+    )
 
 
 def compute_budget(c: Character, content: Content, date: GameDate, *, has_students: bool,
@@ -37,6 +55,10 @@ def compute_budget(c: Character, content: Content, date: GameDate, *, has_studen
     mult = max(0.25, F.scutwork_cost_multiplier(c.stats_true.forbearance, b))
 
     teaching = 0.0 if episode else F.teaching_months(c.position, date.is_teaching, b)  # no lectures in an episode
+    if not episode and c.career_id is not None and c.position.value == "none":  # a career's obligation (10, M10.4)
+        from .careers import obligation
+
+        teaching += obligation(content, c)
     teaching_cost = min(total, teaching * mult)
     teaching_delivered = teaching_cost / mult
     remaining = total - teaching_cost

@@ -245,6 +245,12 @@ function stressTip(p) {
   return notes.length ? `${head}\n\nRecently:\n${notes.join("\n")}` : head;
 }
 
+// A position, or the career outside the universities someone took instead (10, M10.4).
+function posText(x) {
+  if (x.career) return `<span${tip("A life outside the universities. The work goes on; a strong enough record can bring a call to a chair.")}>${esc(x.career.toLowerCase())}</span>`;
+  return `<span${tip(POSITION_TIP[x.position])}>${esc(x.position)}</span>`;
+}
+
 function renderCharacter() {
   const p = V.player;
   const uni = V.universities[p.university_id || ""];
@@ -253,11 +259,11 @@ function renderCharacter() {
   const est = Object.values(V.findings).reduce(
     (s, f) => s + (f.published_term != null ? f.importance_estimate * f.confidence * (f.authors[p.id] || 0) : 0), 0);
   let h = `<div class="char-name">${esc(p.name)}</div>
-    <div class="char-sub">${p.position === "none" ? `Without a post (${esc(cap(p.discipline_id))})` : `<span${tip(POSITION_TIP[p.position])}>${cap(p.position)}</span> of ${cap(p.discipline_id)}`},
+    <div class="char-sub">${p.career ? `${esc(p.career)} (${esc(cap(p.discipline_id))})` : p.position === "none" ? `Without a post (${esc(cap(p.discipline_id))})` : `<span${tip(POSITION_TIP[p.position])}>${cap(p.position)}</span> of ${cap(p.discipline_id)}`},
       ${esc(uni ? uni.name : "no university")}<br>
       Age ${p.age}${p.alive ? "" : ` (died ${p.death_year})`} · ${esc(nice(p.background))} · ${esc(p.registered_religion)}<br>
       <span${tip("Political ideology, and how firmly held. It colours how officials and colleagues see you, and which petitions you'll sign.")}>${esc(cap(nice(p.ideology)))} (conviction ${pct(p.conviction)})</span> · ${lean}<br>
-      Traits: ${p.traits.map((t) => esc(cap(t))).join(", ") || "—"}</div>
+      Traits: ${p.traits.map((t) => esc(cap(t))).join(", ") || "—"}${p.contract_firm ? `<br><span${tip("A contract with industry: money each year for a share of your research months; what you find under it appears later, and the firm may hire your students away.")}>Under contract with ${esc(p.contract_firm)}</span>` : ""}</div>
     <table class="stats">`;
   for (const [k, label, t] of STATS) {
     const v = p.stats[k];
@@ -709,7 +715,7 @@ function tabLineage() {
     cols: [
       { label: "Scholar", cell: (n) => `<span style="padding-left:${n.depth * 16}px">${n.is_player ? "▶ " : n.was_player ? "◆ " : ""}${who(n.id, n.name)}</span>`, sort: (n) => n.name },
       { label: "Lived", cell: (n) => (n.death_year ? `${n.birth_year}–${n.death_year}` : `b. ${n.birth_year}`), sort: (n) => n.birth_year },
-      { label: "Position", cell: (n) => (n.alive ? `<span${tip(POSITION_TIP[n.position])}>${esc(n.position)}</span>` : "†") },
+      { label: "Position", cell: (n) => (n.alive ? posText(n) : "†") },
       { label: "University", cell: (n) => esc(n.university || "—") },
       { label: "Discipline", cell: (n) => esc(n.discipline_id) },
       { label: "Affinity", tip: G.affinity, num: true, cell: (n) => (n.depth === 0 ? "" : n.affinity_to_advisor.toFixed(0)), sort: (n) => n.affinity_to_advisor },
@@ -717,6 +723,9 @@ function tabLineage() {
       { label: "Contribution≈", tip: G.contribution, num: true, cell: (n) => (n.estimated_contribution ? num(n.estimated_contribution) : ""), sort: (n) => n.estimated_contribution },
     ],
   });
+  const schools = Object.entries(V.schools || {});
+  if (schools.length)
+    h += `<h3${tip("Other professors' academic families large enough that people speak of them as schools: your rivals' dynasties.")}>Other schools</h3><ul>${schools.map(([root, name]) => `<li>${esc(cap(name))}${name.startsWith("the school of") ? "" : `, founded by ${esc(root)}`}</li>`).join("")}</ul>`;
   return h;
 }
 
@@ -759,7 +768,7 @@ function tabColleagues() {
     cols: [
       { label: "Name", cell: (c) => (team.has(c.id) ? `<span class="cyan bold">⚒ </span>` : "") + who(c.id, c.name), sort: (c) => c.name },
       { label: "Age", num: true, cell: (c) => String(c.age), sort: (c) => c.age },
-      { label: "Position", cell: (c) => `<span${tip(POSITION_TIP[c.position])}>${esc(c.position)}</span>` },
+      { label: "Position", cell: (c) => posText(c) },
       { label: "University", cell: (c) => esc(V.universities[c.university_id]?.name || "—") },
       { label: "Discipline", cell: (c) => esc(c.discipline_id) },
       { label: "Prestige", num: true, cell: (c) => c.prestige.toFixed(0), sort: (c) => c.prestige },
@@ -942,7 +951,8 @@ function personHtml(c) {
   const rel = (r) => (r >= 0.85 ? "" : r >= 0.6 ? " (fairly sure)" : " (uncertain)");
   let h = `<button class="close small" data-act="close-drawer">✕</button>
     <h2 style="margin-top:0">${esc(c.name)}</h2>
-    <p class="muted">${c.alive ? `Age ${c.age}` : `Died ${c.death_year}`} · <span${tip(POSITION_TIP[c.position])}>${esc(c.position)}</span> of ${esc(c.discipline_name)}${c.university_name ? `, ${esc(c.university_name)}` : ""}<br>
+    <p class="muted">${c.alive ? `Age ${c.age}` : `Died ${c.death_year}`} · ${posText(c)} of ${esc(c.discipline_name)}${c.university_name && !c.career ? `, ${esc(c.university_name)}` : ""}<br>
+    ${c.school ? `Of ${esc(c.school)} · ` : ""}${c.contract_firm ? `Under contract with ${esc(c.contract_firm)} · ` : ""}
     ${esc(c.registered_religion)} · from ${esc(c.origin)} · ${esc(cap(nice(c.ideology)))}</p>
     <div class="kv"><span>Prestige</span><span class="v">${num(c.prestige)}</span>`;
   if (c.friendship != null) h += `<span${tip(G.friendship)}>Friendship with you</span><span class="v">${friendText(c.friendship) || "0"}</span>`;

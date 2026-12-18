@@ -94,6 +94,8 @@ def run_advising(state: GameState, content: Content, budgets: dict[str, TermBudg
             continue
         if not any(state.characters[a].alive for a in s.advisor_ids):
             continue
+        if not any(a in budgets for a in s.advisor_ids):
+            continue  # the advisor works once a year (the background tier, 10 M10): judged in that term
         if advised.get(s.id, 0.0) < ab.neglect_threshold:
             s.affinity_to_advisor = round(max(0.0, s.affinity_to_advisor - ab.neglect_penalty), 3)
         if s.id not in advised:

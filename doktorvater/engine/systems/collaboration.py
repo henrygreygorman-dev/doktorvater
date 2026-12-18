@@ -49,6 +49,8 @@ def join(state: GameState, member: Character, lead: Character) -> None:
     leave(state, member)
     disband(state, member)
     member.current_problem_id = p.id
+    if p.id not in member.known_problem_ids:
+        member.known_problem_ids.append(p.id)  # set to work on it, they know it
     member.joined_id = lead.id
     if member.id not in lead.team_ids:
         lead.team_ids.append(member.id)
@@ -360,11 +362,15 @@ def year_end(state: GameState, content: Content) -> None:
         p = state.problems[lead.current_problem_id]
         if p.closed:
             continue
-        # students as hands
-        if content.disciplines[p.discipline_id].experimental:
+        # students as hands; a school builder uses them as the player does, in any field (10, M10.2)
+        from .careers import school_builder
+
+        school = school_builder(state, content, lead)
+        if school or content.disciplines[p.discipline_id].experimental:
+            chance = 0.75 if school else cb.npc_hands_chance
             for s in current_students(state, lead.id):
                 if (s.alive and s.id != player_id and s.joined_id is None and s.university_id == lead.university_id
-                        and state.rng.bernoulli(cb.npc_hands_chance)):
+                        and state.rng.bernoulli(chance)):
                     join(state, s, lead)
         # a friend in the same program
         for oid in sorted(friends.get(lead.id, [])):

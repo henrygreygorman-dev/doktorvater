@@ -50,15 +50,20 @@ def barred(state: GameState, content: Content, c: Character, vac: Vacancy):
 
 
 def work_by_discipline(state: GameState) -> dict[str, dict[str, float]]:
-    """Each author's credited published work, by the discipline of the problems it answered."""
-    out: dict[str, dict[str, float]] = {}
-    for f in state.findings.values():
-        if f.published and not f.refuted:
-            d = state.problems[f.problem_id].discipline_id
-            for a in f.authors:
-                w = out.setdefault(a.character_id, {})
-                w[d] = w.get(d, 0.0) + a.credit_share
-    return out
+    """Each author's credited published work, by the discipline of the problems it answered (read-only; cached)."""
+    def build() -> dict[str, dict[str, float]]:
+        out: dict[str, dict[str, float]] = {}
+        for f in state.findings.values():
+            if f.published and not f.refuted:
+                d = state.problems[f.problem_id].discipline_id
+                for a in f.authors:
+                    w = out.setdefault(a.character_id, {})
+                    w[d] = w.get(d, 0.0) + a.credit_share
+        return out
+
+    from ..model import EPOCH
+
+    return state.term_cached(("work", len(state.findings), EPOCH["work"], id(state.findings)), build)  # type: ignore[no-any-return]
 
 
 def fit(state: GameState, content: Content, c: Character, discipline_id: str,
@@ -82,7 +87,7 @@ def fit(state: GameState, content: Content, c: Character, discipline_id: str,
 def _eligible(state: GameState, content: Content, c: Character, vac: Vacancy, *, check_rules: bool = True,
               work: dict[str, dict[str, float]] | None = None) -> bool:
     ab = content.balance.appointments
-    if not c.alive or c.id in vac.declined_ids:
+    if not c.alive or c.id in vac.declined_ids or c.position in (Position.STUDENT, Position.EMERITUS):
         return False
     if c.discipline_id != vac.discipline_id and fit(state, content, c, vac.discipline_id, work) < ab.min_fit:
         return False
@@ -97,7 +102,10 @@ def _eligible(state: GameState, content: Content, c: Character, vac: Vacancy, *,
         # the lineage who were never let in (women who could not habilitate).
         if c.doctorate_term is None:
             return False
-        return c.id == state.player_character_id or (c.left_academia_term is None and c.id in _lineage_ids(state))
+        from .careers import called_back
+
+        return (c.id == state.player_character_id or called_back(state, content, c)
+                or (c.left_academia_term is None and c.id in _lineage_ids(state)))
     if vac.rank == "extraordinarius":
         return False
     if c.position == Position.EXTRAORDINARIUS:
@@ -110,7 +118,15 @@ def _eligible(state: GameState, content: Content, c: Character, vac: Vacancy, *,
 
 
 def _lineage_ids(state: GameState) -> set[str]:
-    return {e.character_id for e in descendants(state, state.lineage_root_id)}
+    """Everyone descended from the founder (read-only; cached until anyone's advisors change)."""
+    key = ("lineage", state.lineage_root_id, state.children_version())
+    hit = state._term_cache.get(key)
+    if hit is None:
+        for k in [k for k in state._term_cache if isinstance(k, tuple) and k[:1] == ("lineage",)]:
+            del state._term_cache[k]
+        hit = {e.character_id for e in descendants(state, state.lineage_root_id)}
+        state._term_cache[key] = hit
+    return hit  # type: ignore[no-any-return]
 
 
 def candidates_for(state: GameState, content: Content, vac: Vacancy) -> list[str]:
@@ -118,8 +134,11 @@ def candidates_for(state: GameState, content: Content, vac: Vacancy) -> list[str
     lineage = _lineage_ids(state)
     # The lineage is always listed, even when a rule bars them: the player may petition for an exception.
     work = work_by_discipline(state)
+
+    ranks = (Position.PRIVATDOZENT, Position.EXTRAORDINARIUS, Position.ORDINARIUS)
     pool = [c for c in state.living_characters()
-            if _eligible(state, content, c, vac, check_rules=c.id not in lineage, work=work)]
+            if (c.position in ranks or (c.position == Position.NONE and c.doctorate_term is not None))  # cheap first
+            and _eligible(state, content, c, vac, check_rules=c.id not in lineage, work=work)]
     must = {c.id for c in pool if c.university_id == vac.university_id or c.id in lineage}
     others = sorted(
         (c for c in pool if c.id not in must),
@@ -130,10 +149,19 @@ def candidates_for(state: GameState, content: Content, vac: Vacancy) -> list[str
 
 
 def faculty_of(state: GameState, university_id: str) -> list[Character]:
-    return [
-        c for c in state.living_characters()
-        if c.university_id == university_id and c.position == Position.ORDINARIUS
-    ]
+    """The full professors at a university (cached until anyone is added, dies, is appointed or logged)."""
+    from ..model import EPOCH
+
+    key = ("faculties", len(state.characters), sum(state.next_ids.values()), EPOCH["pos"], id(state.characters))
+
+    def build() -> dict[str, list[Character]]:
+        out: dict[str, list[Character]] = {}
+        for c in state.living_characters():
+            if c.position == Position.ORDINARIUS and c.university_id is not None:
+                out.setdefault(c.university_id, []).append(c)
+        return out
+
+    return list(state.term_cached(key, build).get(university_id, []))
 
 
 def visible_standing(state: GameState, content: Content, vac: Vacancy, c: Character, *, all_prejudice: bool = False,
@@ -378,7 +406,8 @@ def resolve_vacancies(state: GameState, content: Content) -> list[tuple[str, str
                 adv = state.characters.get(aid)
                 if adv is None or not adv.alive or adv.id == state.player_character_id or adv.favor <= 0:
                     continue
-                spent = adv.favor * ab.npc_lobby_share
+                # Close students get everything their teacher has (10, M10.2).
+                spent = adv.favor * (1.0 if c.affinity_to_advisor >= 50 else ab.npc_lobby_share)
                 adv.favor -= spent
                 lobby[c.id] = lobby.get(c.id, 0.0) + spent * ab.lobby_favor_weight
 
@@ -546,6 +575,9 @@ def appoint(state: GameState, content: Content, c: Character, vac: Vacancy,
             c.known_problem_ids.append(cur.id)  # they still know what they were working on
         c.discipline_id = vac.discipline_id
     c.university_id = new.id
+    if c.career_id is not None:
+        called_from += f", leaving {content.careers.careers[c.career_id].name.lower()}" if c.career_id in content.careers.careers else ""
+        c.career_id = None  # called back to a chair (10, M10.4)
     c.position = RANK_POSITION[vac.rank]
     c.left_academia_term = None
     if not c.allocation:

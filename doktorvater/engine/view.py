@@ -58,6 +58,8 @@ class CharacterView(V):
     affinity_to_advisor: float
     stats_visible: dict[str, float]  # everything except Insight and Rigor
     estimates: dict[str, EstimateView]  # Insight and Rigor, as the player believes them
+    career: str | None = None  # a life outside the chair (10, M10.4)
+    contract_firm: str | None = None  # under contract with industry
 
 
 class BudgetView(V):
@@ -177,6 +179,9 @@ class PersonView(V):
     estimate_ranges: dict[str, tuple[float, float]]  # Insight and Rigor: a likely range
     estimate_source: str
     traits: list[FactView]
+    career: str | None = None  # a life outside the chair (10, M10.4)
+    contract_firm: str | None = None
+    school: str | None = None  # the named school they founded or belong to (10, M10.2)
     work: str | None
     work_source: str | None
     findings: list[tuple[str, str, int, float, bool]]  # (id, problem name, year, importance estimate, refuted)
@@ -558,6 +563,7 @@ class LineageNodeView(V):
     estimated_contribution: float  # from published findings: importance estimate x confidence x credit
     is_player: bool
     was_player: bool
+    career: str | None = None
 
 
 class PlayerView(V):
@@ -576,6 +582,7 @@ class PlayerView(V):
     currency: str
     player: PlayerCharacterView
     friendships: dict[str, float]  # other character id -> the player's friendship with them
+    schools: dict[str, str] = {}  # NPC schools people speak of: founder's name -> the school (10, M10.2)
     vacancies: list[VacancyView]  # chairs the faculties will fill next term
     students: list[StudentView]
     student_capacity: int
@@ -660,7 +667,26 @@ class PlayerView(V):
         return self
 
 
-def _character_view(state: GameState, cid: str) -> dict:
+def _school_of(state: GameState, c) -> str | None:  # type: ignore[no-untyped-def]
+    """The named school ``c`` founded, or the nearest one above them."""
+    seen: set[str] = set()
+    x = c
+    while x is not None and x.id not in seen:
+        if x.id in state.schools:
+            return state.schools[x.id]
+        seen.add(x.id)
+        x = state.characters.get(x.advisor_ids[0]) if x.advisor_ids else None
+    return None
+
+
+def _career_name(content: Content | None, c) -> str | None:  # type: ignore[no-untyped-def]
+    if c.career_id is None or c.position != Position.NONE:
+        return None
+    cd = content.careers.careers.get(c.career_id) if content is not None else None
+    return cd.name if cd is not None else c.career_id
+
+
+def _character_view(state: GameState, cid: str, content: Content | None = None) -> dict:
     c = state.characters[cid]
     year = c.death_year if c.death_year is not None else state.date.year
     return dict(
@@ -684,6 +710,8 @@ def _character_view(state: GameState, cid: str) -> dict:
         affinity_to_advisor=c.affinity_to_advisor,
         stats_visible={s: round(c.stats_true.get(s), 2) for s in STAT_NAMES if s not in HIDDEN_STATS},
         estimates={s: EstimateView(mean=e.mean, sd=e.sd) for s, e in sorted(c.stats_estimate.items())},
+        career=_career_name(content, c),
+        contract_firm=c.contract_firm,
     )
 
 
@@ -760,7 +788,7 @@ class _Parts:
 
     # --- the parts ----------------------------------------------------------------------
     def characters(self) -> dict[str, CharacterView]:
-        return {cid: CharacterView(**_character_view(self.state, cid)) for cid in self.visible_ids()}
+        return {cid: CharacterView(**_character_view(self.state, cid, self.content)) for cid in self.visible_ids()}
 
     def universities(self) -> dict[str, UniversityView]:
         return {
@@ -932,6 +960,7 @@ class _Parts:
                     estimated_contribution=round(est, 2),
                     is_player=c.id == p.id,
                     was_player=c.id in state.player_history,
+                    career=_career_name(content, c),
                 )
             )
         return nodes, round(score, 2)
@@ -953,7 +982,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
     now = state.date.index
     budget = _budget_view(state, content)
     player = PlayerCharacterView(
-        **_character_view(state, p.id),
+        **_character_view(state, p.id, content),
         stats={s: round(p.stats_true.get(s), 2) for s in STAT_NAMES},
         conviction=p.conviction,
         money=round(p.money, 2),
@@ -1044,11 +1073,9 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
 
     visible = parts.visible_set()
     friendships = {}
-    for key in sorted(state.relationships):
-        a, b = key.split("|")
-        other = b if a == p.id else a if b == p.id else None
-        if other is not None and other in visible:
-            friendships[other] = round(state.relationships[key].friendship, 1)
+    for other, rel in state.relations_of(p.id):
+        if other in visible:
+            friendships[other] = round(rel.friendship, 1)
     log = state.log if log_tail is None else state.log[-log_tail:] if log_tail > 0 else []
     view = PlayerView(
         date=state.date,
@@ -1057,6 +1084,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
         currency=content.economy.currency,
         player=player,
         friendships=friendships,
+        schools={state.characters[r].name: n for r, n in sorted(state.schools.items()) if r in state.characters},
         vacancies=[
             VacancyView(
                 id=vac.id, university_id=vac.university_id, university_name=state.universities[vac.university_id].name,
@@ -1438,7 +1466,7 @@ def person_view(state: GameState, content: Content, cid: str) -> PersonView:
         raise KeyError(cid)
     p = state.player
     is_player = c.id == p.id
-    base = _character_view(state, cid)
+    base = _character_view(state, cid, content)
     names = {x.id: x.name for x in state.characters.values()}
     uni = state.universities.get(c.university_id or "")
     year = state.date.year
@@ -1548,6 +1576,7 @@ def person_view(state: GameState, content: Content, cid: str) -> PersonView:
         discipline_name=content.disciplines[c.discipline_id].name, prestige=round(c.prestige, 1), is_player=is_player,
         stats_visible=base["stats_visible"] if not is_player else {s: round(c.stats_true.get(s), 2) for s in STAT_NAMES},
         estimates=base["estimates"], estimate_ranges=ranges, estimate_source=est_source, traits=traits,
+        career=base["career"], contract_firm=base["contract_firm"], school=_school_of(state, c),
         work=work, work_source=work_source, findings=findings, record=record, friendship=fr,
         history=list(rel.history) if rel else [], known_friends=known_friends, known_rivals=known_rivals,
         advisor=(adv.id, adv.name) if adv else None, students=their_students, mood=mood, mood_reliability=mood_rel,

@@ -6,7 +6,7 @@ from doktorvater.engine.content import Content, apply_overrides, fingerprint, lo
 
 def test_content_loads(content):
     assert set(content.disciplines) == {"mathematics", "physics", "chemistry", "philology"}
-    assert len(content.universities) == 5
+    assert len(content.universities) == 15  # 10, M10.1
     assert content.scenario.founder.university_id == "goettingen"
     assert content.fingerprint
 

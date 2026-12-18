@@ -164,12 +164,7 @@ def _rumors(state: GameState, content: Content) -> None:
 
 
 def _friend_ids(state: GameState, cid: str, threshold: float) -> list[str]:
-    out = []
-    for key, rel in state.relationships.items():
-        a, b = key.split("|")
-        if cid in (a, b) and rel.friendship >= threshold:
-            out.append(b if a == cid else a)
-    return out
+    return [o for o, rel in state.relations_of(cid) if rel.friendship >= threshold]
 
 
 # --- succession -------------------------------------------------------------------------------

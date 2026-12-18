@@ -173,7 +173,7 @@
   text: >
     The Frankfurt Parliament is dispersed and the risings put down. Ministries are going through
     the lists of those who spoke for the revolution.
-  npcs: {select: academic, where: {mark: sided_liberal_1848, polity: [baden, saxony, prussia, hesse_kassel], is_player: false}}
+  npcs: {select: academic, where: {mark: sided_liberal_1848, polity: [baden, saxony, prussia, hesse_kassel, bavaria, wuerttemberg, hesse_darmstadt], is_player: false}}
   npc_effects:
     - type: chance
       p: 0.12

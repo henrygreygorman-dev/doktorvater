@@ -193,32 +193,37 @@ def term_update(state: GameState, content: Content, budgets: dict[str, TermBudge
         if not c.alive or c.position == Position.STUDENT:
             continue
         b = budgets[cid]
+        k = b.terms  # a background character's budget is a whole year (10, M10): everything per term, ×3
         for reason, amount, _ in allocation_stress(content, c, b.months, vacation=vacation,
                                                    n_students=len(index.get(cid, []))):
             add(state, content, c, amount, reason, chronic=True)
         if c.money < 0:
-            add(state, content, c, cs["debt_per_term"], "debt", chronic=True)
+            add(state, content, c, cs["debt_per_term"] * k, "debt", chronic=True)
         if c.position == Position.PRIVATDOZENT and c.doctorate_term is not None:
             if (now - c.doctorate_term) / 3 > cs["privatdozent_years_free"]:
-                add(state, content, c, cs["privatdozent_per_term"], "years as a Privatdozent without a call", chronic=True)
+                add(state, content, c, cs["privatdozent_per_term"] * k, "years as a Privatdozent without a call", chronic=True)
         scut = b.teaching_months * b.scutwork_multiplier + sum(
             b.months.get(a, 0.0) * b.scutwork_multiplier for a in SCUTWORK_ACTIONS)
-        if scut > cs["scutwork_over"]["months"]:
-            add(state, content, c, cs["scutwork_over"]["stress"], "too much scutwork", chronic=True)
+        if scut / k > cs["scutwork_over"]["months"]:
+            add(state, content, c, cs["scutwork_over"]["stress"] * k, "too much scutwork", chronic=True)
         # Coping brings its own relief.
         if _coped(c, "drinker"):
-            add(state, content, c, sd.coping["drinker_relief"], "drink")
+            add(state, content, c, sd.coping["drinker_relief"] * k, "drink")
         if _coped(c, "recluse") and (b.months.get(A.RESEARCH, 0) + b.months.get(A.READ, 0)) >= 0.6 * (b.total_months or 1):
-            add(state, content, c, sd.coping["recluse_relief"], "solitude")
+            add(state, content, c, sd.coping["recluse_relief"] * k, "solitude")
         # Recovery.
-        if vacation:
+        if k > 1:  # a year: one vacation and the teaching terms
+            if not c.stressed_this_term:
+                add(state, content, c, rec["vacation"], "a quiet vacation")
+            add(state, content, c, rec["teaching_term"] * (k - 1), "the ordinary run of a term")
+        elif vacation:
             if not c.stressed_this_term:
                 add(state, content, c, rec["vacation"], "a quiet vacation")
         else:
             add(state, content, c, rec["teaching_term"], "the ordinary run of a term")
         n = friends_here.get(cid, 0)
         if n:
-            add(state, content, c, max(rec["friend_relief_max"], rec["friend_same_university"] * n), "friends close by")
+            add(state, content, c, max(rec["friend_relief_max"], rec["friend_same_university"] * n) * k, "friends close by")
         c.stressed_this_term = False
         _episodes(state, content, c, now)
 

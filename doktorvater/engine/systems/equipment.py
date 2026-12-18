@@ -12,6 +12,8 @@ assistant posts for doctors waiting for a chair.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from ..content import Content, EquipmentKind
 from ..model import Character, GameState, Position, Problem, University
@@ -34,7 +36,27 @@ def norm(state: GameState, kind_id: str) -> float:
     return sum(u.equipment.get(kind_id, 0) for u in unis) / max(1, len(unis))
 
 
+@contextmanager
+def frozen(state: GameState) -> Iterator[None]:
+    """Within a phase where no apparatus is bought or lost: remember multipliers instead of recomputing them."""
+    state._term_cache["equipment_memo"] = {}
+    try:
+        yield
+    finally:
+        state._term_cache.pop("equipment_memo", None)
+
+
 def multiplier(state: GameState, content: Content, university_id: str | None, program_id: str) -> float:
+    memo = state._term_cache.get("equipment_memo")
+    if memo is None:
+        return _multiplier(state, content, university_id, program_id)
+    key = (university_id, program_id)
+    if key not in memo:
+        memo[key] = _multiplier(state, content, university_id, program_id)
+    return memo[key]  # type: ignore[no-any-return]
+
+
+def _multiplier(state: GameState, content: Content, university_id: str | None, program_id: str) -> float:
     """Research speed on a program's problems at a university, against the period norm.
 
     1 + sum of per_level x (level - the mean level across universities), floored. Apparatus separates

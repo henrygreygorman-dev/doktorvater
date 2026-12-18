@@ -18,11 +18,12 @@ from dataclasses import dataclass, field
 
 from .content import Content
 from .model import ActionType, GameOver, GameState, Position
-from .calendar import Term
+from .calendar import GameDate, Term
 from .systems import (
     advising,
     appointments,
     awareness,
+    careers,
     collaboration,
     paradigms,
     economy,
@@ -41,7 +42,7 @@ from .systems import (
     succession,
     testing,
 )
-from .systems.budget import TermBudget, compute_budget, npc_allocation
+from .systems.budget import TermBudget, compute_budget, npc_allocation, year_budget
 
 
 class TurnError(RuntimeError):
@@ -59,21 +60,65 @@ Phase = Callable[[TermContext], None]
 
 
 def _active(state: GameState) -> list:
-    return [c for c in state.living_characters() if c.position != Position.NONE or c.id == state.player_character_id]
+    return [c for c in state.living_characters()
+            if c.position != Position.NONE or c.career_id is not None or c.id == state.player_character_id]
+
+
+BACKGROUND_TERM = Term.SUMMER  # when background characters do their year's work
+
+
+def background_ids(state: GameState, content: Content) -> set[str]:
+    """NPCs simulated once a year (10, M10 performance): people in careers outside the universities and everyone
+    at the smaller half of the universities, except the player's university, lineage, friends and rivals, and anyone
+    the player has plans with. Chosen once a year; promoted at once when the player turns to them."""
+    if state.background_year != state.date.year:
+        from .systems.appointments import _lineage_ids
+
+        p = state.player
+        unis = sorted(state.universities.values(), key=lambda u: (sum(u.prestige_by_discipline.values()), u.id))
+        small = {u.id for u in unis[: len(unis) // 2]} - {p.university_id}
+        keep = _lineage_ids(state) | {p.id}
+        keep |= {o for o, rel in state.relations_of(p.id) if abs(rel.friendship) >= content.balance.relationships.friend_threshold}
+        state.background = [c.id for c in state.living_characters()
+                            if c.id not in keep and ((c.career_id is not None and c.position == Position.NONE)
+                                                     or (c.university_id in small and c.position != Position.NONE))]
+        state.background_year = state.date.year
+    out = set(state.background)
+    from .systems.appointments import _lineage_ids
+
+    # Promoted at once: anyone the player has plans with, and anyone who has joined the lineage since.
+    promoted = ({q.target_id for q in state.interaction_queue} | _lineage_ids(state)) & out
+    if promoted:
+        state.background = [x for x in state.background if x not in promoted]
+        out -= promoted
+    return out
 
 
 def phase_allocation(ctx: TermContext) -> None:
     """Standing allocation (player) or trait-driven allocation (NPCs), obligations and slippage."""
+    with equipment.frozen(ctx.state):
+        _allocation(ctx)
+
+
+def _allocation(ctx: TermContext) -> None:
     state, content = ctx.state, ctx.content
     index = state.students_index()
     open_now = problems.open_problems(state)
     held = problems.held_problems_by_character(state)
     student_alloc = students.npc_student_allocation(content)
+    background = background_ids(state, content)
+    year_dates = [GameDate(year=state.date.year, term=t) for t in Term]
     for c in _active(state):
         if c.id != state.player_character_id:
             c.allocation = student_alloc if c.position == Position.STUDENT else npc_allocation(c, content)
-        b = compute_budget(c, content, state.date, has_students=bool(index.get(c.id)),
-                           office_months=offices.office_months(state, content, c))
+        if c.id in background:
+            if state.date.term != BACKGROUND_TERM:
+                continue
+            b = year_budget([compute_budget(c, content, d, has_students=bool(index.get(c.id)),
+                                            office_months=offices.office_months(state, content, c)) for d in year_dates])
+        else:
+            b = compute_budget(c, content, state.date, has_students=bool(index.get(c.id)),
+                               office_months=offices.office_months(state, content, c))
         ctx.budgets[c.id] = b
         if c.id == state.player_character_id:
             interactions.resolve(state, content, b)  # queued interactions are paid from the pools first (10, M9.2)
@@ -90,7 +135,8 @@ def phase_research(ctx: TermContext) -> None:
     research.tick_held_findings(ctx.state, ctx.content)
     months = {cid: b.months[ActionType.RESEARCH] for cid, b in ctx.budgets.items()}
     months = testing.consume_replication_months(ctx.state, months)  # replications in progress come first
-    research.run_research(ctx.state, ctx.content, months)
+    with equipment.frozen(ctx.state):
+        research.run_research(ctx.state, ctx.content, months)
     awareness.term_update(ctx.state, ctx.content, ctx.budgets)  # reading; seminars and friends at year end
 
 
@@ -146,6 +192,7 @@ def phase_aging_and_mortality(ctx: TermContext) -> None:
         relationships.year_end(ctx.state, ctx.content)
         knowledge.year_end(ctx.state, ctx.content)
         stress.year_end(ctx.state, ctx.content)
+        careers.year_end(ctx.state, ctx.content)
         interactions.npc_year_end(ctx.state, ctx.content)
     appointments.open_vacancies(ctx.state, ctx.content)  # the faculty decides next term
 

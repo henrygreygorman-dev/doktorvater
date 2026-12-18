@@ -20,6 +20,7 @@ def vacate_positions(state: GameState, c: Character) -> list[tuple[str, int]]:
 
 def die(state: GameState, content: Content, c: Character, cause: str | None = None) -> None:
     c.death_year = state.date.year
+    state.note_death()
     c.current_problem_id = None
     vacate_positions(state, c)
     for p in state.problems.values():
@@ -42,10 +43,9 @@ def die(state: GameState, content: Content, c: Character, cause: str | None = No
         a = state.characters.get(aid)
         if a is not None and a.alive:
             stress.circumstance(state, content, a, "death_of_student", f"the death of {c.name}")
-    for key, rel in list(state.relationships.items()):
-        x, y = key.split("|")
-        if c.id in (x, y) and rel.friendship >= th:
-            other = state.characters.get(y if x == c.id else x)
+    for oid, rel in state.relations_of(c.id):
+        if rel.friendship >= th:
+            other = state.characters.get(oid)
             if other is not None and other.alive and other.id not in c.advisor_ids:
                 stress.circumstance(state, content, other, "death_of_friend", f"the death of {c.name}")
 

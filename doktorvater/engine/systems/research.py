@@ -44,10 +44,13 @@ def expected_progress_per_month(state: GameState, content: Content, c: Character
     )
     if equipment.lacking(state, c, p):
         return 0.0  # moved away from the apparatus, or it fell into disrepair
+    from .careers import research_factor
+
     return (
         skill
         * equipment.multiplier(state, content, c.university_id, p.program_id)
         * F.inspiration_multiplier(advisor_inspiration(state, c), content.balance)
+        * research_factor(content, c, p.discipline_id)  # a career outside the chair, or a firm's share (10, M10.4)
     )
 
 
@@ -141,6 +144,16 @@ def publish(state: GameState, content: Content, f: Finding) -> None:
         raise ValueError(f"finding {f.id} can no longer be published")
     collaboration.settle_pending_split(state, content, f)
     if offices.submit(state, content, f):
+        lead = state.characters[f.authors[0].character_id]
+        k = content.careers.contracts
+        if lead.contract_until is not None and p.discipline_id in k.get("disciplines", []):
+            # The firm's secrecy: what was found under contract appears later (10, M10.4).
+            from ..model import Submission
+
+            f.in_press = True
+            state.submissions.append(Submission(finding_id=f.id, journal_id=f.venue_id or "",
+                                                until_term=state.date.index + int(k.get("delay_terms", 2))))
+            return
         print_finding(state, content, f)
 
 
@@ -162,9 +175,13 @@ def print_finding(state: GameState, content: Content, f: Finding) -> None:
         state.discipline_reputation.get(p.discipline_id, 0.0) + f.importance_estimate
     )
 
+    from . import careers
+
     for a in f.authors:
         author = state.characters[a.character_id]
-        author.prestige += f.importance_estimate * a.credit_share * pb.publish_author_multiplier * venue
+        author.prestige += (f.importance_estimate * a.credit_share * pb.publish_author_multiplier * venue
+                            * careers.prestige_factor(content, author))
+        careers.on_publish(state, content, author, p.discipline_id)
         if author.university_id is not None:
             uni = state.universities[author.university_id]
             uni.prestige_by_discipline[p.discipline_id] = (

@@ -21,7 +21,7 @@ exclusion_rules:
     description: Women may not matriculate.
     who: {sex: [female]}
     blocks: enrollment
-    until: {default: 1908, baden: 1900, saxony: 1906}
+    until: {default: 1908, baden: 1900, bavaria: 1903, wuerttemberg: 1904, saxony: 1906}
     petition:
       label: Petition the faculty to let her audit
       prestige: 15

@@ -36,7 +36,8 @@ def _npc_in(state, discipline):
 def _drive_to_finding(state, content, max_terms=60):
     """Advance until the player has a publish-or-hold decision."""
     for _ in range(max_terms):
-        d = next((d for d in state.pending_decisions if d.kind == R.PUBLISH_OR_HOLD), None)
+        d = next((d for d in state.pending_decisions if d.kind == R.PUBLISH_OR_HOLD
+                  and state.findings[d.payload["finding_id"]].authors[0].character_id == state.player_character_id), None)
         if d:
             return d
         resolve_all(state, content)
@@ -70,9 +71,13 @@ def test_requirements_and_dates_gate_problems(content):
 
 
 def test_research_produces_a_finding_and_publishing_pays(content):
-    state = _game(content)
+    for seed in range(1, 10):  # a seed where the founder lives to see the finding
+        state = _game(content, seed)
+        founder = state.player_character_id
+        d = _drive_to_finding(state, content)
+        if state.player_character_id == founder:
+            break
     player = state.player
-    d = _drive_to_finding(state, content)
     f = state.findings[d.payload["finding_id"]]
     assert f.held and f.authors[0].character_id == player.id
     p = state.problems[f.problem_id]

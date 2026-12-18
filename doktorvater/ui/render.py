@@ -62,6 +62,10 @@ def character_panel(view: PlayerView) -> Group:
     lean = "Romantic" if axis > 0.15 else "Rationalist" if axis < -0.15 else "between Romantic and Rationalist"
     header.append(f"{p.ideology.replace('_', ' ').capitalize()} (conviction {p.conviction:.0%}) · {lean}\n")
     header.append("Traits: " + (", ".join(x.capitalize() for x in p.traits) or "—") + "\n")
+    if p.career:
+        header.append(f"Outside the universities: {p.career.lower()}\n")
+    if p.contract_firm:
+        header.append(f"Under contract with {p.contract_firm}\n")
 
     t = Table.grid(padding=(0, 1), expand=True)
     t.add_column(justify="left", no_wrap=True)

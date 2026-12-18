@@ -182,6 +182,10 @@ class StudentsBalance(C):
     capacity: dict[Position, int]  # max students by position (missing = cannot advise)
     npc_yearly_chance: float  # chance an NPC professor takes a student in a given year
     npc_max_students: int  # NPCs stop recruiting at this many current students
+    npc_school_max_students: int = 5  # M10: eminent NPC professors build schools
+    npc_school_top_share: float = 0.15  # "eminent": prestige in the top share of the field's professors
+    school_name_members: int = 15  # an NPC school gets a name in the log from this many doctors
+    school_name_direct: int = 6  # of them, the founder's own doctoral students
     npc_gregarious_bonus: float
     npc_solitary_penalty: float
 
@@ -654,6 +658,40 @@ class InteractionDef(C):
         return self.numbers.get(key, default)
 
 
+class CareerDef(C):
+    """A life outside the chair (10, M10.4): content/careers.yaml."""
+
+    id: str
+    name: str
+    years: tuple[int, int]
+    disciplines: list[str] | None = None
+    income: float
+    obligation: float  # work-months per term, off the top like teaching
+    research: float = 1.0
+    by_discipline: dict[str, float] = Field(default_factory=dict)
+    prestige: float = 1.0
+    respectability: float = 0.0
+    favor: float = 0.0
+    influence: float = 0.0
+    students: int = 0
+    students_min_prestige: float = 0.0
+    needs_means: float = 0.0
+    women: bool = False  # open to women while the universities are closed to them
+    women_only: bool = False
+    confession: list[str] | None = None
+    weight: float = 1.0
+
+    def research_factor(self, discipline_id: str) -> float:
+        return self.by_discipline.get(discipline_id, self.research)
+
+
+class Careers(C):
+    careers: dict[str, CareerDef] = {}
+    leaving: dict[str, float] = {}
+    call_back_prestige: float = 60.0
+    contracts: dict[str, Any] = {}
+
+
 class Interactions(C):
     interactions: dict[str, InteractionDef] = {}
     npc: dict[str, float] = {}
@@ -720,6 +758,15 @@ class UniversityDef(C):
     catchment_religion: dict[str, float]
     catchment_origin: dict[str, float]
     catchment_background: dict[str, float] = Field(default_factory=dict)  # multipliers
+    founded: int | None = None  # M10: a university founded during the game (Bonn 1818, Strasbourg 1872)
+    later_names: dict[int, str] = Field(default_factory=dict)  # year -> new name (Landshut becomes Munich, 1826)
+
+    def name_in(self, year: int) -> str:
+        name = self.name
+        for y in sorted(self.later_names):
+            if year >= y:
+                name = self.later_names[y]
+        return name
 
 
 class Background(C):
@@ -917,6 +964,7 @@ class Content(C):
     epigraphs: dict[str, EpigraphDef] = {}
     interactions: Interactions = Interactions()
     stress: StressDef | None = None
+    careers: Careers = Careers()
     fingerprint: str = ""
 
     DEFAULT_ADJACENCY: ClassVar[float] = 0.05
@@ -1149,7 +1197,13 @@ def load_raw_content(content_dir: Path = DEFAULT_CONTENT_DIR) -> dict[str, Any]:
         "epigraphs": _index(_read_yaml(d / "epigraphs.yaml")["epigraphs"], "epigraph"),
         "interactions": _interactions(_read_yaml(d / "interactions.yaml")),
         "stress": _read_yaml(d / "stress.yaml"),
+        "careers": _careers(_read_yaml(d / "careers.yaml")),
     }
+
+
+def _careers(raw: dict[str, Any]) -> dict[str, Any]:
+    return {"careers": {c["id"]: c for c in raw.get("careers", [])}, "leaving": raw.get("leaving", {}),
+            "call_back_prestige": raw.get("call_back_prestige", 60.0), "contracts": raw.get("contracts", {})}
 
 
 _INTERACTION_FIELDS = {"id", "name", "description", "pool", "cost", "cost_same_university", "vacation_only", "gate",

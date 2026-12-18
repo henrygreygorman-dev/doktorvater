@@ -134,12 +134,13 @@ def program_multipliers(state: GameState, content: Content, research_months: dic
     out: dict[str, float] = {}
     for prog in sorted(workers):
         ids = workers[prog]
+        here = set(ids)
         for cid in ids:
             rivals = friends = 0
-            for other in ids:
-                if other == cid:
+            for other, rel in state.relations_of(cid):  # (same as testing every pair: absent pairs are 0)
+                if other == cid or other not in here:
                     continue
-                f = friendship(state, cid, other)
+                f = rel.friendship
                 if f <= rb.rival_threshold:
                     rivals += 1
                 elif f >= rb.friend_threshold:

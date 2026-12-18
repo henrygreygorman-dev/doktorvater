@@ -26,11 +26,17 @@ def term_income_and_need(state: GameState, content: Content, c: Character, b: Te
     """(income, household need) in marks for one term."""
     e = content.economy
     s = c.stats_true
-    lecturing = b.teaching_months + b.months.get(A.LECTURE, 0.0)
-    income = (e.salary[c.position] + c.private_income) / 3.0
+    from .careers import contract_income
+    from .careers import income as career_income
+
+    yearly = career_income(content, c)
+    # A career's obligation is not lecturing at a university: no Kolleggeld for it.
+    lecturing = (b.teaching_months if yearly is None else 0.0) + b.months.get(A.LECTURE, 0.0)
+    share = b.terms / 3.0  # a term, or a background character's whole year
+    income = ((e.salary[c.position] if yearly is None else yearly) + c.private_income + contract_income(content, c)) * share
     income += lecturing * lecture_fee_per_month(state, content, c)
     income += b.months.get(A.FUNDRAISE, 0.0) * content.balance.actions.fundraise_per_month * (s.charm + s.respectability) / 20.0
-    need = F.yearly_household_need(c.position, c.age(state.date.year), e) / 3.0
+    need = F.yearly_household_need(c.position, c.age(state.date.year), e) * share
     return income, need
 
 

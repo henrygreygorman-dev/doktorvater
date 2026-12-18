@@ -110,6 +110,17 @@ class GameSummary:
     coping_share: float = 0.0  # long-lived professors (ordinarius, lived to 60) who took up a coping trait
     npc_episodes: int = 0
     interactions_done: int = 0
+    # 10, M10: a wider world
+    home_field_chairs: int = 0  # chairs in the founder's field at the end
+    home_field_lineage_share: float = 0.0  # of those, held by the lineage
+    nobels_total: int = 0
+    doctors_left_5y: float = 0.0  # of doctors who took the degree in the game: left the universities within 5 years
+    careers_end: int = 0  # living people in careers outside the universities
+    called_back: int = 0  # people appointed after they had left for a career
+    schools_named: int = 0
+    contracts_signed: int = 0
+    women_in_careers: int = 0
+    living_end: int = 0
 
 
 @dataclass
@@ -307,6 +318,36 @@ def summarize(state: GameState, content: Content, policy: Policy, trace: Trace |
         coping_share=_coping_share(state),
         npc_episodes=sum(1 for e in state.log if e.kind == "stress" and "withdraws from work" in e.text),
         interactions_done=sum(1 for e in state.log if e.kind == "interaction"),
+        **_m10(state, content, set(depth)),
+    )
+
+
+def _m10(state: GameState, content: Content, lineage: set[str]) -> dict[str, object]:
+    home = state.characters[state.lineage_root_id].discipline_id
+    chairs = [ch for u in state.universities.values() for ch in u.chairs if ch.discipline_id == home]
+    held = sum(1 for ch in chairs if ch.holder_id is not None and ch.holder_id in lineage)
+    start = content.scenario.start_year * 3
+    window = 15  # terms: five years
+    doctors = [c for c in state.characters.values()
+               if c.doctorate_term is not None and start <= c.doctorate_term <= state.date.index - window]
+    left = sum(1 for c in doctors
+               if (c.career_term is not None and c.career_term - c.doctorate_term <= window)
+               or (c.left_academia_term is not None and c.left_academia_term - c.doctorate_term <= window))
+    called = len({r.character_id for r in state.appointment_record
+                  if (c := state.characters.get(r.character_id)) is not None and c.career_term is not None
+                  and r.term > c.career_term})
+    living = state.living_characters()
+    return dict(
+        home_field_chairs=len(chairs),
+        home_field_lineage_share=round(held / len(chairs), 3) if chairs else 0.0,
+        nobels_total=len(state.nobels),
+        doctors_left_5y=round(left / len(doctors), 3) if doctors else 0.0,
+        careers_end=sum(1 for c in living if c.career_id is not None),
+        called_back=called,
+        schools_named=len(state.schools),
+        contracts_signed=sum(1 for e in state.log if e.kind == "career" and "signs a contract" in e.text),
+        women_in_careers=sum(1 for c in state.characters.values() if c.sex == "female" and c.career_term is not None),
+        living_end=len(living),
     )
 
 

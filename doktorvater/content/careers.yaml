@@ -1,0 +1,219 @@
+# Careers outside the chair (10, M10.4). Most doctors never held a chair; these are the lives they made.
+#
+# A character in a career has its obligation instead of teaching (taken off the top, costed as scutwork),
+# its income instead of a university salary, and keeps researching and publishing. A strong enough finding
+# can bring a call back to a chair.
+#
+# id, name
+# years:              [from, to] the career exists
+# disciplines:        where it fits (omit for all)
+# income:             marks per year
+# obligation:         work-months per term, taken off the top like teaching
+# research:           multiplier on research progress; by_discipline overrides it
+# prestige:           multiplier on the prestige a publication brings
+# respectability, favor, influence: per year
+# students:           0, or 1 at a time once prestige reaches students_min_prestige
+# needs_means:        private income of at least this many marks a year (the private scholar)
+# women:              open to women when the universities aren't (10, M10.5)
+# confession:         only these registered confessions (the pastor)
+# weight:             how often it's chosen, before fit
+# call_back_prestige: from here a chair may call them back (any career)
+# Numbers are first guesses for the simulator to tune.
+
+careers:
+  - id: gymnasium_teacher
+    name: Gymnasium teacher
+    years: [1810, 1933]
+    income: 1800
+    obligation: 2.0
+    research: 0.9
+    prestige: 0.8
+    students: 0
+    weight: 5
+    women: false
+
+  - id: girls_school_teacher
+    name: Teacher at a girls' school
+    years: [1810, 1933]
+    income: 1200
+    obligation: 2.0
+    research: 0.9
+    prestige: 0.8
+    students: 0
+    weight: 4
+    women: true
+    women_only: true
+
+  - id: librarian
+    name: Librarian
+    years: [1810, 1933]
+    disciplines: [philology, mathematics, physics, chemistry]
+    income: 1400
+    obligation: 1.2
+    research: 1.0
+    by_discipline: {philology: 1.3}
+    prestige: 0.8
+    students: 0
+    weight: 2
+    women: false
+
+  - id: pastor
+    name: Pastor
+    years: [1810, 1933]
+    disciplines: [philology, mathematics]
+    confession: [protestant, catholic]
+    income: 1300
+    obligation: 1.5
+    research: 0.85
+    prestige: 0.7
+    respectability: 0.2
+    students: 0
+    weight: 2
+    women: false
+
+  - id: ministry_official
+    name: Ministry official
+    years: [1810, 1933]
+    income: 3000
+    obligation: 2.5
+    research: 0.7
+    prestige: 0.7
+    influence: 3
+    favor: 2
+    students: 0
+    weight: 1
+    women: false
+
+  - id: institute_assistant
+    name: Assistant at an observatory or institute
+    years: [1830, 1933]
+    disciplines: [mathematics, physics, chemistry]
+    income: 1100
+    obligation: 1.2
+    research: 1.15
+    prestige: 0.9
+    students: 0
+    weight: 2
+    women: true
+
+  - id: journalist
+    name: Journalist and editor
+    years: [1810, 1933]
+    income: 1600
+    obligation: 1.5
+    research: 0.8
+    prestige: 0.7
+    respectability: -0.1
+    students: 0
+    weight: 1
+    women: false
+
+  - id: physician
+    name: Physician
+    years: [1810, 1933]
+    disciplines: [chemistry, physics]
+    income: 3500
+    obligation: 2.5
+    research: 0.75
+    prestige: 0.8
+    students: 0
+    weight: 1
+    women: false
+
+  - id: industrial_chemist
+    name: Industrial chemist
+    years: [1860, 1933]
+    disciplines: [chemistry]
+    income: 3500
+    obligation: 1.5
+    research: 1.1
+    prestige: 0.6               # secrecy: results come out late, and count for less
+    students: 0
+    weight: 4
+    women: false
+
+  - id: government_laboratory
+    name: Physikalisch-Technische Reichsanstalt
+    years: [1887, 1933]
+    disciplines: [physics, chemistry]
+    income: 3000
+    obligation: 1.0
+    research: 1.2
+    prestige: 0.9
+    students: 0
+    weight: 2
+    women: false
+
+  - id: translator
+    name: Translator
+    years: [1810, 1933]
+    disciplines: [philology, mathematics, physics, chemistry]
+    income: 900
+    obligation: 1.2
+    research: 0.9
+    prestige: 0.8
+    students: 0
+    weight: 1
+    women: true
+
+  - id: abroad
+    name: A post abroad (Zurich; later the American colleges)
+    years: [1867, 1933]
+    income: 1800
+    obligation: 1.2
+    research: 1.0
+    prestige: 0.9
+    students: 1
+    students_min_prestige: 30
+    weight: 1
+    women: true
+    women_only: true
+
+  - id: private_scholar
+    name: Private scholar
+    years: [1810, 1933]
+    income: 0
+    obligation: 0.0
+    research: 1.0
+    prestige: 0.9
+    students: 1
+    students_min_prestige: 40
+    needs_means: 800
+    weight: 3
+    women: true
+
+# Leaving academia after the doctorate (10, M10.3).
+leaving:
+  base: 0.5
+  no_means: 0.1                # + if no private income
+  woman: 0.5                   # + for a woman, until women may habilitate
+  barred: 1.0                  # + if an exclusion rule bars habilitation (they leave: it's certain)
+  eminent_teacher: -0.2        # - a close student of a teacher in the top 15% of the field
+  affinity: -0.002             # - per point of affinity to the teacher above 50
+  min: 0.05
+  max: 0.95
+
+# A strong finding brings a call back to the chairs.
+call_back_prestige: 60
+
+# Contracts with industry (10, M10.4, "Commercialization"): from the 1860s a dyestuff firm may offer a
+# professor of chemistry money each year for a share of their research months on the firm's problems.
+# Results on those problems come out later (the firm's secrecy), students may be hired away, and solving
+# an applied problem pays a bonus. The firms are the real ones; dates are their founding years.
+contracts:
+  firms:
+    - {name: Hoechst, from: 1863}
+    - {name: Bayer, from: 1863}
+    - {name: BASF, from: 1865}
+    - {name: Agfa, from: 1867}
+    - {name: Cassella, from: 1870}
+  disciplines: [chemistry]
+  offer_chance: 0.06           # per year, per ordinarius of chemistry, once a firm exists
+  min_prestige: 25             # firms want a name
+  money: 4000                  # marks per year
+  share: 0.3                   # of research months, taken off the top like an obligation
+  years: 5                     # length of a contract
+  delay_terms: 2               # publication delay on results, while under contract
+  hire_away_chance: 0.12       # per year: one of their doctoral students leaves for the firm
+  solved_bonus: 3000           # marks, when they publish a chemistry result under contract
+  npc_accept: 0.5              # an NPC's chance to sign (x2 Ambitious, x0.5 Honest)

@@ -140,7 +140,7 @@ def test_a_thin_pool_pays_over_several_terms(content):
 def test_a_visit_away_waits_for_the_vacation(content):
     state = _game(content)
     assert state.date.term != Term.VACATION
-    c = _person(state, content, uni="leipzig")
+    c = _person(state, content, uni="leipzig", age=35)
     _give_months(state, content, pool=A.CULTIVATE, share=0.4)
     apply_command(state, content, QueueInteraction(interaction_id="visit", target_id=c.id))
     play(state, content, 1)

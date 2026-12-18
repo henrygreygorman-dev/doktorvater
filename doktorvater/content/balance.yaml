@@ -151,6 +151,12 @@ students:
   capacity: {privatdozent: 2, extraordinarius: 4, ordinarius: 8}
   npc_yearly_chance: 0.15         # NPC professors took doctoral students rarely in 1810...
   npc_max_students: 2
+  # 10, M10.2: NPC schools. Eminent professors (the top share of their field by prestige), those with an
+  # institute, and the Gregarious and Ambitious take more students, use them as hands and lobby for them.
+  npc_school_max_students: 5
+  npc_school_top_share: 0.15
+  school_name_members: 15         # doctors in the tree before people speak of "the X school"
+  school_name_direct: 6           # of them, the founder's own doctoral students
   npc_gregarious_bonus: 0.3
   npc_solitary_penalty: 0.25
 

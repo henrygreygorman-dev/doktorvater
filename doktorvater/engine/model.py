@@ -90,6 +90,15 @@ class Estimate(Model):
     sd: float
 
 
+# Every assignment of anyone's advisors, so GameState.children_index can update itself instead of rebuilding.
+# (No constructor sets advisors: new characters get them by assignment.) Trimmed by starting a new generation.
+ADVISOR_CHANGES: list = []
+ADVISOR_GEN = [0]
+# Bumped when anyone's post or life changes ("pos") or any published record changes ("work"): cache keys.
+EPOCH = {"pos": 0, "work": 0}
+_POS_FIELDS = frozenset(("position", "university_id", "death_year", "doctorate_term", "career_id"))
+
+
 class Character(Model):
     id: str
     name: str
@@ -150,6 +159,21 @@ class Character(Model):
     episode_until: int | None = None  # in an episode until this term (inclusive)
     stressed_this_term: bool = False  # a stressor struck this term (no vacation recovery)
     against_type_years: dict[str, int] = Field(default_factory=dict)  # trait -> years running acting against it
+    # M10: a life outside the chair (content/careers.yaml), and industry contracts
+    career_id: str | None = None
+    career_term: int | None = None
+    contract_until: int | None = None  # year; a firm's contract (chemistry, from the 1860s)
+    contract_firm: str | None = None
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if name in _POS_FIELDS:
+            EPOCH["pos"] += 1
+        elif name == "advisor_ids":
+            if len(ADVISOR_CHANGES) > 20000:
+                ADVISOR_CHANGES.clear()
+                ADVISOR_GEN[0] += 1
+            ADVISOR_CHANGES.append((self, list(self.__dict__.get("advisor_ids", ())), list(value)))  # type: ignore[call-overload]
+        super().__setattr__(name, value)
 
     @property
     def alive(self) -> bool:
@@ -326,6 +350,11 @@ class Authorship(Model):
     credit_share: float  # as published
     work_share: float | None = None  # who really did the work, for joint findings (posterity sees it)
 
+    def __setattr__(self, name: str, value: object) -> None:
+        if name == "credit_share":
+            EPOCH["work"] += 1
+        super().__setattr__(name, value)
+
 
 class Replication(Model):
     """A public record: someone repeated the work and did or did not get the same result."""
@@ -363,6 +392,11 @@ class Finding(Model):
     in_press: bool = False  # submitted and accepted (or on an editor's desk), not yet printed
     withdrawn: bool = False  # a referee caught an error: the author went back to work
     tried_journal_ids: list[str] = Field(default_factory=list)  # journals that turned it down
+
+    def __setattr__(self, name: str, value: object) -> None:
+        if name in ("published_term", "refuted", "authors"):
+            EPOCH["work"] += 1
+        super().__setattr__(name, value)
 
     @property
     def published(self) -> bool:
@@ -533,6 +567,11 @@ class GameState(Model):
     interaction_queue: list[QueuedInteraction] = Field(default_factory=list)
     month_demands: list[MonthDemand] = Field(default_factory=list)
     stress_notes: list[StressNote] = Field(default_factory=list)  # the player character's, recent terms
+    schools: dict[str, str] = Field(default_factory=dict)  # M10: NPC school roots -> the school's name
+    # NPCs simulated once a year (turn.background_ids), chosen at the first term of each year; saved so a
+    # resumed game makes the same choice.
+    background: list[str] = Field(default_factory=list)
+    background_year: int | None = None
     problems: dict[str, Problem] = Field(default_factory=dict)
     findings: dict[str, Finding] = Field(default_factory=dict)
     relationships: dict[str, Relationship] = Field(default_factory=dict)
@@ -553,6 +592,13 @@ class GameState(Model):
     game_over: GameOver | None = None
 
     _rng: GameRng = PrivateAttr()
+    # Caches, never saved: the living (rebuilt when someone is added, removed or dies) and per-term values.
+    _living: tuple = PrivateAttr(default=((), []))
+    _deaths: int = PrivateAttr(default=0)
+    _term_cache: dict = PrivateAttr(default_factory=dict)
+    _rel_index: dict = PrivateAttr(default_factory=dict)
+    _children: tuple | None = PrivateAttr(default=None)  # (characters id, generation, position, version, index)
+    _rel_known: set = PrivateAttr(default_factory=set)
 
     def model_post_init(self, __context: Any) -> None:
         self._rng = GameRng(seed=self.seed, state=self.rng_state)
@@ -566,7 +612,7 @@ class GameState(Model):
     # --- helpers ---------------------------------------------------------
     @property
     def rng(self) -> GameRng:
-        return self._rng
+        return self.__pydantic_private__["_rng"]  # type: ignore[index,no-any-return]  # (fast path)
 
     def new_id(self, prefix: str) -> str:
         n = self.next_ids.get(prefix, 0) + 1
@@ -595,8 +641,83 @@ class GameState(Model):
         return self.characters[self.player_character_id]
 
     def living_characters(self) -> list[Character]:
-        """Living characters in id order (deterministic)."""
-        return [self.characters[k] for k in sorted(self.characters) if self.characters[k].alive]
+        """Living characters in id order (deterministic). Cached until someone is added, removed or dies."""
+        priv = self.__pydantic_private__
+        key = (len(self.characters), sum(self.next_ids.values()), priv["_deaths"])  # type: ignore[index]
+        living = priv["_living"]  # type: ignore[index]
+        if living[0] != key:
+            living = (key, [self.characters[k] for k in sorted(self.characters) if self.characters[k].alive])
+            priv["_living"] = living  # type: ignore[index]
+        return list(living[1])
+
+    def relations_of(self, cid: str) -> list[tuple[str, "Relationship"]]:
+        """(other id, relationship) for everyone ``cid`` has a relationship with, by other id. Rebuilt only when
+        pairs are added or removed."""
+        rels = self.relationships
+        known = self._rel_known
+        index = self._rel_index
+        if len(known) != len(rels) or (rels and next(reversed(rels)) not in known):
+            keys = rels.keys()
+            for k in known - keys:  # pruned
+                a, b = k.split("|")
+                index[a].remove((b, k))
+                index[b].remove((a, k))
+            for k in keys - known:  # new
+                a, b = k.split("|")
+                index.setdefault(a, []).append((b, k))
+                index.setdefault(b, []).append((a, k))
+            known.intersection_update(keys)
+            known.update(keys)
+        return sorted(((o, rels[k]) for o, k in index.get(cid, ()) if k in rels), key=lambda x: x[0])
+
+    def children_index(self) -> dict[str, list[str]]:
+        """Advisor id -> everyone (any stage, alive or not) who had them, in id order. Read-only; cached."""
+        import bisect
+
+        ch = self._children
+        if ch is None or ch[0] != id(self.characters) or ch[1] != ADVISOR_GEN[0]:
+            index: dict[str, list[str]] = {}
+            for k in sorted(self.characters):
+                for a in self.characters[k].advisor_ids:
+                    index.setdefault(a, []).append(k)
+            ch = (id(self.characters), ADVISOR_GEN[0], len(ADVISOR_CHANGES), (ch[3] + 1) if ch else 0, index)
+        elif ch[2] < len(ADVISOR_CHANGES):
+            index = ch[4]
+            changed = False
+            for obj, old, new in ADVISOR_CHANGES[ch[2]:]:
+                if self.characters.get(obj.id) is not obj:
+                    continue  # another game's character
+                for a in old:
+                    lst = index.get(a, [])
+                    if obj.id in lst:
+                        lst.remove(obj.id)
+                for a in new:
+                    lst = index.setdefault(a, [])
+                    if obj.id not in lst:
+                        bisect.insort(lst, obj.id)
+                changed = True
+            ch = (ch[0], ch[1], len(ADVISOR_CHANGES), ch[3] + (1 if changed else 0), index)
+        self._children = ch
+        return ch[4]  # type: ignore[no-any-return]
+
+    def children_version(self) -> int:
+        self.children_index()
+        return self._children[3]  # type: ignore[index]
+
+    def note_death(self) -> None:
+        self._deaths += 1
+
+    def term_cached(self, key: tuple, build):  # type: ignore[no-untyped-def]
+        """A cached value: one slot per name (``key[0]``), rebuilt when the term or the rest of ``key`` changes.
+
+        Nothing else ever evicts a slot, so a snapshot taken early in a term holds for the whole term.
+        """
+        name, full = key[0], (self.date.index, *key[1:])
+        slot = self._term_cache.get(name)
+        if slot is None or slot[0] != full:
+            slot = (full, build())
+            self._term_cache[name] = slot
+        return slot[1]
 
     def students_index(self) -> dict[str, list[Character]]:
         """Advisor id -> current (living) doctoral students, in id order. One pass over everyone."""
@@ -612,4 +733,9 @@ class GameState(Model):
         key = relationship_key(a, b)
         if key not in self.relationships:
             self.relationships[key] = Relationship()
+            if self._rel_known and key not in self._rel_known:  # keep the index (relations_of) current
+                self._rel_known.add(key)
+                x, y = key.split("|")
+                self._rel_index.setdefault(x, []).append((y, key))
+                self._rel_index.setdefault(y, []).append((x, key))
         return self.relationships[key]
