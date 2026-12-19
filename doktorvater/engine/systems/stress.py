@@ -87,18 +87,56 @@ def choice_price(content: Content, c: Character, key: str) -> list[tuple[str, fl
     return [(t, float(v)) for t, v in sorted(sd.choices.get(key, {}).items()) if _has(c, t)]
 
 
-def price_label(content: Content, c: Character, key: str | None, against_ideologies: list[str] | None = None) -> str:
-    """The price shown next to an option, e.g. " (against your Cautious nature: +15 stress)"."""
-    parts = []
+def price_parts(content: Content, c: Character, key: str | None,
+                against_ideologies: list[str] | None = None) -> list[tuple[float, str]]:
+    """What a choice would cost (+) or relieve (-) ``c`` in stress, and why: [(amount, reason)]."""
+    parts: list[tuple[float, str]] = []
     if key:
         for t, v in choice_price(content, c, key):
             name = content.traits[t].name if t in content.traits else t
-            parts.append(f"against your {name} nature: +{v:.0f} stress" if v > 0 else f"suits your {name} nature: {v:.0f} stress")
+            parts.append((v, f"against your {name} nature" if v > 0 else f"suits your {name} nature"))
     if against_ideologies and c.ideology in against_ideologies and content.stress is not None:
         cost = content.stress.against_conviction * c.conviction
         if cost >= 1:
-            parts.append(f"against your convictions: +{cost:.0f} stress")
-    return f" ({'; '.join(parts)})" if parts else ""
+            parts.append((cost, "against your convictions"))
+    return parts
+
+
+def _signed(v: float) -> str:
+    return f"+{v:.0f}" if v > 0 else f"\u2212{abs(v):.0f}"
+
+
+def price_label(content: Content, c: Character, key: str | None, against_ideologies: list[str] | None = None) -> str:
+    """The net price shown next to an option, e.g. " (+15 stress)"; the reasons are in price_tip."""
+    parts = price_parts(content, c, key, against_ideologies)
+    total = sum(v for v, _ in parts)
+    return f" ({_signed(total)} stress)" if parts and round(total) != 0 else ""
+
+
+def describe_parts(parts: list[tuple[float, str]]) -> str:
+    """"Stress +10: against your Ambitious nature." (reasons in brackets when there are several)."""
+    total = sum(v for v, _ in parts)
+    if len(parts) == 1:
+        return f"Stress {_signed(total)}: {parts[0][1]}."
+    return f"Stress {_signed(total)}: " + "; ".join(f"{why} ({_signed(v)})" for v, why in parts) + "."
+
+
+def price_tip(content: Content, c: Character, key: str | None, against_ideologies: list[str] | None = None,
+              *, extra: str | None = None, others: list[str] | None = None) -> str | None:
+    """The hover text for an option: its stress for ``c`` and why, or that it leaves their stress alone.
+
+    ``others`` are lines about other people's stress; ``extra`` is anything else worth saying.
+    """
+    parts = price_parts(content, c, key, against_ideologies)
+    lines = []
+    if parts:
+        lines.append(describe_parts(parts))
+    elif key or against_ideologies or others:
+        lines.append("No effect on your stress.")
+    lines += others or []
+    if extra:
+        lines.append(extra)
+    return " ".join(lines) if lines else None
 
 
 def choice(state: GameState, content: Content, c: Character, key: str) -> float:

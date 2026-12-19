@@ -10,6 +10,10 @@ vacation, a year in Italy or Greece, an expedition of years. Setting out:
 - where the place has local scholars, one may join the work: a character with their own stats, research and
   credit; the split is the player's choice at publication, and posterity sees it.
 
+The player stays as long as they like: until the work is done (or someone else answers the question), until
+the money runs out (each term in the field costs the trip's cost spread over its usual length), or until they
+choose to come home. Lecture fees stop while away; the salary goes on. NPCs go for the usual length.
+
 Every term away brings Erudition, a chance of illness or worse, a chance of a new question found on the way,
 and for the player and the lineage a chance of an event (events.yaml, hook ``fieldwork``, filtered by kind and
 place). Explorers come home with Respectability. Officers and craftsmen have perks (fieldwork.yaml).
@@ -52,13 +56,20 @@ _KIND_WORDS = {"archive": "an archive trip", "dig": "an excavation", "expedition
                "observation": "an observing station"}
 
 
+def term_cost(p: Problem) -> float:
+    """What a term in the field costs: the trip's cost spread over its usual length."""
+    fw = p.fieldwork
+    assert fw is not None
+    return float(fw.get("cost", 0.0)) / max(1, int(fw.get("terms", 1)))
+
+
 def describe(content: Content, p: Problem) -> str:
-    """For the player: "an archive trip: the Royal Library in Paris, 1 term, 200 marks"."""
+    """For the player: "an archive trip: the Royal Library in Paris, usually 1 term, 200 marks a term"."""
     fw = p.fieldwork
     assert fw is not None
     terms = int(fw.get("terms", 1))
-    return (f"{_KIND_WORDS.get(fw['kind'], fw['kind'])}: {place_name(content, p)}, {terms} term{'' if terms == 1 else 's'}, "
-            f"{float(fw.get('cost', 0.0)):,.0f} marks")
+    return (f"{_KIND_WORDS.get(fw['kind'], fw['kind'])}: {place_name(content, p)}, usually {terms} term{'' if terms == 1 else 's'}, "
+            f"{term_cost(p):,.0f} marks a term")
 
 
 def away_label(state: GameState, content: Content, c: Character) -> str | None:
@@ -66,12 +77,17 @@ def away_label(state: GameState, content: Content, c: Character) -> str | None:
     if not in_field(c, state.date.index) or c.fieldwork_until is None:
         return None
     p = state.problems.get(c.fieldwork_problem_id or "")
-    year, term = divmod(c.fieldwork_until, 3)
-    until = ("the winter term", "the summer term", "the vacation")[term] + f" of {year}"
     where = place_name(content, p) if p is not None and p.fieldwork is not None else "the field"
     lead = state.characters.get(c.fieldwork_leader_id or "")
     with_ = f", with {lead.name}" if lead is not None and lead.id != c.id else ""
-    return f"Away in {where} until {until}{with_}" + (f", for {p.name}" if p is not None else "") + "."
+    out = f"Away in {where}{with_}" + (f", for {p.name}" if p is not None else "") + "."
+    if c.id == state.player_character_id and (lead is None or lead.id == c.id) and p is not None and p.fieldwork:
+        out += (f" You stay until the work is done or the money runs out ({term_cost(p):,.0f} marks a term),"
+                " or until you come home.")
+    else:
+        year, term = divmod(c.fieldwork_until, 3)
+        out += " Until " + ("the winter term", "the summer term", "the vacation")[term] + f" of {year}."
+    return out
 
 
 def perk(content: Content, c: Character, what: str) -> float:
@@ -97,8 +113,9 @@ def why_not(state: GameState, content: Content, c: Character, p: Problem) -> str
         return "the problem isn't open"
     if not awareness.knows(c, p):
         return "unknown to them"
-    if c.money < float(fw.get("cost", 0.0)):
-        return f"it costs {float(fw.get('cost', 0.0)):.0f} marks"
+    need = term_cost(p) if c.id == state.player_character_id else float(fw.get("cost", 0.0))
+    if c.money < need:
+        return f"it costs {need:.0f} marks" + (" a term" if c.id == state.player_character_id else "")
     return None
 
 
@@ -113,8 +130,9 @@ def start(state: GameState, content: Content, c: Character, p: Problem, party: l
     fd = content.fieldwork
     assert fw is not None and fd is not None
     now = state.date.index
-    terms = int(fw["terms"])
-    cost = float(fw.get("cost", 0.0))
+    player = c.id == state.player_character_id
+    terms = 1 if player else int(fw["terms"])  # the player pays a term at a time, and stays while they can
+    cost = term_cost(p) if player else float(fw.get("cost", 0.0))
     where = place_name(content, p)
     c.money -= cost
     if c.position in _PROFESSORS:  # leave from teaching
@@ -143,8 +161,8 @@ def start(state: GameState, content: Content, c: Character, p: Problem, party: l
         _set_away(local, p.id, now + terms - 1, c.id)
         collaboration.join(state, local, c)
     with_ = f", with {', '.join(members)}" if members else ""
-    span = "the vacation" if terms == 1 else f"{terms} terms"
-    text = f"{c.name} sets out for {where} for {span}{with_}, to work on {p.name}. {how}".strip()
+    span = "" if player else " for the vacation" if terms == 1 else f" for {terms} terms"
+    text = f"{c.name} sets out for {where}{span}{with_}, to work on {p.name}. {how}".strip()
     if local is not None:
         text += f" There {local.name}, who knows the place better than any visitor, joins the work."
     state.add_log(text, kind="fieldwork", character_ids=[c.id] + ([local.id] if local else []))
@@ -252,14 +270,39 @@ def term_update(state: GameState, content: Content) -> None:
                     data={"kind": p.fieldwork["kind"], "place": p.fieldwork["place"],
                           "place_name": place_name(content, p), "problem": p.name},
                 ))
-            if c.fieldwork_until is not None and now >= c.fieldwork_until:
-                end(state, content, c, None)
+            if p.closed:  # done, by them or by someone else
+                done = p.finding_id is not None and any(
+                    a.character_id == c.id for a in state.findings[p.finding_id].authors)
+                end(state, content, c, "the work is done" if done else "someone else has answered the question")
+            elif c.fieldwork_until is not None and now >= c.fieldwork_until:
+                if c.id == state.player_character_id:
+                    _another_term(state, content, c, p)
+                else:
+                    end(state, content, c, None)
     for c in away:  # parties whose lead died
         lead = state.characters.get(c.fieldwork_leader_id or "")
         if c.fieldwork_until is not None and lead is not None and not lead.alive and c is not lead:
             c.fieldwork_problem_id = c.fieldwork_until = c.fieldwork_leader_id = None
             collaboration.leave(state, c)
             c.current_problem_id = None
+
+
+def _another_term(state: GameState, content: Content, c: Character, p: Problem) -> None:
+    """The player's party stays a term more if the money is there; otherwise home."""
+    cost = term_cost(p)
+    if c.money < cost:
+        end(state, content, c, "the money has run out")
+        return
+    c.money -= cost
+    until = state.date.index + 1
+    for x in state.living_characters():
+        if x.fieldwork_leader_id == c.id and x.fieldwork_until is not None:
+            x.fieldwork_until = until
+
+
+def come_home(state: GameState, content: Content, c: Character) -> None:
+    """The player ends the stay early: home for the next term."""
+    end(state, content, c, "by choice, before the work was done")
 
 
 # --- effects for events (events.yaml, hook fieldwork) ---------------------------------------------------------

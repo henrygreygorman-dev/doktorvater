@@ -150,6 +150,12 @@ class StartFieldwork(_Cmd):
     student_ids: list[str] = []
 
 
+class ComeHome(_Cmd):
+    """End a stay in the field early (10, M11.3)."""
+
+    type: Literal["come_home"] = "come_home"
+
+
 class Retire(_Cmd):
     """Retire as emeritus and hand the game to an heir (opens the succession choice)."""
 
@@ -160,7 +166,7 @@ Command = Annotated[
     SetAllocation | ResolveDecision | ChooseProblem | PublishFinding | RushPublication
     | AssignStudentProblem | SetAdvisingWeight | Retire | StartReplication | StopReplication
     | BuyEquipment | PetitionInstitute | InviteCollaborator | EndCollaboration | DeclareStance | ResignEditorship
-    | QueueInteraction | CancelInteraction | StartFieldwork,
+    | QueueInteraction | CancelInteraction | StartFieldwork | ComeHome,
     Field(discriminator="type"),
 ]
 
@@ -207,6 +213,12 @@ def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # 
         if any(sid not in allowed for sid in cmd.student_ids):
             raise CommandError("only your own doctoral students at home can come along")
         fieldwork.start(state, content, player, p, [allowed[sid] for sid in cmd.student_ids])
+        return
+
+    if isinstance(cmd, ComeHome):
+        if not fieldwork.in_field(player, state.date.index) or player.fieldwork_leader_id != player.id:
+            raise CommandError("you aren't leading a party in the field")
+        fieldwork.come_home(state, content, player)
         return
 
     if isinstance(cmd, ChooseProblem):

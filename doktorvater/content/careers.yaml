@@ -182,6 +182,27 @@ careers:
     weight: 3
     women: true
 
+# Occupations: what those who leave without a research career do instead (a student who gives up the
+# doctorate, a dismissed professor, a Privatdozent for whom no career fits). Only a name for the lineage and
+# the colleagues lists: they no longer research. Picked by weight, among those open in the year and field,
+# from the character's id (so the choice doesn't touch the game's random numbers).
+occupations:
+  - {name: Private tutor, weight: 4}
+  - {name: Civil servant, weight: 4, women: false}
+  - {name: Schoolmaster, weight: 3, women: false}
+  - {name: Teacher, weight: 3, years: [1840, 1933]}
+  - {name: Pastor, weight: 2, women: false}
+  - {name: Clerk in the family business, weight: 3}
+  - {name: Bookseller, weight: 1}
+  - {name: Journalist, weight: 2, years: [1820, 1933]}
+  - {name: Apothecary, weight: 2, disciplines: [chemistry, physiology], women: false}
+  - {name: Surveyor, weight: 2, disciplines: [mathematics, physics], women: false}
+  - {name: Engineer, weight: 2, disciplines: [mathematics, physics, chemistry], years: [1840, 1933], women: false}
+  - {name: Chemist in a works laboratory, weight: 3, disciplines: [chemistry], years: [1860, 1933], women: false}
+  - {name: Archivist, weight: 1, disciplines: [history, philology], women: false}
+  - {name: Private scholar, weight: 2, doctors: true}
+  - {name: Writer for the reviews, weight: 2, doctors: true, years: [1820, 1933]}
+
 # Leaving academia after the doctorate (10, M10.3).
 leaving:
   base: 0.5

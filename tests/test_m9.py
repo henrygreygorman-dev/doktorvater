@@ -195,8 +195,8 @@ def test_acting_against_type_shows_its_price_and_costs_it(content):
     state = _game(content)
     p = state.player
     p.traits = ["perfectionist"]
-    assert stress.price_label(content, p, "rush") == " (against your Perfectionist nature: +12 stress)"
-    assert "-3 stress" in stress.price_label(content, p, "hold")
+    assert stress.price_label(content, p, "rush") == " (+12 stress)"
+    assert "\u22123 stress" in stress.price_label(content, p, "hold")
     stress.choice(state, content, p, "rush")
     assert p.stress == 12 and state.stress_notes[-1].reason == "against your Perfectionist nature"
 

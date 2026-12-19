@@ -120,7 +120,7 @@ def test_setting_out_costs_money_and_leave_and_takes_the_player_away(content):
     pl.favor = 0.0
     resp = pl.stats_true.respectability
     apply_command(state, content, StartFieldwork(problem_id=p.id))
-    assert pl.money == pytest.approx(1000.0 - p.fieldwork["cost"])
+    assert pl.money == pytest.approx(1000.0 - fieldwork.term_cost(p))  # the first term
     assert pl.stats_true.respectability < resp  # no favor for leave: the faculty grumbles
     assert fieldwork.in_field(pl, state.date.index) and pl.current_problem_id == p.id
     assert research.expected_progress_per_month(state, content, pl, p) > 0.0
@@ -134,23 +134,26 @@ def test_setting_out_costs_money_and_leave_and_takes_the_player_away(content):
         apply_command(state, content, StartFieldwork(problem_id=p.id))  # already away
 
 
-def test_fieldwork_refuses_without_money_and_comes_home_when_the_time_is_up(content):
+def test_fieldwork_refuses_without_money_and_npcs_come_home_when_the_time_is_up(content):
     state = _game(content)
     p = _open_field_problem(state, content)
     pl = state.player
     pl.money = 0.0
     with pytest.raises(CommandError):
         apply_command(state, content, StartFieldwork(problem_id=p.id))
-    pl.money = 5000.0
-    erudition = pl.stats_true.erudition
-    apply_command(state, content, StartFieldwork(problem_id=p.id))
-    for _ in range(int(p.fieldwork["terms"]) + 1):
-        resolve_all(state, content)
-        advance_term(state, content)
-        if not pl.alive:
-            pytest.skip("the archive trip killed them (rare)")
-    assert not fieldwork.in_field(pl, state.date.index) and pl.fieldwork_until is None
-    assert pl.stats_true.erudition > erudition
+    npc = next(c for c in state.living_characters() if c.position == Position.ORDINARIUS and c.id != pl.id)
+    npc.money = 5000.0
+    awareness.learn(state, npc, p)
+    erudition = npc.stats_true.erudition
+    fieldwork.start(state, content, npc, p)
+    p.difficulty = 1e6
+    for _ in range(int(p.fieldwork["terms"])):
+        fieldwork.term_update(state, content)
+        state.date = state.date.next()
+    if not npc.alive:
+        pytest.skip("the archive trip killed them (rare)")
+    assert not fieldwork.in_field(npc, state.date.index) and npc.fieldwork_until is None
+    assert npc.stats_true.erudition > erudition
     assert any(e.kind == "fieldwork" and "comes home" in e.text for e in state.log)
 
 

@@ -242,8 +242,9 @@ def open_credit_split(state: GameState, content: Content, f: Finding) -> None:
         sh = split_shares(work, lead.id, how, content)
         from . import stress
 
-        price = stress.price_label(content, lead, f"credit_{how}") if how != "contribution" else ""
-        opts.append(DecisionOption(id=how, label=f"{label} (you {sh[lead.id]:.0%}){price}"))
+        key = f"credit_{how}" if how != "contribution" else None
+        opts.append(DecisionOption(id=how, label=f"{label} (you {sh[lead.id]:.0%}){stress.price_label(content, lead, key)}",
+                                   tip=stress.price_tip(content, lead, key) or "No effect on your stress."))
     open_decision(
         state, CREDIT_SPLIT,
         f"Your joint work on “{state.problems[f.problem_id].name}” is done. Who did the work: {lines}. "

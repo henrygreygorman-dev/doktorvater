@@ -109,7 +109,8 @@ def current_problem_text(view: PlayerView) -> Text:
         name = f"{', '.join(f.author_names)}’s “{f.problem_name}”" if f else "a finding"
         t.append(f"Replicating {name}: {p.replication_months_left:.1f} research-months left (this comes first).\n", style="cyan")
     if p.away:
-        t.append(p.away + "\n", style="bold cyan")
+        t.append(p.away + ("  (Set out… to come home)" if p.away_problem_id and not p.joined_lead else "") + "\n",
+                 style="bold cyan")
     if p.current_problem_id is None:
         t.append("Reading widely (no problem). Pick one from the table below.", style="italic")
         return t

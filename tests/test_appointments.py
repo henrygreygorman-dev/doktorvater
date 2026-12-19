@@ -84,11 +84,11 @@ def test_lobbying_for_your_student(quiet):
     state = new_game(quiet, 1)
     resolve_all(state, quiet)
     p = state.player
-    pd = _person(state, quiet, "goettingen", "chemistry", Position.PRIVATDOZENT, prestige=200)  # a real chance (10, Phase 0.1)
+    pd = _person(state, quiet, "goettingen", "mathematics", Position.PRIVATDOZENT, prestige=200)  # a real chance (10, Phase 0.1)
     pd.advisor_ids = [p.id]
     pd.affinity_to_advisor = 60
     p.favor, p.influence = 10.0, 5.0
-    _vacate_npc_chair(state, quiet, "heidelberg", "chemistry")
+    _vacate_npc_chair(state, quiet, "heidelberg", "mathematics")
     AP.open_vacancies(state, quiet)
     d = next(d for d in state.pending_decisions if d.kind == AP.APPOINTMENT)
     assert any(o.id == f"name:{pd.id}" for o in d.options)  # lineage: you can lend your name

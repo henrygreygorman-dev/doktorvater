@@ -297,6 +297,8 @@ appointments:                      # 08 "Chairs and appointments"
   prompt_friendship: 40             # a candidate who is a friend (at least this)...
   prompt_rivalry: -40               # ...or a rival (at most this)
   prompt_top_candidates: 3          # ...and only if that person is among this many best placed (visible standing)
+  prompt_contribution: 5.0          # nobody asks your view on a field not yours (another university: not even a close
+                                    # one) unless your published work in it is at least this (importance x credit)
 
 events:
   max_random_per_term: 1

@@ -90,6 +90,8 @@ def _eligible(state: GameState, content: Content, c: Character, vac: Vacancy, *,
     ab = content.balance.appointments
     if not c.alive or c.id in vac.declined_ids or c.position in (Position.STUDENT, Position.EMERITUS):
         return False
+    if c.id in state.declined_posts and post_key(vac) in state.declined_posts[c.id]:
+        return False  # they turned this department down for this post once: it won't ask again
     if c.age(state.date.year) > ab.max_candidate_age:  # (cheap tests first; all are pure)
         return False
     if c.discipline_id != vac.discipline_id and content.adjacency(c.discipline_id, vac.discipline_id, state.date.year) < ab.min_fit \
@@ -115,6 +117,33 @@ def _eligible(state: GameState, content: Content, c: Character, vac: Vacancy, *,
         current = state.universities[c.university_id].prestige_by_discipline.get(vac.discipline_id, 0.0)
         return target >= ab.poach_prestige_ratio * max(current, 1.0)
     return False
+
+
+def post_key(vac: Vacancy) -> str:
+    return f"{vac.university_id}:{vac.discipline_id}:{vac.rank}"
+
+
+def record_decline(state: GameState, c: Character, vac: Vacancy) -> None:
+    """``c`` declined the call: not considered for this vacancy, nor for the same post at that department again."""
+    vac.declined_ids.append(c.id)
+    keys = state.declined_posts.setdefault(c.id, [])
+    if post_key(vac) not in keys:
+        keys.append(post_key(vac))
+
+
+def lesser_call(state: GameState, c: Character, vac: Vacancy) -> bool:
+    """A call to a department of less standing than the one ``c`` is in (no hardship for the ambitious to refuse)."""
+    if c.university_id is None:
+        return False
+    there = state.universities[vac.university_id].prestige_by_discipline.get(vac.discipline_id, 0.0)
+    here = state.universities[c.university_id].prestige_by_discipline.get(c.discipline_id, 0.0)
+    return there < here
+
+
+def _call_key(state: GameState, c: Character, vac: Vacancy, accept: bool) -> str:
+    """The stress.yaml choice for answering a call: a lesser department costs the ambitious nothing to refuse."""
+    base = "accept" if accept else "decline"
+    return f"{base}_lesser_call" if lesser_call(state, c, vac) else f"{base}_call"
 
 
 def _lineage_ids(state: GameState) -> set[str]:
@@ -190,7 +219,8 @@ def open_vacancies(state: GameState, content: Content) -> None:
             state.vacancies.append(vac)
             _maybe_open_lobbying(state, content, vac)
             # A faculty may write to ask the player's frank opinion of a candidate they're connected to.
-            if state.player.alive and not vac.prompted:  # (asked to lobby already: no letter as well)
+            # Not if asked to lobby already, and only in a field where the player's view counts for something.
+            if state.player.alive and not vac.prompted and has_a_say(state, content, vac):
                 asked = {h.roles.get("candidate") for h in state.event_hooks if h.kind == "vacancy_candidate"}
                 for cid in vac.candidate_ids:
                     if cid in asked or cid == state.player_character_id or state.has_flag(letter_flag(cid, vac)):
@@ -209,21 +239,55 @@ def open_vacancies(state: GameState, content: Content) -> None:
                     ))
 
 
+def contribution_in(state: GameState, discipline_id: str, character_id: str) -> float:
+    """A character's published, unrefuted work in a field as the world sees it: importance estimate x credit."""
+    total = 0.0
+    for f in state.findings.values():
+        if f.published and not f.refuted and state.problems[f.problem_id].discipline_id == discipline_id:
+            for a in f.authors:
+                if a.character_id == character_id:
+                    total += f.importance_estimate * a.credit_share
+    return total
+
+
+def has_a_say(state: GameState, content: Content, vac: Vacancy) -> bool:
+    """Whether anyone would care for the player's view on this vacancy's field.
+
+    Their own field always. At their own university, a field close to theirs as well (a philologist on history,
+    not on chemistry). Anywhere, a field they have done real work in, or one their journal covers.
+    """
+    p = state.player
+    d = vac.discipline_id
+    if d == p.discipline_id:
+        return True
+    ab = content.balance.appointments
+    if p.university_id == vac.university_id and content.adjacency(p.discipline_id, d, state.date.year) >= ab.prompt_adjacency:
+        return True
+    if _edits_a_journal_in(state, content, d):
+        return True
+    return contribution_in(state, d, p.id) >= ab.prompt_contribution
+
+
 def _stake(state: GameState, content: Content, vac: Vacancy) -> bool:
     """Whether this vacancy touches the player enough to ask them (10, Phase 0.1)."""
     p = state.player
     if not p.alive or (p.fieldwork_until is not None and state.date.index <= p.fieldwork_until):
         return False  # away in the field: no lobbying (10, M11.3)
+    if p.id in vac.candidate_ids and _in_the_running(state, content, vac, [p.id]):
+        return True  # their own candidacy
+    if not has_a_say(state, content, vac):
+        return False
     if p.university_id == vac.university_id and p.position in (Position.ORDINARIUS, Position.EXTRAORDINARIUS):
-        if vac.discipline_id == p.discipline_id or content.adjacency(
-                p.discipline_id, vac.discipline_id, state.date.year) >= content.balance.appointments.prompt_adjacency:
-            return True
-        if p.position == Position.ORDINARIUS and _expected_to_have_a_view(state, content, vac.discipline_id):
-            return True
+        return True
     # Those who matter, unless they already hold a full chair (a call would only move someone who is settled).
     close = [cid for cid in vac.candidate_ids
              if matters_to_player(state, content, state.characters[cid])
              and (cid == p.id or state.characters[cid].position != Position.ORDINARIUS)]
+    return _in_the_running(state, content, vac, close)
+
+
+def _in_the_running(state: GameState, content: Content, vac: Vacancy, close: list[str]) -> bool:
+    """Whether any of ``close`` is among the best few by visible standing."""
     if not close:
         return False
     # Only if someone who matters has a real chance: among the best few by visible standing.
@@ -267,13 +331,11 @@ def letter_connection(state: GameState, content: Content, c: Character, vac: Vac
 _ACADEMIC_POSTS = (Position.PRIVATDOZENT, Position.EXTRAORDINARIUS, Position.ORDINARIUS, Position.EMERITUS)
 
 
-def _expected_to_have_a_view(state: GameState, content: Content, discipline_id: str) -> bool:
-    """A professor who sits in an academy (which spans the sciences) or edits a journal in the field."""
-    from .offices import academy_of, journals_edited
+def _edits_a_journal_in(state: GameState, content: Content, discipline_id: str) -> bool:
+    from .offices import journals_edited
 
     pid = state.player_character_id
-    return academy_of(state, pid) is not None or any(
-        discipline_id in content.journals[j].disciplines for j in journals_edited(state, pid) if j in content.journals)
+    return any(discipline_id in content.journals[j].disciplines for j in journals_edited(state, pid) if j in content.journals)
 
 
 def chair_title(content: Content, state: GameState, vac: Vacancy) -> str:
@@ -465,8 +527,8 @@ def resolve_vacancies(state: GameState, content: Content) -> list[tuple[str, str
                 break
             if c.id != state.player_character_id and moving and holds_chair:
                 if not rng.bernoulli(ab.npc_accept_call_chance):
-                    stress.choice(state, content, c, "decline_call")
-                    vac.declined_ids.append(c.id)
+                    stress.choice(state, content, c, _call_key(state, c, vac, accept=False))
+                    record_decline(state, c, vac)
                     state.add_log(f"{c.name} declines a call to {chair_title(content, state, vac)}.",
                                   kind="appointment", character_ids=[c.id])
                     continue
@@ -538,6 +600,7 @@ def _ministry_intervenes(state: GameState, content: Content, vac: Vacancy, cands
 
 def _offer_call(state: GameState, content: Content, vac: Vacancy) -> None:
     p = state.player
+    acc, dec = _call_key(state, p, vac, accept=True), _call_key(state, p, vac, accept=False)
     here = state.universities[p.university_id].name
     there = state.universities[vac.university_id]
     open_decision(
@@ -549,8 +612,10 @@ def _offer_call(state: GameState, content: Content, vac: Vacancy) -> None:
         + (f"The chair is in {content.disciplines[vac.discipline_id].name}: you would change fields. "
            if vac.discipline_id != p.discipline_id else "") +
         f"Declining lets {here} keep you, with something to show for it.",
-        [DecisionOption(id=ACCEPT, label=f"Accept the call to {there.name}" + stress.price_label(content, p, "accept_call")),
-         DecisionOption(id=DECLINE, label=f"Decline and stay at {here}" + stress.price_label(content, p, "decline_call"))],
+        [DecisionOption(id=ACCEPT, label=f"Accept the call to {there.name}" + stress.price_label(content, p, acc),
+                        tip=stress.price_tip(content, p, acc)),
+         DecisionOption(id=DECLINE, label=f"Decline and stay at {here}" + stress.price_label(content, p, dec),
+                        tip=stress.price_tip(content, p, dec, extra=f"{there.name} won't call you to this post again."))],
         character_id=p.id, payload={"vacancy_id": vac.id},
     )
 
@@ -562,12 +627,12 @@ def _resolve_call(state: GameState, content: Content, d, option_id: str) -> None
         return
     p = state.player
     if option_id == ACCEPT:
-        stress.choice(state, content, p, "accept_call")
+        stress.choice(state, content, p, _call_key(state, p, vac, accept=True))
         appoint(state, content, p, vac)
         return
-    stress.choice(state, content, p, "decline_call")
+    stress.choice(state, content, p, _call_key(state, p, vac, accept=False))
     ab = content.balance.appointments
-    vac.declined_ids.append(p.id)
+    record_decline(state, p, vac)
     p.prestige += ab.decline_call_prestige
     p.influence += ab.decline_call_influence
     state.add_log(f"{p.name} declines the call to {chair_title(content, state, vac)}; "
@@ -609,6 +674,7 @@ def appoint(state: GameState, content: Content, c: Character, vac: Vacancy,
     if c.career_id is not None:
         called_from += f", leaving {content.careers.careers[c.career_id].name.lower()}" if c.career_id in content.careers.careers else ""
         c.career_id = None  # called back to a chair (10, M10.4)
+    c.occupation = None
     c.position = RANK_POSITION[vac.rank]
     c.left_academia_term = None
     if not c.allocation:

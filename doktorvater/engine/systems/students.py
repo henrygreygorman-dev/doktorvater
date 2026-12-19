@@ -322,11 +322,17 @@ def graduation(state: GameState, content: Content) -> None:
                               kind="graduation", character_ids=[s.id, *s.advisor_ids])
         elif terms >= sb.max_terms:
             leave_academia(state, s, "gives up the doctorate and leaves the university",
-                           epigraph="student_leaves" if state.player_character_id in s.advisor_ids else None)
+                           epigraph="student_leaves" if state.player_character_id in s.advisor_ids else None,
+                           content=content)
 
 
-def leave_academia(state: GameState, c: Character, how: str, epigraph: str | None = None) -> None:
+def leave_academia(state: GameState, c: Character, how: str, epigraph: str | None = None,
+                   content: Content | None = None) -> None:
     c.position = Position.NONE
+    if content is not None and c.career_id is None and c.id != state.player_character_id:
+        from .careers import pick_occupation
+
+        c.occupation = pick_occupation(state, content, c)  # what they do instead, for the lineage screen
     c.left_academia_term = state.date.index
     c.current_problem_id = None
     for pr in state.problems.values():
@@ -360,7 +366,8 @@ def privatdozent_attrition(state: GameState, content: Content) -> None:
             if cd is not None:
                 careers.take(state, content, c, cd, "gives up waiting for a chair and leaves the universities")
             else:
-                leave_academia(state, c, "gives up waiting for a chair and leaves for a Gymnasium post")
+                leave_academia(state, c, "gives up waiting for a chair and leaves for a Gymnasium post", content=content)
+                c.occupation = "Schoolmaster" if c.sex != "female" else c.occupation
 
 
 def npc_student_allocation(content: Content) -> dict[ActionType, float]:

@@ -183,6 +183,7 @@ def resolve(state: GameState, content: Content, budget: TermBudget) -> None:
         if a is not None:
             budget.months[a] = max(0.0, budget.months.get(a, 0.0) - d.months)
     vacation = state.date.term == Term.VACATION
+    outcomes: list[str] = []
     for q in list(state.interaction_queue):
         idef = content.interactions.interactions.get(q.interaction_id)
         c = state.characters.get(q.target_id)
@@ -208,13 +209,39 @@ def resolve(state: GameState, content: Content, budget: TermBudget) -> None:
             q.waiting = f"under way: {q.paid:.2f} of {m:.2f} months of {idef.pool} paid"
             continue
         state.interaction_queue.remove(q)
+        before = (len(state.log), friendship(state, p.id, c.id), c.affinity_to_advisor, p.stress)
         HANDLERS[idef.id](state, content, idef, c, q.params, m)
+        outcomes.append(_outcome(state, c, before))
         fu = idef.follow_up
         if fu and fu.get("event") in content.events and state.rng.bernoulli(float(fu.get("chance", 0.0))):
             if idef.id != "visit" or stress.level(content, c) >= 1:  # a friend struggling only if they are
                 from .events import try_fire
 
                 try_fire(state, content, content.events[fu["event"]], {"other": c.id})
+    if outcomes:  # what came of them, where the player will see it (not only in the chronicle)
+        from .research import _notice
+
+        _notice(state, "What came of this term's letters and visits:\n" + "\n".join(f"\u2022 {o}" for o in outcomes))
+
+
+def _outcome(state: GameState, c: Character, before: tuple[int, float, float, float]) -> str:
+    """One line for the player: what the interaction's handler logged, and how the friendship, the student's
+    affinity and the player's own stress moved."""
+    p = state.player
+    n_log, fr, aff, st = before
+    texts = [e.text for e in state.log[n_log:] if c.id in e.character_ids]
+    line = " ".join(texts) or f"Nothing came of it with {c.name}."
+    moved = []
+    d_fr = friendship(state, p.id, c.id) - fr
+    if abs(d_fr) >= 0.5:
+        moved.append(f"friendship {d_fr:+.0f} (now {friendship(state, p.id, c.id):+.0f})")
+    d_aff = c.affinity_to_advisor - aff
+    if p.id in c.advisor_ids and abs(d_aff) >= 0.5:
+        moved.append(f"{c.name.split()[0]}'s affinity to you {d_aff:+.0f}")
+    d_st = p.stress - st
+    if abs(d_st) >= 0.5:
+        moved.append(f"your stress {d_st:+.0f}")
+    return line + (f" ({'; '.join(moved)})" if moved else "")
 
 
 def _charm(c: Character) -> float:

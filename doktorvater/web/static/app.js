@@ -1,3 +1,6 @@
+// Dark pages unless the player chose light ones (Game menu).
+try { if (localStorage.getItem("dv-theme") === "light") document.documentElement.classList.add("light"); } catch (_) {}
+
 // Doktorvater in the browser: a thin interface over the engine, which runs in worker.js.
 // It reads the game only through the player view the bridge sends (never hidden values).
 "use strict";
@@ -248,6 +251,7 @@ function stressTip(p) {
 // A position, or the career outside the universities someone took instead (10, M10.4).
 function posText(x) {
   if (x.career) return `<span${tip("A life outside the universities. The work goes on; a strong enough record can bring a call to a chair.")}>${esc(x.career.toLowerCase())}</span>`;
+  if (x.occupation) return `<span${tip("Left the universities for a living outside research.")}>${esc(x.occupation.toLowerCase())}</span>`;
   return `<span${tip(POSITION_TIP[x.position])}>${esc(x.position)}</span>`;
 }
 
@@ -381,7 +385,7 @@ function currentProblemCard() {
     const name = f ? `${f.author_names.join(", ")}’s “${f.problem_name}”` : "a finding";
     h += `<div class="cyan">Replicating ${esc(name)}: ${num(p.replication_months_left)} research-months left (this comes first).</div>`;
   }
-  if (p.away) h += `<div class="cyan bold">${esc(p.away)}</div>`;
+  if (p.away) h += `<div class="cyan bold">${esc(p.away)}${p.away_problem_id && !p.joined_lead && !V.game_over ? ` <button class="small" data-act="come-home"${tip("End the stay now: home for the next term. Your progress is kept.")}>Come home</button>` : ""}</div>`;
   if (!p.current_problem_id) {
     return h + `<div><i>Reading widely (no problem). Pick one from the table below.</i></div></div>`;
   }
@@ -417,7 +421,7 @@ function tabResearch() {
   const ended = !!V.game_over;
   let h = currentProblemCard();
   h += `<div class="toolbar">
-    <button data-act="rush" ${canRush() ? "" : "disabled"}${tip("Publish an unfinished result now: less sound, but out before your rivals. Possible from " + pct(META.rush_threshold) + " progress.")}>Rush publication</button>
+    <button data-act="rush" ${canRush() ? "" : "disabled"}${tip("Publish an unfinished result now: less sound, but out before your rivals. Possible from " + pct(META.rush_threshold) + " progress." + (V.player.rush_stress ? "\n\n" + V.player.rush_stress : ""))}>Rush publication</button>
     <button data-act="read-widely" ${V.player.current_problem_id && V.player.alive ? "" : "disabled"}${tip("Drop your current problem (progress is kept) and read widely instead.")}>Read widely instead</button>
     <button data-act="equipment" ${w && !ended ? "" : "disabled"}${tip("Buy apparatus for your university out of your own pocket.")}>Apparatus…</button>
     <button data-act="petition" ${w && !ended && !w.petition_locked_reason ? "" : "disabled"}${tip(w && w.petition_locked_reason ? w.petition_locked_reason : "Petition the ministry for an institute.")}>Petition for an institute…</button>
@@ -769,9 +773,9 @@ function tabLiterature() {
 // --- Colleagues -------------------------------------------------------------------------------
 function tabColleagues() {
   const team = new Set(V.player.team.map((m) => m.id));
-  const people = Object.values(V.characters).filter((c) => c.alive && c.id !== V.player.id)
+  const people = Object.values(V.characters).filter((c) => c.alive && c.id !== V.player.id && (c.position !== "none" || c.career))
     .sort((a, b) => (team.has(b.id) - team.has(a.id)) || b.prestige - a.prestige);
-  return `<p class="hint">The living academics you know of. Invite a friend onto your problem: they add their months and share the credit you give them. Click a name for more.</p>` + table({
+  return `<p class="hint">The living scholars you know of: in the universities, and doctors still at work outside them in fields near yours. Invite a friend onto your problem: they add their months and share the credit you give them. Click a name for more.</p>` + table({
     id: "colleagues", filter: true, rows: people, rowId: (c) => c.id,
     cols: [
       { label: "Name", cell: (c) => (team.has(c.id) ? `<span class="cyan bold">⚒ </span>` : "") + who(c.id, c.name), sort: (c) => c.name },
@@ -1031,7 +1035,7 @@ function personHtml(c) {
         }
       }
       h += `<div class="action${a.locked ? " locked" : ""}" data-interaction="${esc(a.id)}">
-        <button class="small" data-act="interact" data-id="${esc(a.id)}"${a.locked ? " disabled" : ""}${tip(a.description + (a.locked ? `\n\nNot now: ${a.locked}` : ""))}>${esc(a.name)}</button>
+        <button class="small" data-act="interact" data-id="${esc(a.id)}"${a.locked ? " disabled" : ""}${tip(a.description + (a.stress ? `\n\n${a.stress}` : "") + (a.locked ? `\n\nNot now: ${a.locked}` : ""))}>${esc(a.name)}</button>
         <span class="muted">${cost}${a.locked ? ` · ${esc(a.locked)}` : ""}</span>${extra}</div>`;
     }
     h += `</div>`;
@@ -1046,7 +1050,7 @@ function choose(title, prompt, options, cancellable = true, epigraph = null) {
   return new Promise((resolve) => {
     UI.modalOpen = true;
     const root = $("#modal-root");
-    const opts = options.map((o, i) => `<button data-choice="${i}" ${o.enabled === false ? "disabled" : ""}>${esc(o.label)}${o.enabled === false && o.locked_reason ? `<span class="locked">${esc(o.locked_reason)}</span>` : ""}</button>`).join("");
+    const opts = options.map((o, i) => `<button data-choice="${i}" ${o.enabled === false ? "disabled" : ""}${tip(o.tip)}>${esc(o.label)}${o.enabled === false && o.locked_reason ? `<span class="locked">${esc(o.locked_reason)}</span>` : ""}</button>`).join("");
     root.innerHTML = `<div class="backdrop"><div class="modal">${title ? `<h2>${esc(title)}</h2>` : ""}${epigraphHtml(epigraph)}<div class="prompt">${esc(prompt)}</div>
       <div class="options">${opts}</div>${cancellable ? `<div class="footer"><button data-choice="cancel">Cancel (Esc)</button></div>` : ""}</div></div>`;
     const done = (v) => { root.innerHTML = ""; UI.modalOpen = false; UI.modalCancel = null; resolve(v); };
@@ -1298,13 +1302,14 @@ const ACT = {
   replicate: (d) => offerReplication(d.id),
   equipment: offerEquipment,
   petition: offerPetition,
+  "come-home": () => command({ type: "come_home" }),
   fieldwork: async (d) => {
     const pr = V.problems[d.id];
     if (!pr) return;
     const opts = [{ id: "alone", label: "Go alone" }];
     if (V.students.length > 1) opts.push({ id: "all", label: `Take all ${V.students.length} of your students` });
     for (const s of V.students) opts.push({ id: s.id, label: `Take ${s.name}` });
-    const c = await choose("Fieldwork", `Set out for ${pr.name}? ${pr.fieldwork}. While away you give no lectures, hold no offices and advise nobody at home; letters count for less. A professor needs leave: favor with the ministry, or it costs standing. Students who come along learn fast and grow close, and share the dangers.`, opts);
+    const c = await choose("Fieldwork", `Set out for ${pr.name}? ${pr.fieldwork}. You stay until the work is done or your money runs out, or until you choose to come home. While away you give no lectures (and earn no lecture fees), hold no offices and advise nobody at home; letters count for less. A professor needs leave: favor with the ministry, or it costs standing. Students who come along learn fast and grow close, and share the dangers.`, opts);
     if (c == null) return;
     const ids = c === "alone" ? [] : c === "all" ? V.students.map((s) => s.id) : [c];
     command({ type: "start_fieldwork", problem_id: pr.id, student_ids: ids });
@@ -1405,13 +1410,16 @@ function gameMenu(anchor) {
   m.className = "menu";
   m.style.top = `${r.bottom + 4}px`;
   m.style.right = `${window.innerWidth - r.right}px`;
-  m.innerHTML = `<button data-m="new">New game…</button><button data-m="download">Save to a file…</button><button data-m="upload">Load from a file…</button><button data-m="keys">Keyboard shortcuts</button>`;
+  m.innerHTML = `<button data-m="new">New game…</button><button data-m="download">Save to a file…</button><button data-m="upload">Load from a file…</button><button data-m="keys">Keyboard shortcuts</button><button data-m="theme">${document.documentElement.classList.contains("light") ? "Dark pages" : "Light pages"}</button>`;
   document.body.appendChild(m);
   const close = () => m.remove();
   setTimeout(() => document.addEventListener("click", close, { once: true }), 0);
   m.addEventListener("click", async (e) => {
     const k = e.target.dataset.m;
-    if (k === "new") {
+    if (k === "theme") {
+      const light = document.documentElement.classList.toggle("light");
+      try { localStorage.setItem("dv-theme", light ? "light" : "dark"); } catch (_) {}
+    } else if (k === "new") {
       const marks = JSON.parse(await call("bookmarks"));
       const b = await choose("New game", "Where do you start? (Later starts play the world up to their year first: the first time, that takes a minute or more.)",
         marks.map((x) => ({ id: x.id, label: `${x.year}, ${x.university}: ${x.name} (${x.discipline})` })));

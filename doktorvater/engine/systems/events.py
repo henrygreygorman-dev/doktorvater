@@ -517,13 +517,17 @@ def _apply(state: GameState, content: Content, e: dict[str, Any], ctx: Ctx) -> N
         lifecycle.vacate_positions(state, c)
         c.position = Position.NONE
         c.university_id = None
+        if c.career_id is None and c.id != state.player_character_id:
+            from .careers import pick_occupation
+
+            c.occupation = pick_occupation(state, content, c)
         state.add_log(fmt(state, content, e.get("text", "{target} is dismissed."), ctx.with_target(c.id)),
                       kind="career", character_ids=[c.id])
     elif t == "die":
         if c.alive:
             lifecycle.die(state, content, c, cause=fmt(state, content, e.get("cause", "has died"), ctx))
     elif t == "leave_academia":
-        students.leave_academia(state, c, fmt(state, content, e.get("how", "leaves academia"), ctx))
+        students.leave_academia(state, c, fmt(state, content, e.get("how", "leaves academia"), ctx), content=content)
     elif t == "ledger":
         affected = [x.id for r in e.get("affected", []) if (x := _char(state, ctx, r)) is not None]
         if "affected_select" in e:
@@ -682,6 +686,36 @@ def _option_stress(state: GameState, content: Content, o: EventOptionDef, c: Cha
         stress.against_conviction(state, content, c, o.against_ideologies)
 
 
+def _stress_tip(state: GameState, content: Content, o: EventOptionDef, target: Character, ctx: Ctx) -> str | None:
+    """The hover text for an event option: its felt price, and any stress its effects bring to anyone."""
+    from . import stress
+
+    parts = stress.price_parts(content, target, o.stress_choice, o.against_ideologies)
+    others: list[str] = []
+
+    def walk(effects: list[dict[str, Any]], maybe: bool) -> None:
+        for e in effects:
+            if e.get("type") == "chance":
+                walk(e.get("then", []), True)
+                walk(e.get("else", []), True)
+            elif e.get("type") == "stress":
+                who = _char(state, ctx, e["role"]) if "role" in e else target
+                amount = _amount(e, ctx, who)
+                if who is None or round(amount) == 0:
+                    continue
+                why = fmt(state, content, e.get("reason", ""), ctx) or "this"
+                if who.id == target.id and not maybe:
+                    parts.append((amount, why))
+                else:
+                    name = "Your" if who.id == target.id else f"{who.name}\u2019s"
+                    others.append(f"{name} stress {stress._signed(amount)}{' perhaps' if maybe else ''}: {why}.")
+
+    walk(o.effects, False)
+    lines = [stress.describe_parts(parts)] if parts else []
+    lines += others
+    return " ".join(lines) if lines else "No effect on your stress."
+
+
 def option_price(content: Content, o: EventOptionDef, c: Character) -> float:
     """What an option would cost ``c`` in stress (for labels and NPC aversion)."""
     from . import stress
@@ -816,7 +850,8 @@ def fire(state: GameState, content: Content, ev: EventDef, ctx: Ctx) -> None:
             from . import stress
 
             label += stress.price_label(content, target, o.stress_choice, o.against_ideologies)
-            options.append(DecisionOption(id=o.id, label=label, enabled=enabled, locked_reason=why))
+            options.append(DecisionOption(id=o.id, label=label, enabled=enabled, locked_reason=why,
+                                          tip=_stress_tip(state, content, o, target, ctx)))
         if any(o.enabled for o in options):
             open_decision(state, EVENT, text, options, character_id=p.id, payload={
                 "event_id": ev.id, "title": ev.title, "roles": dict(ctx.roles), "data": dict(ctx.data),

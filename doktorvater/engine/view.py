@@ -59,6 +59,7 @@ class CharacterView(V):
     stats_visible: dict[str, float]  # everything except Insight and Rigor
     estimates: dict[str, EstimateView]  # Insight and Rigor, as the player believes them
     career: str | None = None  # a life outside the chair (10, M10.4)
+    occupation: str | None = None  # left the universities for work that isn't research
     contract_firm: str | None = None  # under contract with industry
 
 
@@ -105,6 +106,7 @@ class PlayerCharacterView(CharacterView):
     stress_notes: list["StressNoteView"] = []  # recent reasons, newest first
     away: str | None = None  # M11: in the field, e.g. "In Egypt and Nubia until the vacation of 1845, for ..."
     away_problem_id: str | None = None
+    rush_stress: str | None = None  # hover text: what rushing a publication would cost you in stress
 
 
 class StressNoteView(V):
@@ -143,6 +145,7 @@ class ActionOptionView(V):
     pool: str
     cost: float
     locked: str | None  # why not, or None
+    stress: str | None = None  # hover text: what it costs you in stress, if it's a choice stress.yaml prices
     needs: list[str] = []  # params the UI must ask for: finding_id, vacancy_id, candidate_id
 
 
@@ -182,6 +185,7 @@ class PersonView(V):
     estimate_source: str
     traits: list[FactView]
     career: str | None = None  # a life outside the chair (10, M10.4)
+    occupation: str | None = None
     contract_firm: str | None = None
     school: str | None = None  # the named school they founded or belong to (10, M10.2)
     work: str | None
@@ -569,6 +573,7 @@ class LineageNodeView(V):
     is_player: bool
     was_player: bool
     career: str | None = None
+    occupation: str | None = None
 
 
 class PlayerView(V):
@@ -684,6 +689,16 @@ def _school_of(state: GameState, c) -> str | None:  # type: ignore[no-untyped-de
     return None
 
 
+def _occupation(state: GameState, content: Content, c) -> str | None:  # type: ignore[no-untyped-def]
+    if c.position != Position.NONE or c.career_id is not None or c.id == state.player_character_id:
+        return None
+    if c.occupation is None and c.left_academia_term is not None:  # (left before occupations were kept)
+        from .systems.careers import pick_occupation
+
+        return pick_occupation(state, content, c, year=c.left_academia_term // 3)
+    return c.occupation
+
+
 def _career_name(content: Content | None, c) -> str | None:  # type: ignore[no-untyped-def]
     if c.career_id is None or c.position != Position.NONE:
         return None
@@ -716,6 +731,7 @@ def _character_view(state: GameState, cid: str, content: Content | None = None) 
         stats_visible={s: round(c.stats_true.get(s), 2) for s in STAT_NAMES if s not in HIDDEN_STATS},
         estimates={s: EstimateView(mean=e.mean, sd=e.sd) for s, e in sorted(c.stats_estimate.items())},
         career=_career_name(content, c),
+        occupation=_occupation(state, content, c) if content is not None else c.occupation,
         contract_firm=c.contract_firm,
     )
 
@@ -781,11 +797,20 @@ class _Parts:
             state = self.state
             in_lineage = self.lineage_ids()
             pool_members = {cid for ids in state.recruitment_pools.values() for cid in ids}
-            return [
-                cid for cid in sorted(state.characters)
-                if cid in in_lineage or cid in pool_members
-                or (state.characters[cid].alive and state.characters[cid].position != Position.NONE)
-            ]
+            content, year = self.content, state.date.year
+            mine = state.player.discipline_id
+            near = {d for d in content.disciplines
+                    if d == mine or content.adjacency(mine, d, year) >= content.balance.appointments.prompt_adjacency}
+
+            def known(c) -> bool:  # type: ignore[no-untyped-def]
+                if not c.alive:
+                    return False
+                if c.position != Position.NONE:
+                    return True
+                return c.career_id is not None and c.discipline_id in near  # still at work in a field near yours
+
+            return [cid for cid in sorted(state.characters)
+                    if cid in in_lineage or cid in pool_members or known(state.characters[cid])]
         return self._once("visible_ids", build)
 
     def visible_set(self) -> set[str]:
@@ -968,6 +993,7 @@ class _Parts:
                     is_player=c.id == p.id,
                     was_player=c.id in state.player_history,
                     career=_career_name(content, c),
+                    occupation=_occupation(state, content, c),
                 )
             )
         return nodes, round(score, 2)
@@ -1006,6 +1032,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
         joined_lead=state.characters[p.joined_id].name if p.joined_id in state.characters else None,
         away=fieldwork.away_label(state, content, p),
         away_problem_id=p.fieldwork_problem_id if fieldwork.in_field(p, now) else None,
+        rush_stress=stress.price_tip(content, p, "rush"),
         stress=round(p.stress, 1),
         stress_level=stress.level(content, p),
         stress_word=stress.word(content, p),
@@ -1564,8 +1591,10 @@ def person_view(state: GameState, content: Content, cid: str) -> PersonView:
     actions, held, vacs = [], [], []
     if not is_player and c.alive and p.alive:
         for idef, cost, why in interactions.options_for(state, content, c):
+            priced = content.stress is not None and idef.id in content.stress.choices
             actions.append(ActionOptionView(id=idef.id, name=idef.name, description=idef.description, pool=idef.pool,
-                                            cost=cost, locked=why, needs=_needs(idef)))
+                                            cost=cost, locked=why, needs=_needs(idef),
+                                            stress=stress.price_tip(content, p, idef.id) if priced else None))
         # The twelfth: the existing invitation to collaborate (04), which acts at once.
         why = None if p.current_problem_id else "you have no problem of your own in hand"
         if why is None:
@@ -1585,7 +1614,7 @@ def person_view(state: GameState, content: Content, cid: str) -> PersonView:
         discipline_name=content.disciplines[c.discipline_id].name, prestige=round(c.prestige, 1), is_player=is_player,
         stats_visible=base["stats_visible"] if not is_player else {s: round(c.stats_true.get(s), 2) for s in STAT_NAMES},
         estimates=base["estimates"], estimate_ranges=ranges, estimate_source=est_source, traits=traits,
-        career=base["career"], contract_firm=base["contract_firm"], school=_school_of(state, c),
+        career=base["career"], occupation=base["occupation"], contract_firm=base["contract_firm"], school=_school_of(state, c),
         work=work, work_source=work_source, findings=findings, record=record, friendship=fr,
         history=list(rel.history) if rel else [], known_friends=known_friends, known_rivals=known_rivals,
         advisor=(adv.id, adv.name) if adv else None, students=their_students, mood=mood, mood_reliability=mood_rel,

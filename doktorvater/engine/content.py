@@ -341,6 +341,7 @@ class AppointmentsBalance(C):
     prompt_friendship: float  # ...and any vacancy does if a candidate is at least this friendly
     prompt_rivalry: float  # ...or at most this
     prompt_top_candidates: int  # ...and only if that candidate is among this many best placed
+    prompt_contribution: float = 5.0  # a field counts as one's own past this much work in it (importance x credit)
 
 
 class EventsBalance(C):
@@ -719,8 +720,20 @@ class CareerDef(C):
         return self.by_discipline.get(discipline_id, self.research)
 
 
+class OccupationDef(C):
+    """A living outside the universities that isn't a research career (careers.yaml ``occupations``)."""
+
+    name: str
+    years: tuple[int, int] = (1810, 1933)
+    disciplines: list[str] | None = None
+    weight: float = 1.0
+    women: bool = True  # open to women
+    doctors: bool = False  # only for those with a doctorate (e.g. dismissed professors)
+
+
 class Careers(C):
     careers: dict[str, CareerDef] = {}
+    occupations: list[OccupationDef] = []
     leaving: dict[str, float] = {}
     call_back_prestige: float = 60.0
     contracts: dict[str, Any] = {}
@@ -1345,7 +1358,8 @@ def _fieldwork(raw: dict[str, Any]) -> dict[str, Any]:
 
 def _careers(raw: dict[str, Any]) -> dict[str, Any]:
     return {"careers": {c["id"]: c for c in raw.get("careers", [])}, "leaving": raw.get("leaving", {}),
-            "call_back_prestige": raw.get("call_back_prestige", 60.0), "contracts": raw.get("contracts", {})}
+            "call_back_prestige": raw.get("call_back_prestige", 60.0), "contracts": raw.get("contracts", {}),
+            "occupations": raw.get("occupations", [])}
 
 
 _INTERACTION_FIELDS = {"id", "name", "description", "pool", "cost", "cost_same_university", "vacation_only", "gate",

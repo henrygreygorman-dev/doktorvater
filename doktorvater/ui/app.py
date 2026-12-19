@@ -21,6 +21,7 @@ from textual.widgets import Button, DataTable, Footer, Header, Input, Label, Ric
 from doktorvater.engine import (
     AssignStudentProblem,
     ChooseProblem,
+    ComeHome,
     CommandError,
     DeclareStance,
     PublishFinding,
@@ -68,7 +69,10 @@ class ChoiceScreen(ModalScreen[str | None]):
             yield Static(self.prompt if isinstance(self.prompt, Text) else Text(self.prompt), id="decision-prompt")
             for i, o in enumerate(self.options):
                 label = o.label if o.enabled else f"{o.label}  [{o.locked_reason}]"
-                yield Button(Text(label), id=f"opt-{i}", classes="option", disabled=not o.enabled)
+                b = Button(Text(label), id=f"opt-{i}", classes="option", disabled=not o.enabled)
+                if o.tip:
+                    b.tooltip = o.tip  # its stress, and why
+                yield b
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         idx = int((event.button.id or "opt-0").split("-")[1])
@@ -304,7 +308,9 @@ class DoktorvaterApp(App):
         self.query_one("#character", Static).update(render.character_panel(v))
         self.query_one("#current-problem", Static).update(render.current_problem_text(v))
         self.query_one("#budget", Static).update(render.budget_text(v))
-        self.query_one("#rush", Button).disabled = not self._can_rush(v)
+        rush = self.query_one("#rush", Button)
+        rush.disabled = not self._can_rush(v)
+        rush.tooltip = v.player.rush_stress
         self.query_one("#read", Button).disabled = v.player.current_problem_id is None or not v.player.alive
         self.query_one("#equipment", Button).disabled = v.workshop is None or v.game_over is not None
         self.query_one("#institute", Button).disabled = (
@@ -530,7 +536,7 @@ class DoktorvaterApp(App):
             table.add_row(
                 Text("  " * n.depth + marker + n.name, style=style),
                 lived,
-                n.position.value if n.alive else "†",
+                (n.career or n.occupation or n.position.value).lower() if n.alive else "†",
                 n.university or "—",
                 n.discipline_id,
                 "" if n.depth == 0 else f"{n.affinity_to_advisor:.0f}",
@@ -643,7 +649,13 @@ class DoktorvaterApp(App):
             self.notify("Your current problem needs no fieldwork.", severity="warning")
             return
         if v.player.away_problem_id == pr.id:
-            self.notify("You are already in the field for it.", severity="warning")
+            if v.player.joined_lead:
+                self.notify("You are in someone else's party; you come home with them.", severity="warning")
+                return
+            opts = [DecisionOption(id="home", label="Come home now (your progress is kept)"),
+                    DecisionOption(id="stay", label="Stay in the field")]
+            self.push_screen(ChoiceScreen(v.player.away or "You are in the field.", opts, cancellable=True),
+                             lambda ch: self._command(ComeHome()) if ch == "home" else None)
             return
         if pr.fieldwork_blocked:
             self.notify(f"You can't set out: {pr.fieldwork_blocked}.", severity="warning")
@@ -652,8 +664,9 @@ class DoktorvaterApp(App):
         if len(v.students) > 1:
             options.append(DecisionOption(id="all", label=f"Take all {len(v.students)} of your students"))
         options += [DecisionOption(id=s.id, label=f"Take {s.name}") for s in v.students]
-        prompt = (f"Set out for {pr.name}? {pr.fieldwork[0].upper()}{pr.fieldwork[1:]}. While away you give no "
-                  f"lectures, hold no offices and advise nobody at home; letters count for less. A professor needs "
+        prompt = (f"Set out for {pr.name}? {pr.fieldwork[0].upper()}{pr.fieldwork[1:]}. You stay until the work is "
+                  f"done or your money runs out, or until you choose to come home. While away you give no "
+                  f"lectures (and earn no lecture fees), hold no offices and advise nobody at home; letters count for less. A professor needs "
                   f"leave: favor with the ministry, or it costs standing. Students who come along learn fast, grow "
                   f"close and share the dangers. (Esc to cancel)")
 
@@ -747,14 +760,15 @@ class DoktorvaterApp(App):
     def _fill_colleagues(self, v: PlayerView) -> None:
         table = self.query_one("#colleagues", DataTable)
         table.clear()
-        people = [c for c in v.characters.values() if c.alive and c.id != v.player.id]
+        people = [c for c in v.characters.values() if c.alive and c.id != v.player.id
+                  and (c.position.value != "none" or c.career)]  # scholars, in the universities or in a career
         team = {m.id for m in v.player.team}
         for c in sorted(people, key=lambda c: (c.id not in team, -c.prestige)):
             ins, rig = c.estimates.get("insight"), c.estimates.get("rigor")
             table.add_row(
                 Text("⚒ " + c.name, style="bold cyan") if c.id in team else c.name,
                 str(c.age),
-                c.position.value,
+                (c.career or c.occupation or c.position.value).lower(),
                 v.universities[c.university_id].name if c.university_id else "—",
                 c.discipline_id,
                 f"{c.prestige:.0f}",

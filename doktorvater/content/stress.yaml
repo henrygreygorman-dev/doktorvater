@@ -41,8 +41,10 @@ choices:
   refute_friend: {conciliatory: 8}
   refute_rival: {combative: -6}
   decline_call: {ambitious: 10}
+  decline_lesser_call: {}                 # a department of less standing than one's own: the ambitious don't mind
   passed_over: {ambitious: 8}
   accept_call: {contented: 10, ambitious: -10}
+  accept_lesser_call: {contented: 10}     # ...nor does going there relieve them
   keep_head_down: {courageous: 15, cautious: -5}
   take_a_stand: {cautious: 15, courageous: -5}
 

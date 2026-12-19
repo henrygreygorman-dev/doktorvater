@@ -76,10 +76,35 @@ def take(state: GameState, content: Content, c: Character, cd: CareerDef, why: s
                 chair.holder_id = None
     c.position = Position.NONE
     c.career_id = cd.id
+    c.occupation = None
     c.career_term = state.date.index
     if c.left_academia_term is None and not _barred_from_posts(state, content, c):
         c.left_academia_term = state.date.index  # (the barred stay listed for chairs: a petition may open one)
     state.add_log(f"{c.name} {why}: {cd.name.lower()}.", kind="career", character_ids=[c.id])
+
+
+def pick_occupation(state: GameState, content: Content, c: Character, year: int | None = None) -> str | None:
+    """A living outside the universities for someone leaving without a research career (careers.yaml).
+
+    Picked from the character's id, not the game's random numbers: naming a life changes nothing else.
+    """
+    import zlib
+
+    year = state.date.year if year is None else year
+    opts = [o for o in content.careers.occupations
+            if o.years[0] <= year <= o.years[1]
+            and (o.disciplines is None or c.discipline_id in o.disciplines)
+            and (o.women or c.sex != "female")
+            and (not o.doctors or c.doctorate_term is not None)]
+    if not opts:
+        return None
+    total = sum(o.weight for o in opts)
+    x = (zlib.crc32(c.id.encode()) % 10_000) / 10_000 * total
+    for o in opts:
+        x -= o.weight
+        if x < 0:
+            return o.name
+    return opts[-1].name
 
 
 def leave_chance(state: GameState, content: Content, s: Character) -> float:

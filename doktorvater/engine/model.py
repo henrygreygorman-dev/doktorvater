@@ -232,6 +232,7 @@ class Character(Model):
     # M10: a life outside the chair (content/careers.yaml), and industry contracts
     career_id: str | None = None
     career_term: int | None = None
+    occupation: str | None = None  # a living outside the universities that isn't research (careers.yaml occupations)
     contract_until: int | None = None  # year; a firm's contract (chemistry, from the 1860s)
     contract_firm: str | None = None
     # M11 fieldwork: away until this term (inclusive), working only on this problem, with this leader (themself,
@@ -520,6 +521,7 @@ class DecisionOption(Model):
     label: str
     enabled: bool = True
     locked_reason: str | None = None
+    tip: str | None = None  # shown on hover: what the choice costs in stress, and why
 
 
 class Decision(Model):
@@ -674,6 +676,9 @@ class GameState(Model):
     # Public reputation of each discipline: recent published importance, decaying yearly. Drives new chairs.
     discipline_reputation: dict[str, float] = Field(default_factory=dict)
     vacancies: list[Vacancy] = Field(default_factory=list)
+    # Posts someone was called to and declined: character id -> ["university:discipline:rank"]. That department
+    # doesn't call them to that post again.
+    declined_posts: dict[str, list[str]] = Field(default_factory=dict)
     appointment_record: list[AppointmentRecord] = Field(default_factory=list)
     ledger: list[LedgerEntry] = Field(default_factory=list)
     event_hooks: list[EventHook] = Field(default_factory=list)  # cleared every term by the events phase

@@ -1,4 +1,25 @@
-:root {
+:root {  /* dark pages by default; the Game menu switches to light ones */
+  --bg: #1c1a17;
+  --panel: #24211d;
+  --ink: #e8e1d5;
+  --muted: #a39887;
+  --faint: #6b6255;
+  --line: #3a352e;
+  --accent: #d9a173;
+  --accent-soft: #3a2f25;
+  --row-alt: #29261f;
+  --row-hover: #353026;
+  --green: #74c27f;
+  --red: #e57a70;
+  --yellow: #d9b54a;
+  --magenta: #cf8ad4;
+  --cyan: #6cc0d6;
+  --blue: #8eaaf0;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --fraktur: "UnifrakturMaguntia", var(--serif);  /* headings only, never body text (10, Phase 0.6) */
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+:root.light {
   --bg: #f4efe4;
   --panel: #fbf8f1;
   --ink: #2a2520;
@@ -15,29 +36,6 @@
   --magenta: #8a3c8f;
   --cyan: #1f6f86;
   --blue: #36589e;
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --fraktur: "UnifrakturMaguntia", var(--serif);  /* headings only, never body text (10, Phase 0.6) */
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1c1a17;
-    --panel: #24211d;
-    --ink: #e8e1d5;
-    --muted: #a39887;
-    --faint: #6b6255;
-    --line: #3a352e;
-    --accent: #d9a173;
-    --accent-soft: #3a2f25;
-    --row-alt: #29261f;
-    --row-hover: #353026;
-    --green: #74c27f;
-    --red: #e57a70;
-    --yellow: #d9b54a;
-    --magenta: #cf8ad4;
-    --cyan: #6cc0d6;
-    --blue: #8eaaf0;
-  }
 }
 
 * { box-sizing: border-box; }

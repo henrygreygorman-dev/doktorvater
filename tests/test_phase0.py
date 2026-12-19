@@ -99,25 +99,47 @@ def test_a_distant_member_of_the_lineage_elsewhere_does_not_ask_you(quiet):
 def test_someone_close_elsewhere_asks_you(quiet, how):
     state = new_game(quiet, 1)
     p = state.player
-    c = _person(state, quiet, "berlin", "chemistry", Position.PRIVATDOZENT, prestige=30)
+    c = _person(state, quiet, "berlin", "mathematics", Position.PRIVATDOZENT, prestige=30)
     if how == "own_student":
         c.advisor_ids = [p.id]
     elif how == "advised":
         c.months_advised_by_player = 2.0
     else:
         relationships.change(state, p.id, c.id, 60.0 if how == "friend" else -60.0)
-    _vacate(state, quiet, "heidelberg", "chemistry")
+    _vacate(state, quiet, "heidelberg", "mathematics")
     prompts = _open(state, quiet)
     assert len(prompts) == 1
     assert any(o.id.endswith(c.id) for o in prompts[0].options)
 
 
-def test_an_academician_on_the_faculty_is_asked_about_any_chair_there(quiet):
+def test_even_an_academician_is_not_asked_about_a_far_field_at_home(quiet):
     state = new_game(quiet, 1)
-    _no_offices(state)
-    _vacate(state, quiet, "goettingen", "chemistry")
-    assert _open(state, quiet) == []
     state.academies["goettingen_society"].member_ids.append(state.player.id)
+    _vacate(state, quiet, "goettingen", "chemistry")  # mathematics and chemistry: 0.1
+    assert _open(state, quiet) == []
+
+
+def _a_finding(state, content, author, discipline, importance):
+    from doktorvater.engine.systems import research as R
+    prob = next(x for x in state.problems.values() if x.discipline_id == discipline and not x.requires and not x.closed)
+    prob.progress_true[author.id] = prob.difficulty
+    f = R.create_finding(state, content, author, prob)
+    R.publish(state, content, f)
+    f.importance_estimate = importance
+    return f
+
+
+def test_another_university_asks_only_in_your_field_or_where_you_have_done_real_work(quiet):
+    state = new_game(quiet, 1)
+    p = state.player
+    c = _person(state, quiet, "berlin", "chemistry", Position.PRIVATDOZENT, prestige=30)
+    c.advisor_ids = [p.id]  # your own student, but in chemistry
+    _vacate(state, quiet, "heidelberg", "chemistry")
+    assert _open(state, quiet) == []
+    vac = next(v for v in state.vacancies if v.university_id == "heidelberg")
+    assert not AP.has_a_say(state, quiet, vac)
+    _a_finding(state, quiet, p, "chemistry", quiet.balance.appointments.prompt_contribution + 1)
+    assert AP.has_a_say(state, quiet, vac)  # real chemical work: now your view counts
     state.vacancies.clear()
     assert len(_open(state, quiet)) == 1
 
@@ -306,7 +328,7 @@ def _letters(state):
 
 
 def _candidate_elsewhere(state, content):
-    c = _person(state, content, "berlin", "chemistry", Position.PRIVATDOZENT, prestige=30)
+    c = _person(state, content, "berlin", "mathematics", Position.PRIVATDOZENT, prestige=30)
     c.origin = "german_jewish"
     return c
 
@@ -314,7 +336,7 @@ def _candidate_elsewhere(state, content):
 def test_no_letter_about_a_stranger(quiet):
     state = new_game(quiet, 1)
     c = _candidate_elsewhere(state, quiet)
-    _vacate(state, quiet, "heidelberg", "chemistry")
+    _vacate(state, quiet, "heidelberg", "mathematics")
     _open(state, quiet)
     vac = next(v for v in state.vacancies if v.university_id == "heidelberg")
     assert c.id in vac.candidate_ids
@@ -327,7 +349,7 @@ def test_a_letter_comes_only_with_a_connection_and_once_per_candidate(quiet, how
     monkeypatch.setattr(AP, "_maybe_open_lobbying", lambda *a: None)  # (a lobbying prompt would replace the letter)
     state = new_game(quiet, 1)
     p = state.player
-    d = p.discipline_id if how == "department" else "chemistry"
+    d = p.discipline_id
     uni = p.university_id if how == "department" else "berlin"
     c = _person(state, quiet, uni, d, Position.PRIVATDOZENT, prestige=30)
     c.origin = "german_jewish"
@@ -369,7 +391,7 @@ def test_no_letter_when_already_asked_to_lobby(quiet):
     state = new_game(quiet, 1)
     c = _candidate_elsewhere(state, quiet)
     c.months_advised_by_player = 2.0
-    _vacate(state, quiet, "heidelberg", "chemistry")
+    _vacate(state, quiet, "heidelberg", "mathematics")
     prompts = _open(state, quiet)
     assert len(prompts) == 1  # asked to lobby for them...
     assert [h for h in _letters(state) if h.roles["candidate"] == c.id] == []  # ...so no letter as well

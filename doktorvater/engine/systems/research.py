@@ -417,9 +417,11 @@ def open_publish_or_hold(state: GameState, content: Content, f: Finding) -> None
         f"A result on “{p.name}” is ready (importance ≈ {f.importance_estimate:.1f}).{rival_txt}",
         [
             DecisionOption(id="publish", label="Publish now and claim priority"
-                           + stress.price_label(content, state.player, "publish_at_once")),
+                           + stress.price_label(content, state.player, "publish_at_once"),
+                           tip=stress.price_tip(content, state.player, "publish_at_once")),
             DecisionOption(id="hold", label=f"Hold it and keep polishing (+{growth - 1:.0%} value per term, risk of being scooped)"
-                           + stress.price_label(content, state.player, "hold")),
+                           + stress.price_label(content, state.player, "hold"),
+                           tip=stress.price_tip(content, state.player, "hold")),
         ],
         character_id=state.player_character_id,
         payload={"finding_id": f.id},

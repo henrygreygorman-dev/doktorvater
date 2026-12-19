@@ -286,3 +286,38 @@ Add to this list as decisions come up during implementation. When something is d
   | school_builder | 39.5 of 251 (11–70) | 10.5 (0–25) | 0.45 (0.22–0.67) | 200 | −2,870 ℳ | 9% | 1 of 12 |
 
   The world has about 255 chairs at the end (M10: 166). The lineage's share of all chairs is about a ninth, a little below M10's eighth. With physiology the Nobel pool is 42; the lineage's median share is 17% for career_arc and 25% for school_builder (one career_arc game took 17). The squeeze holds; money is a little tighter than in M10 (fieldwork costs). Terms without an eligible heir remain the largest part of the squeeze (median about 210 of 312). Disciplines emerge on schedule in every game checked.
+
+## Playtest notes, December 2026 (provisional)
+
+- **Occupations.** Someone who leaves the universities without a research career (a student who gives up the
+  doctorate, a dismissed professor, a Privatdozent no career fits) gets an occupation from `careers.yaml`
+  `occupations`: a name only, for the lineage and character screens (private tutor, civil servant, apothecary,
+  works chemist, ...). It's picked from the character's id, not the game's RNG, so naming it changes nothing
+  else. Characters who left before this have one worked out from the year they left.
+- **Colleagues outside the universities.** Doctors in a research career (Gymnasium teacher, librarian, private
+  scholar, ...) are visible, and listed as colleagues, when their field is the player's or at least
+  `prompt_adjacency` (0.5) close. People with only an occupation aren't listed as colleagues.
+- **Who is asked about a vacancy** (`appointments.has_a_say`): the player's own field always; at their own
+  university also a field at least `prompt_adjacency` close; anywhere, a field whose journal they edit, or one where
+  their published work (importance estimate x credit) reaches `prompt_contribution` (5). Academy membership no
+  longer brings every chair at home. The player's own candidacy is always asked about. The same rule gates
+  letters in confidence. This also means a teacher isn't asked about their student's chances in a far field.
+  Philology and mathematics are 0.05 apart, so a philologist isn't asked about mathematics; if that's wanted, it
+  needs an adjacency value, which would also affect calls across fields.
+- **Declined posts.** Turning down a call (player or NPC) is remembered in `state.declined_posts` as
+  university, discipline and rank: that department doesn't consider them for that post again, for good.
+- **Lesser calls.** A call to a department of less standing than one's own (its prestige in the chair's field
+  against one's department in one's own field) costs the Ambitious no stress to decline (`decline_lesser_call`),
+  and accepting it brings them no relief (`accept_lesser_call`).
+- **Stress on hover.** Decision options carry a `tip`: the stress for the player and why, the stress an event
+  option's effects bring to anyone (including "perhaps" for chance effects), or "No effect on your stress". Labels
+  show only the net figure. Rushing and the priced interactions (share a result, gracious letter, reconcile,
+  lobby against) show theirs on hover too.
+- **What interactions brought.** At the end of the allocation step, the interactions finished that term are
+  summed up in one notice: what the log says came of each, with friendship, a student's affinity and the
+  player's stress as they moved.
+- **Open-ended fieldwork.** The player pays a term at a time (the trip's cost spread over its usual length) and
+  stays until the problem is closed (by them: "the work is done"; by anyone else: "someone else has answered the
+  question"), until the money for the next term isn't there, or until they come home (`ComeHome`). The salary
+  goes on; lecture fees stop. NPCs still go for the usual length, coming home early if the problem closes.
+- **Dark pages by default** in the browser; the Game menu switches to light ones (kept in localStorage).
