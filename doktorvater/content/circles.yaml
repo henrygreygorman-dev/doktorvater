@@ -1,0 +1,103 @@
+# Circles (12, D2.2): where the months of the Cultivate pool go. Cultivating still brings
+# favor with patrons and officials and friendships at your university (as before); a circle adds
+# its own: Charm and Inspiration (slowly), standing with its camp of the public, friendships with
+# those of like taste, and now and then an encounter with the world beyond the faculty (an event,
+# hook "encounter", from a documented episode). Most months find nobody in particular.
+#
+# kind:        salon | musikverein | learned_society | stammtisch | corporation | academy
+# taste:       Rationalist -1 .. Romantic +1; colleagues near it become friends there
+# faction:     the camp of the public it moves (currents.yaml factions)
+# stats:       which of Charm and Inspiration it trains, by weight
+# hosted:      a salon has a hostess (an NPC in each university town) who decides who meets whom:
+#              as a friend she doubles the chance of an encounter
+# disciplines: a learned society gathers scholars of these fields from every university
+# names:       what it is called in particular towns
+# Numbers are first guesses for the simulator to tune.
+
+settings:
+  stat_per_month: 0.012
+  rep_per_month: 0.5
+  friendship_per_month: 1.5
+  encounter_per_month: 0.3
+  encounter_max: 0.5
+  encounter_gap_terms: 3
+  host_friend_encounters: 2.0
+  host_friendship_per_month: 3.0
+  patron_notice_chance: 0.3
+  patron_notice_importance: 6.0
+  patron_notice_max_age: 45
+  patron_letters: 0.5
+  patron_gain: 8.0
+  patron_decay: 6.0
+  patron_drop_rep: -30
+  patron_favor: 2.0
+  patron_standing: 0.15
+  patron_fieldwork: 0.3
+  patron_rep: 2.0
+  patron_drift: 0.02
+  patron_npc_per_year: 1
+
+circles:
+  - id: salon
+    name: A salon
+    kind: salon
+    description: "Evenings at a hostess's house: writers, officials, musicians, the town's better families. Charm, and introductions."
+    taste: 0.4
+    faction: liberal
+    stats: {charm: 1.0, inspiration: 0.5}
+    hosted: true
+    names: {berlin: the Berlin salons, leipzig: a Leipzig salon, heidelberg: a Heidelberg salon}
+
+  - id: musikverein
+    name: The Musikverein
+    kind: musikverein
+    description: "The town's concert society: subscription concerts, a choral society, the musical press. Inspiration."
+    taste: 0.5
+    faction: national
+    stats: {inspiration: 1.0, charm: 0.3}
+    names: {leipzig: the Gewandhaus concerts, berlin: the Singakademie}
+
+  - id: naturforscher
+    name: The Naturforscherversammlung
+    kind: learned_society
+    description: "The yearly meeting of German naturalists and physicians, in a different town each year. Friends in your field at other universities."
+    from: 1822
+    disciplines: [mathematics, physics, chemistry, physiology, physical_chemistry, psychology]
+    taste: -0.4
+    faction: liberal
+    stats: {inspiration: 0.5, charm: 0.5}
+
+  - id: philologenversammlung
+    name: The philologists' meeting
+    kind: learned_society
+    description: "The meeting of German philologists and schoolmen. Friends in your field at other universities, and the Gymnasium teachers."
+    from: 1838
+    disciplines: [philology, history]
+    taste: 0.2
+    faction: national
+    stats: {inspiration: 0.5, charm: 0.5}
+
+  - id: stammtisch
+    name: A Stammtisch
+    kind: stammtisch
+    description: "A regular table at the inn with colleagues. Friendships at your university; little else."
+    taste: -0.2
+    stats: {charm: 0.5}
+
+  - id: corporation
+    name: A student corporation
+    kind: corporation
+    description: "The Burschenschaft or the corps, for the young: songs, the Mensur, the national cause."
+    taste: 0.4
+    faction: national
+    max_age: 30
+    stats: {charm: 0.7, inspiration: 0.3}
+
+  - id: academy
+    name: The academy
+    kind: academy
+    description: "Sessions of your academy: the eminent, the ministry's ear. Favor comes easier."
+    taste: -0.2
+    faction: conservative
+    academicians: true
+    stats: {charm: 0.3}

@@ -107,6 +107,39 @@ class PlayerCharacterView(CharacterView):
     away: str | None = None  # M11: in the field, e.g. "In Egypt and Nubia until the vacation of 1845, for ..."
     away_problem_id: str | None = None
     rush_stress: str | None = None  # hover text: what rushing a publication would cost you in stress
+    circle: str | None = None  # D2.2: where cultivation months go
+    circles: list["CircleView"] = []
+    patron: str | None = None  # D2.4: e.g. "Alexander von Humboldt (warm)"
+    patron_tip: str | None = None
+
+
+class CircleView(V):
+    id: str
+    name: str
+    description: str
+    locked: str | None = None
+
+
+class CurrentView(V):
+    """A live debate as the player feels it (12, D1): how hot, and where they themselves stand."""
+
+    id: str
+    name: str
+    poles: tuple[str, str]
+    temperature: float  # 0..100 (the weather is public)
+    word: str  # quiet, cool, warm, hot, boiling
+    hot: bool
+    position: float  # the player's own, -1..+1 toward the first pole
+    position_word: str  # e.g. "leans to the secular state"
+
+
+class StandingView(V):
+    """How a faction of the educated public sees someone (12, D1.4): a word and a rough band, never the number."""
+
+    faction: str
+    name: str
+    word: str
+    band: str
 
 
 class StressNoteView(V):
@@ -184,6 +217,7 @@ class PersonView(V):
     estimate_ranges: dict[str, tuple[float, float]]  # Insight and Rigor: a likely range
     estimate_source: str
     traits: list[FactView]
+    public_standing: list[StandingView] = []  # D1.4: what the newspapers make of them (public, roughly)
     career: str | None = None  # a life outside the chair (10, M10.4)
     occupation: str | None = None
     contract_firm: str | None = None
@@ -602,6 +636,9 @@ class PlayerView(V):
     log: list[LogEntry]
     pending_decisions: list[Decision]
     interaction_queue: list[QueuedView] = []  # M9: planned interactions, paid next term
+    currents: list[CurrentView] = []  # D1: the world's weather, and where the player stands
+    public_standing: list[StandingView] = []  # D1.4: the player's own public reputation, roughly
+    prompt_cap: int = 3  # D1.5: how many choices a term reach the player
     _parts: "_Parts" = PrivateAttr()
 
     @computed_field  # type: ignore[prop-decorator]
@@ -1033,6 +1070,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
         away=fieldwork.away_label(state, content, p),
         away_problem_id=p.fieldwork_problem_id if fieldwork.in_field(p, now) else None,
         rush_stress=stress.price_tip(content, p, "rush"),
+        **_culture_fields(state, content, p),
         stress=round(p.stress, 1),
         stress_level=stress.level(content, p),
         stress_word=stress.word(content, p),
@@ -1121,6 +1159,9 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
         player=player,
         friendships=friendships,
         schools={state.characters[r].name: n for r, n in sorted(state.schools.items()) if r in state.characters},
+        currents=current_views(state, content) if content.currents else [],
+        public_standing=standing_views(content, p) if p.alive else [],
+        prompt_cap=state.prompt_cap,
         vacancies=[
             VacancyView(
                 id=vac.id, university_id=vac.university_id, university_name=state.universities[vac.university_id].name,
@@ -1620,5 +1661,60 @@ def person_view(state: GameState, content: Content, cid: str) -> PersonView:
         advisor=(adv.id, adv.name) if adv else None, students=their_students, mood=mood, mood_reliability=mood_rel,
         hopes=str(hopes.value) if hopes else None, actions=actions, queued=[q for q in _queue_views(state, content)
                                                                               if q.target_id == cid],
-        held_findings=held, vacancies=vacs,
+        held_findings=held, vacancies=vacs, public_standing=standing_views(content, c, 20.0 if not is_player else 0.0),
     )
+
+
+def standing_views(content: Content, c, min_abs: float = 0.0) -> list[StandingView]:  # type: ignore[no-untyped-def]
+    """A person's public reputation by faction, as words and bands (strongest first)."""
+    from .systems import currents
+
+    out = []
+    for fid, v in sorted(c.public_rep.items(), key=lambda kv: (-abs(kv[1]), kv[0])):
+        if abs(v) < max(5.0, min_abs) or fid not in content.factions:
+            continue
+        out.append(StandingView(faction=fid, name=content.factions[fid].name, word=currents.rep_word(v),
+                                band=currents.rep_band(v)))
+    return out
+
+
+def _culture_fields(state: GameState, content: Content, p) -> dict:  # type: ignore[no-untyped-def]
+    """D2: the player's circle and the circles open to them, and their patron (a word for the strength)."""
+    from .systems import culture
+
+    if not content.circles or not p.alive:
+        return {}
+    circles = [CircleView(id=cd.id, name=culture.circle_name(state, content, cd, p.university_id),
+                          description=cd.description, locked=why) for cd, why in culture.available(state, content, p)]
+    out: dict = {"circles": circles, "circle": p.circle}
+    pg = state.patronage.get(p.id)
+    fg = content.figures.get(pg.figure_id) if pg is not None else None
+    if pg is not None and fg is not None:
+        warmth = "close" if pg.strength >= 60 else "warm" if pg.strength >= 30 else "cooling"
+        out["patron"] = f"{fg.name} ({warmth})"
+        out["patron_tip"] = (f"Your patron. A small grant each year, introductions (favor), a word when chairs in their "
+                             f"fields fall vacant, help with the costs of fieldwork, and standing with their camp; their "
+                             f"views rub off. Keep up the letters (at least {content.culture.patron_letters:g} months of "
+                             f"correspondence a term) or it cools.")
+    return out
+
+
+def current_views(state: GameState, content: Content) -> list[CurrentView]:
+    from .systems import currents
+
+    p = state.player
+    temps = currents.temperatures(state, content)
+    out = []
+    for cid, cd in content.currents.items():
+        t = temps[cid]
+        pos = currents.position(content, p, cid) if p.alive else 0.0
+        if abs(pos) < 0.15:
+            pw = "undecided"
+        else:
+            strength = "firmly for" if abs(pos) >= 0.6 else "leans to"
+            pole = cd.poles[0] if pos > 0 else cd.poles[1]
+            pw = f"{strength} {pole[:1].lower() + pole[1:] if pole[:2] != pole[:2].upper() else pole}"
+        out.append(CurrentView(id=cid, name=cd.name, poles=cd.poles, temperature=round(t), word=currents.word(t),
+                               hot=t >= content.current_settings.hot, position=round(pos, 2), position_word=pw))
+    out.sort(key=lambda v: -v.temperature)
+    return out

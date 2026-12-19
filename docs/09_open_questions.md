@@ -333,3 +333,105 @@ Add to this list as decisions come up during implementation. When something is d
 - **Friends and rivals.** Once a term, a notice lists friendships and rivalries made or ended since the last
   (`relationships.bond_news`, against `state.player_bonds`). A bond already told of lasts until the friendship moves
   10 points back past the line, so it doesn't flicker. The first look, and a new player, are silent.
+
+## D1 decisions (provisional)
+
+- **Currents** (`content/currents.yaml`): eight (Romanticism, liberal vs. conservative, the national question,
+  confession and state, the social question, science and faith, Bildung vs. utility, emancipation). Each has two
+  poles, a temperature curve (keyframes, linear between) plus dated shocks that fade by `shock_decay` a year, and
+  heat added by play (events' `heat` effect, fading by `heat_decay`). Hot is 60+. Temperatures are cached per term.
+- **Positions are derived, not stored**: from ideology, confession, the Romantic axis and conviction (scaled
+  0.4 + 0.6 x conviction, except Romanticism, which is the Romantic axis itself), plus a slow `current_drift` from
+  public stands and colleagues. Saves carry only the drift.
+- **Public reputation** per faction (liberal, conservative, catholic, national, radical): a stand moves it by
+  `rep_per_stand` x how much the faction cares x (0.5 + heat) x stature (0.6 unknown .. 1 eminent). Publications on
+  programs tagged with a warm current add a little on the side the author stands. **The eminent are known for their
+  views**: each year a professor of prestige 80+ gains standing along their positions on currents at 30+ degrees
+  (`rep_eminent`, full from prestige 160). Added after the first read, where eminent NPCs had no standing at all
+  because only stands in events counted and NPCs rarely face them. Reputation fades by 8% a year.
+- **What reputation does**: lecture fees x (1 + net standing x `lecture_fee_per_rep`), two-sided (distrust counts
+  half), at most ±25%; cultivated favor x the government's factions' view; ministry appointments x the same; a
+  faculty's camps weigh in on its votes. The first read had lecture fees up to +50% and the squeeze fell to 0.14;
+  halved and made two-sided, it recovered.
+- **Stance stress**: a stand against one's own position costs stress (`stance_stress` x distance), except on
+  options that already price it through `against_ideologies`. Tips show the stand and the factions it moves.
+- **Temperament**: NPCs choose event options weighted also by agreement with the option's stance (exp(1.5 x
+  agreement)).
+- **Hot currents** bring a `public_declaration` event (sign for one pole, the other, or neither) with chance
+  `declaration_chance` a year each.
+- **Friction**: colleagues far apart on hot currents lose a little friendship each year (`friction` 2), halved
+  between friends. 6 was too strong (it overrode ideology drift).
+- **The salience gate** (`engine/systems/salience.py`, run first in `prepare_next_term`): real choices are scored by
+  closeness (own and played 3; friends, rivals, grand-students 2; colleagues 1; the same field 0.5), base weight
+  by kind, the heat of tagged currents x how firmly the player holds them, and +0.5 if held over. The player sees
+  at most `prompt_cap` (default 3, 2..5 via `SetPromptCap`, "Ask me less / more" in the Game menu) beyond the
+  exempt kinds (notices, own research, recruiting, succession, credit, career, paradigm, editor offers and other
+  choices that only the player can make). The rest are held over once, if they can wait (events, invitations,
+  requests) and no vacancy is at stake, or settled by default (stay out of appointments, decline calls and
+  invitations, accept submissions, abstain from votes; events take the NPC choice). Settled ones are listed in one
+  "Settled without you" line. Own-hook events (fieldwork, interactions, episodes, encounters) are never gated.
+- **Read** (12 games each, career_arc; base = before D1):
+
+  | | base | D1 first | D1 final |
+  |---|---|---|---|
+  | decisions per term, median / p90 | 2.58 / 6.83 | 2.42 / 4.08 | 2.08 / 4.17 |
+  | squeeze share | 0.27 | 0.14 | 0.19 |
+  | player publications | 8.8 | 10.5 | 10.1 |
+  | played-character publications | 37.3 | 38.5 | 44.4 |
+  | founder's doctorates | 16.0 | 18.1 | 16.4 |
+  | home-field lineage share | 0.24 | 0.32 | 0.30 |
+  | appointment prompts a game | 409 | 230 | 186 |
+
+  Targets: median ≤ 3 and p90 ≤ 5 met. The squeeze dips (0.27 to 0.19): fewer settled-for-you appointments means
+  fewer bad surprises, and public standing still lifts income a little; watch it in D2. Temperatures by decade
+  (base curves, no play): liberal vs. conservative peaks at 90 in 1850, national 99 in 1866, confession 109 in the
+  Kulturkampf, the social question 71 in the 1880s, emancipation 86 in 1882, Bildung vs. utility 80 in 1890,
+  Romanticism falling from 75 to 26 by the 1860s and rising again by 1900. Eminent professors (prestige 150+): after
+  `rep_eminent`, a sample game in 1870 has every one of the top fifteen with signed standings of 10+ with two to
+  five factions, varying by ideology and confession.
+
+## D2 decisions (provisional)
+
+- **Figures** (`content/figures.yaml`, 23): real people as landmarks, with dated places and the universities within
+  reach of each (Goethe at Weimar, near Jena, until 1832; Hölderlin in the Tübingen tower until 1843; the Mendelssohns
+  in Berlin and Leipzig; Wagner in Dresden, Zurich, Munich, Bayreuth). No simulation: they don't age, move or act
+  beyond what the file says. Some are **patrons** (Alexander von Humboldt, Altenstein, Maximilian II, Werner
+  Siemens, Althoff, ...) with years, fields, a camp of the public, a grant and views; Wagner **feeds on**
+  philology's medieval programs (from 1850 its authors gain national standing through him).
+- **Circles** (`content/circles.yaml`, 7): salon, Musikverein, the Naturforscher (from 1822), the Philologists'
+  assembly (from 1838), a Stammtisch, a student corporation (to age 30), the academy (members only). The player
+  picks one (`SetCircle`; Allocation tab; `c` in the terminal UI). Cultivate months then also bring slow Charm or
+  Inspiration, standing with the circle's camp, friendships with colleagues of like taste (Romantic axis within
+  0.7), and an **encounter** with chance 0.3 x months (at most 0.5; at most one a year).
+- **Salon hostesses**: each town's salon has one, an NPC made the first time she's needed (a woman with the
+  occupation "Salonnière", no university post). As a friend she doubles the chance of encounters.
+- **Encounters** (34 events, hook `encounter`, never gated): chosen by weight among the documented episodes open to
+  the player's circle, year, figure within reach (`figure_near`) or alive (`figure_alive`), and field
+  (`player_discipline`). Ten reach every university town (Wartburg 1817, Hambach 1832, Strauss's Life of Jesus,
+  Cologne Cathedral, Liszt's tours, Kosmos, the Germanists at Frankfurt, the materialism dispute, the Schiller
+  centenary, Darwin at Stettin). Real people act only through what they did and made; nobody is given invented
+  speech. New effects: `fodder` (the player learns open questions of a program) and `patron`.
+- **Patrons**: take up a young scholar (45 or under) whose important finding (estimated importance 6+) in their
+  fields came out in the last two terms (chance 0.3 a year each), or through an encounter. One patron at a time.
+  Strength 0..100 rises with correspondence months (at least 0.5 a term) and cools without them. Each year: a
+  grant, favor, standing with the patron's camp, a pull on the protégé's views; a word in appointments in the
+  patron's fields (score + `patron_standing` x strength); a share of fieldwork costs. It ends when the patron dies
+  or leaves office (stress, a notice), or when the protégé's standing with the patron's camp falls below -15.
+- **Read** (12 games, career_arc; D1 final against D2):
+
+  | | D1 | D2 final |
+  |---|---|---|
+  | decisions per term, median / p90 | 2.08 / 4.17 | 1.83 / 3.92 |
+  | squeeze share | 0.19 | 0.26 |
+  | player / played publications | 10.1 / 44.4 | 9.2 / 35.2 |
+  | founder's doctorates | 16.4 | 14.0 |
+  | encounters (played characters, a game) | | 2.4 |
+  | patrons taking up a played character / anyone (a game) | | 0.8 / 30 |
+  | eminent (prestige 150+) with clear standing (10+) in two camps | 0 | 0.55 |
+
+  Targets: encounters come a few times per game for a policy that spends only 0.3 months a term cultivating, at
+  most one a year; a player who puts a quarter of their time into a Berlin salon met Heine's letter and Fanny
+  Hensel's Sunday music within ten terms. Cultivation costs research: the squeeze is back to its pre-D1 level
+  (0.27). Played-character publications fell (44 to 35), partly noise between runs of 12 games and partly the months
+  now spent in circles; watch it. `rep_eminent` was raised from 4 to 6 to bring eminent standing to about half;
+  "typical" is not yet two to three camps for all.

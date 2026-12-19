@@ -175,6 +175,9 @@ class DoktorvaterApp(App):
         Binding("s", "save", "Save"),
         Binding("l", "load", "Load"),
         Binding("r", "retire", "Retire"),
+        Binding("c", "next_circle", "Circle"),
+        Binding("minus", "fewer_choices", "Ask less", show=False),
+        Binding("plus", "more_choices", "Ask more", show=False),
         Binding("q", "quit", "Quit"),
     ]
 
@@ -909,6 +912,31 @@ class DoktorvaterApp(App):
             f = self.view_.findings.get(key)
             if f is not None and f.held:
                 self._command(PublishFinding(finding_id=key))
+
+    def action_next_circle(self) -> None:
+        """D2.2: cycle where your cultivation months go (none, then each open circle)."""
+        from doktorvater.engine import SetCircle
+
+        p = self.session.view(log_tail=0).player
+        ids: list[str | None] = [None] + [c.id for c in p.circles if c.locked is None]
+        nxt = ids[(ids.index(p.circle) + 1) % len(ids)] if p.circle in ids else ids[0]
+        if self._command(SetCircle(circle_id=nxt)):
+            name = next((c.name for c in p.circles if c.id == nxt), "none in particular")
+            self.notify(f"Circle: {name}.")
+
+    def action_fewer_choices(self) -> None:
+        self._prompt_cap(-1)
+
+    def action_more_choices(self) -> None:
+        self._prompt_cap(+1)
+
+    def _prompt_cap(self, step: int) -> None:
+        """D1.5: how many choices a term reach you (2..5); the rest are settled and listed in the chronicle."""
+        from doktorvater.engine import SetPromptCap
+
+        cap = max(2, min(5, self.session.view(log_tail=0).prompt_cap + step))
+        if self._command(SetPromptCap(cap=cap)):
+            self.notify(f"At most {cap} choices a term will be put to you.")
 
     def action_retire(self) -> None:
         if self._auto or self._showing_decision:

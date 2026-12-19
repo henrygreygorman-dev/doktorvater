@@ -12,7 +12,7 @@ import re
 from doktorvater.engine.commands import (
     DeclareStance,
     AssignStudentProblem, BuyEquipment, ChooseProblem, Command, InviteCollaborator, PetitionInstitute, PublishFinding,
-    Retire, SetAdvisingWeight, StartFieldwork, StartReplication,
+    Retire, SetAdvisingWeight, SetCircle, StartFieldwork, StartReplication,
 )
 from doktorvater.engine.model import ActionType, Decision
 from doktorvater.engine.systems.collaboration import COLLAB_INVITE, CREDIT_SPLIT
@@ -234,7 +234,18 @@ class Policy:
         out.extend(self.collaborate(view))
         out.extend(self.paradigms(view))
         out.extend(self.fieldwork(view))
+        out.extend(self.circle(view))
         return out
+
+    circles: tuple[str, ...] = ()  # D2: preferred circles, in order (empty: none in particular)
+
+    def circle(self, view: PlayerView) -> list[Command]:  # type: ignore[valid-type]
+        """Keep to the first preferred circle that is open."""
+        if not self.circles:
+            return []
+        open_ = [c.id for c in view.player.circles if c.locked is None]
+        want = next((c for c in self.circles if c in open_), None)
+        return [SetCircle(circle_id=want)] if want and want != view.player.circle else []
 
     credit_split = "contribution"  # generous | contribution | self_serving
     accept_invitations = True  # join an NPC friend's work when asked
@@ -402,6 +413,7 @@ class CareerArc(Policy):
     use_hands = True
     invite_friends = True
     lobby_with_name = True
+    circles = ("salon", "naturforscher", "philologenversammlung", "academy")
 
     def target_allocation(self, view: PlayerView) -> dict[ActionType, float]:
         t = (view.player.age - self.shift_from) / (self.shift_to - self.shift_from)

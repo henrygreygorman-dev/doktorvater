@@ -4,9 +4,9 @@ This folder holds the design for **Doktorvater**, a turn-based dynastic simulati
 
 ## What to build
 
-The MVP (`docs/08_mvp_spec.md`, M0–M8) is done. Build next from `docs/10_roadmap.md`, stage by stage in order (Phase 0, then M9, M10, …), and track progress in `docs/progress.md`. Documents 01–07 describe the full design; use them for intent and flavor. `docs/11_expansions.md` is a parking lot: don't build from it unless asked.
+The MVP (`docs/08_mvp_spec.md`, M0–M8) is done. Build next from `docs/12_depth.md` (stages D1–D7, in order; they come before M12 in `docs/10_roadmap.md`), and track progress in `docs/progress.md`. M12 (1914–1933) follows D7. Documents 01–07 describe the full design; use them for intent and flavor. `docs/11_expansions.md` is a parking lot: don't build from it unless asked.
 
-The design rules at the top of 10 apply to every new feature: time is the root currency; protect the squeeze (money, research and succession competing for months); show only what the character would know; the ledger stays hidden until the Reckoning.
+The design rules at the top of 10 and the added rules in 12 apply to every new feature: time is the root currency; protect the squeeze (money, research and succession competing for months); show only what the character would know; the ledger stays hidden until the Reckoning.
 
 ## Working principles
 

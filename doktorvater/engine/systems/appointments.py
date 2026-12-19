@@ -194,6 +194,14 @@ def visible_standing(state: GameState, content: Content, vac: Vacancy, c: Charac
     score -= rules.formal_penalty(state, content, c, vac.rank, vac.university_id)
     score -= rules.vote_penalty(content, faculty, c, visible_only=not all_prejudice)
     score += ab.faculty_friendship_weight * sum(friendship(state, f.id, c.id) for f in faculty)
+    if c.public_rep:  # D1.4: how the faculty's camps see the candidate in public
+        from . import currents
+
+        score += currents.faculty_standing(state, content, c, faculty)
+    if c.id in state.patronage:  # D2.4: a patron's word
+        from . import culture
+
+        score += culture.standing_bonus(state, content, c, vac.discipline_id)
     for aid in c.advisor_ids:
         adv = state.characters.get(aid)
         if adv is not None and adv.alive:
@@ -573,6 +581,11 @@ def _ministry_intervenes(state: GameState, content: Content, vac: Vacancy, cands
 
     def ministry_score(c: Character) -> float:
         bonus = eb.ministry_favored_ideology_bonus if c.ideology in polity.favored_ideologies else 0.0
+        if c.public_rep:  # D1.4: the ministry's camp and the candidate's public standing with it
+            from . import currents
+
+            bonus += content.current_settings.ministry_score_per_rep * currents.ministry_standing(
+                state, content, c, vac.university_id)
         return c.influence * 3.0 + c.prestige * 0.2 + bonus
 
     imposed = max(real, key=lambda c: (ministry_score(c), c.id))

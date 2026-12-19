@@ -1,0 +1,121 @@
+# Doubt, replication and refutation (12, D3). Numbers are first guesses for the simulator to tune.
+#
+# flaws:        an unsound finding's hidden flaw type, drawn by discipline (default for fields not listed)
+# sensitivity:  which stats catch which flaw, by weight (a reader's weighted stat / 10 scales the chance)
+# verbs:        what replicating means in each field, and how noisy it is (sigma, before Rigor and equipment)
+
+flaws:
+  default: {calculation: 0.3, literature: 0.25, conceptual: 0.25, artifact: 0.18, fabrication: 0.02}
+  mathematics: {calculation: 0.55, literature: 0.2, conceptual: 0.25}
+  physics: {calculation: 0.3, literature: 0.15, conceptual: 0.2, artifact: 0.33, fabrication: 0.02}
+  chemistry: {calculation: 0.2, literature: 0.15, conceptual: 0.2, artifact: 0.42, fabrication: 0.03}
+  physiology: {calculation: 0.15, literature: 0.15, conceptual: 0.25, artifact: 0.42, fabrication: 0.03}
+  physical_chemistry: {calculation: 0.3, literature: 0.15, conceptual: 0.2, artifact: 0.33, fabrication: 0.02}
+  psychology: {calculation: 0.15, literature: 0.15, conceptual: 0.35, artifact: 0.32, fabrication: 0.03}
+  philology: {calculation: 0.05, literature: 0.45, conceptual: 0.2, artifact: 0.28, fabrication: 0.02}
+  history: {calculation: 0.05, literature: 0.4, conceptual: 0.25, artifact: 0.27, fabrication: 0.03}
+
+sensitivity:
+  calculation: {rigor: 1.0}
+  artifact: {rigor: 0.5, erudition: 0.5}
+  literature: {erudition: 1.0}
+  conceptual: {insight: 1.0}
+  fabrication: {rigor: 0.5, erudition: 0.5}
+
+verbs:
+  default: {verb: re-read the sources, sigma: 0.8}
+  mathematics: {verb: check the proof, sigma: 0.45}
+  physics: {verb: repeat the experiment, sigma: 0.75}
+  chemistry: {verb: repeat the experiment, sigma: 0.75}
+  physiology: {verb: repeat the experiment, sigma: 0.9}
+  physical_chemistry: {verb: repeat the experiment, sigma: 0.75}
+  psychology: {verb: repeat the experiment, sigma: 1.0}
+  philology: {verb: collate the manuscripts, sigma: 0.65}
+  history: {verb: re-read the sources, sigma: 0.8}
+
+settings:
+  # noticing (D3.2)
+  notice_rate: 0.35            # per reading month, for a reader of stat 10 against an unsound finding
+  build_notice_months: 1.0     # building on a finding counts as this many months of reading it
+  failed_build_months: 4.0     # ... and an unexplained failure as this many
+  fabrication_factor: 0.5      # fabrications are harder to see
+  false_flag_rate: 0.04        # per month against a sound finding, for Insight = Rigor
+  false_flag_slope: 0.12       # x (Insight - Rigor): the brilliant paranoid
+  scrutiny_rival: 1.6          # work by a rival is read harder
+  scrutiny_friend: 0.6         # ... by a friend, more kindly
+  scrutiny_school: 0.6         # ... by one's teacher, student or co-author
+  scrutiny_paradigm: 1.4       # ... from the other side of a paradigm contest
+  reading_findings: 3          # findings looked at per term of reading (the player)
+  npc_notice_chance: 0.25      # a year: an NPC who read looks hard at one finding
+  # the reading (D3.3)
+  difficulty_sigma: 0.012      # sigma x (1 + difficulty x this)
+  deference: 0.35              # pull toward "supports" x min(1, author prestige / 200), for the non-combative
+  friendship_bias: 0.25        # x friendship / 100
+  hostility_bias: 0.5          # x hostility / 100, toward "against"
+  paradigm_bias: 0.3           # across a paradigm contest, toward "against"
+  overconfident_gap: 4         # Inspiration - Rigor at which the band shown is one step too sure
+  # the decision (D3.4)
+  attack_flag_min: 0.35        # a flag at least this strong is a reason to doubt (the gate on attack)
+  sit_erudition: 0.05
+  omission_importance: 6.0     # sitting on a clear "against" for work this important is an omission
+  support_confidence: 1.2      # log-odds, divided by (1 + 0.3 x earlier supporters)
+  support_prestige: 1.5        # x importance / (1 + earlier supporters)
+  support_friendship: 6
+  rival_support_weight: 1.5
+  rival_support_friendship: 12
+  vouch_embarrassment: 1.0     # x importance x strength, when what you vouched for falls
+  letter_months: 0.25
+  hand_exposed: 0.3            # chance the dodge comes out
+  # attacks (D3.5)
+  persuade_base: 0.0
+  w_reading: 1.2               # x reading strength (|mean|, at most 2)
+  w_rigor: 0.4                 # x (Rigor - 10) / 10
+  w_charm: 0.3
+  w_standing: 0.6              # x log(attacker prestige + 20) / (author prestige + 20)
+  w_allies: 0.3                # x (friends in the field: attacker's - author's) / 5
+  w_defense: 0.35              # x log(1 + the program's members): a core finding is defended by its school
+  alternative_bonus: 0.8       # an attack on a core finding with a program of one's own
+  intensity_threshold: {query: -0.5, correction: 0.4, full: 1.2}
+  intensity_confidence: {query: 0.8, correction: 1.6}  # log-odds off when persuaded (full: refuted)
+  attack_prestige: {query: 0.5, correction: 1.5, full: 3.0}  # x importance x (1 + built_on / 4)
+  fail_prestige: {query: 0.3, correction: 1.0, full: 2.5}   # x importance, lost when not persuaded
+  fail_stress: 6
+  circle_friendship: -8        # the author's friends and students, toward a persuasive attacker (up to five)
+  punch_down: 0.3              # gains x this against an author below 0.3 x your prestige with unused work
+  anomaly_flag: 0.1
+  anomaly_failed_build: 0.5
+  anomaly_attack: 1.0
+  anomaly_decay: 0.85          # a year
+  anomaly_progress: 0.15       # off a program's anomalies for each new result that holds up in it
+  strain_weight: 0.08          # anomalies x this into M7 strain, at most strain_cap
+  strain_cap: 1.5
+  # the author's response (D3.6)
+  streit_terms: [2, 4]
+  streit_side_friendship: -4
+  streit_stress: 2
+  patch_confidence: 0.5
+  # vindication
+  priority_credit: 1.0         # x importance, for an unheeded attacker when the finding falls later
+  rehab_after_years: 10
+  rehab_chance: 0.08           # a year, for a sound refuted finding once its question is answered again soundly
+  rehab_penalty: 2.0           # x importance, off those who persuaded the field against it
+  # NPCs (D3.7)
+  npc_replicate_flag: 0.5      # a flag this strong may lead to a private replication
+  npc_replicate_chance: 0.25   # a term
+  npc_routine_replication: 0.003  # a term: replications for no particular reason (they mostly confirm)
+  npc_support_reading: 0.9
+  npc_support_chance: 0.4
+  npc_attack_importance: 4.0
+  npc_attack_base: 1.1         # the reading against needed, before the terms below
+  npc_attack_prestige: 0.4     # x author prestige / 100
+  npc_attack_forbearance: 0.3  # x (Forbearance - 10) / 10
+  npc_grudge: 1.0              # off the threshold x hostility / 100
+  npc_low_rigor: 0.6           # off the threshold x (10 - Rigor) / 10, below 10
+  npc_ambition: 0.25           # off it for the ambitious and inspired, against the eminent
+  npc_letter_chance: 0.4
+  # latent doubt and cascades (D3.8)
+  cascade_min: 0.3
+  cascade_chance: 0.35
+  cascade_max: 4
+  defector_prestige: 150
+  reinterpretation_flags: 6    # NPCs given new doubts when a paradigm falls, per program

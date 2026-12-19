@@ -33,7 +33,7 @@ from ..calendar import Term
 from ..content import Content, EventDef, EventOptionDef, RoleDef
 from ..decisions import open_decision, register_resolver
 from ..model import Character, DecisionOption, Finding, GameState, LedgerEntry, Position, StatModifier
-from . import lifecycle
+from . import currents, lifecycle
 from .lineage import current_students, descendants
 from .relationships import change as change_friendship
 from .relationships import friendship
@@ -151,6 +151,10 @@ def matches(state: GameState, content: Content, c: Character, where: dict[str, A
         if key == "not_mark" and want in c.marks:
             return False
         if key == "same_discipline_as_player" and (c.discipline_id == state.player.discipline_id) != want:
+            return False
+        if key == "min_romantic" and c.romantic_axis < want:
+            return False
+        if key == "max_romantic" and c.romantic_axis > want:
             return False
         if key == "same_university_as_player" and (
             (state.player.university_id is not None and c.university_id == state.player.university_id) != want
@@ -275,6 +279,18 @@ def _conditions_hold(state: GameState, content: Content, ev: EventDef, ctx: Ctx)
             if key == "player_academic" and (state.player.position in ACADEMIC) != want:
                 return False
             if key == "player_alive" and state.player.alive != want:
+                return False
+            if key == "figure_near":  # D2: a figure within reach of the player's university this year
+                from .culture import figure_near
+
+                if not figure_near(content, want, state.date.year, state.player.university_id):
+                    return False
+            if key == "figure_alive":
+                from .culture import figure_active
+
+                if not figure_active(content, want, state.date.year):
+                    return False
+            if key == "player_discipline" and state.player.discipline_id not in want:
                 return False
             if key == "player_at_data_university" and (
                 (state.player.alive and state.player.university_id == ctx.data.get("university")) != want
@@ -456,6 +472,27 @@ def _apply(state: GameState, content: Content, e: dict[str, Any], ctx: Ctx) -> N
     if t == "vindicate":
         _vindicate(state, content, state.findings.get(ctx.roles.get(e.get("finding", "finding"), "")), e)
         return
+    if t == "patron":  # D2.4: a patron figure takes notice of the target (or the player)
+        from .culture import take_up
+
+        who = _char(state, ctx, role)
+        if who is not None:
+            take_up(state, content, who, e["figure"], float(e.get("amount", 40.0)))
+        return
+    if t == "fodder":  # D2.3: an encounter turns a mind to a program
+        from .culture import fodder
+
+        who = _char(state, ctx, role)
+        if who is not None:
+            for prog in e.get("programs", [e.get("program")]):
+                if prog in content.programs:
+                    fodder(state, content, who, prog, int(e.get("n", 2)))
+        return
+    if t == "heat":  # D1: an event warms (or cools) a current
+        cid = ctx.data.get("current") if e["current"] == "$current" else e["current"]
+        if cid in content.currents:
+            currents.add_heat(state, cid, float(e.get("amount", 10.0)))
+        return
 
     c = _char(state, ctx, role)
     if c is None:
@@ -584,6 +621,9 @@ def _apply(state: GameState, content: Content, e: dict[str, Any], ctx: Ctx) -> N
         else:
             lead = state.characters.get(c.fieldwork_leader_id or "") or c
             fieldwork.end(state, content, lead, fmt(state, content, e.get("why", ""), ctx) or None)
+    elif t == "public":  # D1.4: the educated public's view of someone, by faction
+        for fid, v in sorted(e.get("factions", {}).items()):
+            currents.add_public(content, c, fid, float(v) * currents.stature(c))
     elif t == "change_advisor":
         to = _char(state, ctx, e["to"])
         if to is not None and to.alive:
@@ -635,8 +675,12 @@ def _option_state(state: GameState, content: Content, o: EventOptionDef, c: Char
     return True, True, None
 
 
-def temperament_weight(state: GameState, content: Content, o: EventOptionDef, c: Character) -> float:
+def temperament_weight(state: GameState, content: Content, o: EventOptionDef, c: Character,
+                       ctx: Ctx | None = None) -> float:
     w = o.npc_weight
+    if o.stance:  # D1: people take the side they stand on
+        agree = sum(v * currents.position(content, c, cid) for cid, v in stance_of(o, ctx).items() if cid in content.currents)
+        w *= math.exp(1.5 * max(-2.0, min(2.0, agree)))
     for key, v in o.npc_mods.items():
         if key == "conviction":
             w *= 1.0 + v * c.conviction
@@ -674,9 +718,23 @@ def _available(state: GameState, content: Content, ev: EventDef, c: Character) -
     return out
 
 
-def _option_stress(state: GameState, content: Content, o: EventOptionDef, c: Character) -> None:
+def stance_of(o: EventOptionDef, ctx: Ctx | None) -> dict[str, float]:
+    """An option's stance, with "$current" read from the event's data (a stand on whichever current set it off)."""
+    if not o.stance:
+        return {}
+    out: dict[str, float] = {}
+    for k, v in o.stance.items():
+        cid = (ctx.data.get("current") if ctx is not None else None) if k == "$current" else k
+        if cid:
+            out[str(cid)] = out.get(str(cid), 0.0) + float(v)
+    return out
+
+
+def _option_stress(state: GameState, content: Content, o: EventOptionDef, c: Character, ctx: Ctx | None = None) -> None:
     """The felt price of an event choice (10, M9.3)."""
     from . import stress
+
+    stance = stance_of(o, ctx)
 
     if o.stress_choice:
         stress.choice(state, content, c, o.stress_choice)
@@ -684,6 +742,30 @@ def _option_stress(state: GameState, content: Content, o: EventOptionDef, c: Cha
             stress.maybe_flip(state, content, c, o.stress_choice, content.stress.defining_flip_chance)
     if o.against_ideologies:
         stress.against_conviction(state, content, c, o.against_ideologies)
+    elif stance:  # D1: against one's position on a current (where no conviction is named already)
+        for amount, why in currents.stance_stress(state, content, c, stance):
+            stress.add(state, content, c, amount, why)
+    if stance:
+        currents.take_stand(state, content, c, stance)
+
+
+def option_parts(state: GameState, content: Content, o: EventOptionDef, c: Character,
+                 ctx: Ctx | None = None) -> list[tuple[float, str]]:
+    """An option's felt price for ``c``: (amount, reason) parts (traits, convictions, positions on currents)."""
+    from . import stress
+
+    parts = stress.price_parts(content, c, o.stress_choice, o.against_ideologies)
+    stance = stance_of(o, ctx)
+    if stance and not o.against_ideologies:
+        parts += currents.stance_stress(state, content, c, stance)
+    return parts
+
+
+def price_label(parts: list[tuple[float, str]]) -> str:
+    from . import stress
+
+    total = sum(v for v, _ in parts)
+    return f" ({stress._signed(total)} stress)" if parts and round(total) != 0 else ""
 
 
 _STAT_WORDS = {"prestige": "prestige", "favor": "favor", "influence": "influence", "money": "money",
@@ -700,7 +782,7 @@ def _stress_tip(state: GameState, content: Content, o: EventOptionDef, target: C
     it moves stats, standing, friendships and students (directions only: the numbers are the game's to know)."""
     from . import stress
 
-    parts = stress.price_parts(content, target, o.stress_choice, o.against_ideologies)
+    parts = option_parts(state, content, o, target, ctx)
     others: list[str] = []
     sure: list[str] = []
     maybe: list[str] = []
@@ -773,8 +855,14 @@ def _stress_tip(state: GameState, content: Content, o: EventOptionDef, target: C
                     out.append(f"{who.name}\u2019s chances for the post {_arrow(amount, 20)}")
             elif t in ("dismiss", "leave_academia"):
                 out.append(f"{'you leave' if who is None or who.id == target.id else who.name + ' leaves'} the university")
+            elif t == "public" and who is not None:
+                for fid, v in sorted(e.get("factions", {}).items()):
+                    if v and fid in content.factions:
+                        out.append(f"{whose(who)} standing with {content.factions[fid].name.lower()} {_arrow(float(v), 15)}")
 
     walk(o.effects, False)
+    if o.stance:
+        sure += _stand_words(state, content, stance_of(o, ctx))
     lines = [stress.describe_parts(parts)] if parts else []
     lines += others
     if sure:
@@ -783,6 +871,23 @@ def _stress_tip(state: GameState, content: Content, o: EventOptionDef, target: C
         s = _sentence(maybe)
         lines.append("Perhaps: " + (s[0].lower() + s[1:] if s.split()[0] in ("Your", "You", "Friendship") else s))
     return " ".join(lines) if lines else "No effect on your stress."
+
+
+def _stand_words(state: GameState, content: Content, stance: dict[str, float]) -> list[str]:
+    """A public stand, for the tooltip: which way it goes, and the factions it pleases or offends."""
+    out = []
+    feel: dict[str, float] = {}
+    for cid, v in stance.items():
+        cd = content.currents.get(cid)
+        if cd is None or not v:
+            continue
+        out.append(f"a public stand for {(cd.poles[0] if v > 0 else cd.poles[1]).lower()}")
+        for fid, f in cd.factions.items():
+            feel[fid] = feel.get(fid, 0.0) + v * f
+    for fid, f in sorted(feel.items(), key=lambda kv: -abs(kv[1])):
+        if abs(f) >= 0.3 and fid in content.factions:
+            out.append(f"{content.factions[fid].name.lower()} {_arrow(f, 0.9)}")
+    return out
 
 
 def _group_words(content: Content, spec: dict[str, Any]) -> str:
@@ -818,18 +923,19 @@ def option_price(content: Content, o: EventOptionDef, c: Character) -> float:
     return total
 
 
-def npc_choose(state: GameState, content: Content, ev: EventDef, c: Character) -> EventOptionDef | None:
+def npc_choose(state: GameState, content: Content, ev: EventDef, c: Character,
+               ctx: Ctx | None = None) -> EventOptionDef | None:
     opts = _available(state, content, ev, c)
     if not opts:
         return None
-    weights = [temperament_weight(state, content, o, c) for o in opts]
+    weights = [temperament_weight(state, content, o, c, ctx) for o in opts]
     if sum(weights) <= 0:
         return opts[-1]
     return state.rng.weighted_choice(opts, weights)
 
 
 def _choose_and_apply(state: GameState, content: Content, ev: EventDef, ctx: Ctx, c: Character) -> None:
-    o = npc_choose(state, content, ev, c)
+    o = npc_choose(state, content, ev, c, ctx)
     if o is None:
         return
     for opt in ev.options:  # choosing an option that rests on a hidden trait reveals it
@@ -838,7 +944,7 @@ def _choose_and_apply(state: GameState, content: Content, ev: EventDef, ctx: Ctx
     # The choice is seen (10, M9.1): on the record, and evidence for the traits that favour it.
     from . import knowledge
 
-    _option_stress(state, content, o, c)
+    _option_stress(state, content, o, c, ctx)
     favoured = [k.split(":", 1)[1] for k, v in o.npc_mods.items() if k.startswith("trait:") and v >= 1.5]
     knowledge.public_act(state, c, f"{ev.title}, {state.date.year}: {fmt(state, content, o.label, ctx.with_target(c.id))}",
                          favoured)
@@ -867,9 +973,13 @@ def _eligible_now(state: GameState, ev: EventDef) -> bool:
 
 
 def try_fire(state: GameState, content: Content, ev: EventDef, preset: dict[str, str] | None = None,
-             data: dict[str, Any] | None = None) -> bool:
-    """Fire the event if its chance, roles and conditions allow. Returns whether it fired."""
-    if not state.rng.bernoulli(ev.trigger.chance):
+             data: dict[str, Any] | None = None, force: bool = False) -> bool:
+    """Fire the event if its chance, roles and conditions allow. Returns whether it fired. ``force``: no chance roll
+    (the caller has chosen it already, e.g. an encounter)."""
+    chance = 1.0 if force else ev.trigger.chance
+    if chance < 1.0 and ev.currents:  # D1.3: hot currents bring their events on
+        chance = min(1.0, chance * currents.event_weight(state, content, ev.currents))
+    if not state.rng.bernoulli(chance):
         return False
     roles = dict(preset or {})
     for name, rd in ev.roles.items():
@@ -931,7 +1041,7 @@ def fire(state: GameState, content: Content, ev: EventDef, ctx: Ctx) -> None:
         return
     if target is not None and target.id == p.id and ev.options:
         options = []
-        suggested = npc_choose_deterministic(state, content, ev, target)
+        suggested = npc_choose_deterministic(state, content, ev, target, ctx)
         for o in ev.options:
             shown, enabled, why = _option_state(state, content, o, target)
             if not shown:
@@ -939,9 +1049,7 @@ def fire(state: GameState, content: Content, ev: EventDef, ctx: Ctx) -> None:
             label = fmt(state, content, o.label, ctx)
             if "trait" in o.requires and o.requires["trait"] in target.hidden_traits:
                 label += " (you didn't know you had it in you)"
-            from . import stress
-
-            label += stress.price_label(content, target, o.stress_choice, o.against_ideologies)
+            label += price_label(option_parts(state, content, o, target, ctx))
             options.append(DecisionOption(id=o.id, label=label, enabled=enabled, locked_reason=why,
                                           tip=_stress_tip(state, content, o, target, ctx)))
         if any(o.enabled for o in options):
@@ -966,12 +1074,13 @@ def research_notice(state: GameState, text: str) -> None:
     _notice(state, text)
 
 
-def npc_choose_deterministic(state: GameState, content: Content, ev: EventDef, c: Character) -> EventOptionDef | None:
+def npc_choose_deterministic(state: GameState, content: Content, ev: EventDef, c: Character,
+                             ctx: Ctx | None = None) -> EventOptionDef | None:
     """The option this character's temperament favours most (offered to headless policies)."""
     opts = _available(state, content, ev, c)
     if not opts:
         return None
-    return max(opts, key=lambda o: temperament_weight(state, content, o, c))
+    return max(opts, key=lambda o: temperament_weight(state, content, o, c, ctx))
 
 
 @register_resolver(EVENT)
@@ -985,7 +1094,7 @@ def _resolve_event(state: GameState, content: Content, d, option_id: str) -> Non
     state.add_log(f"{ev.title}: {fmt(state, content, o.label, ctx)}.", kind="event",
                   character_ids=[d.character_id] if d.character_id else [])
     if c is not None:
-        _option_stress(state, content, o, c)
+        _option_stress(state, content, o, c, ctx)
     apply_effects(state, content, o.effects, ctx)
 
 
@@ -1006,6 +1115,7 @@ def run_events(state: GameState, content: Content) -> None:
         ev = content.events[eid]
         (by_hook.setdefault(ev.trigger.hook, []) if ev.trigger.hook else scheduled).append(ev)
 
+    by_hook.pop("encounter", None)  # D2: chosen and fired by the circles (culture.encounter)
     for h in hooks:
         for ev in by_hook.get(h.kind, []):
             if any(str(h.data.get(k)) not in want for k, want in ev.trigger.data_in.items()):

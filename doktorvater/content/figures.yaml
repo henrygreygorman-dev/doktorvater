@@ -1,0 +1,241 @@
+# Figures (12, D2.1): real people who appear as landmarks, not as simulated characters. They
+# don't age or die by the simulation, hold no chairs, and aren't in any lineage; their dates and
+# places are fixed. They act only through documented works and episodes (rule 6): encounters in
+# events.yaml (hook "encounter") rest on what happened, and never put invented words in their mouths.
+#
+# places:   where they were, by years, and the university towns from which they could be met
+#           ("near"): Weimar from Jena, Dresden from Leipzig, Düsseldorf from Bonn.
+# taste:    on the Rationalist (-1) .. Romantic (+1) axis.
+# patron:   a figure who can take up a young scholar (D2.4): the disciplines they care for, the
+#           camp they belong to (public reputation), and where they stand on currents.
+# feeds_on: programs whose work this figure's art draws on; while they are active, publishing in
+#           them raises the author's standing with these factions (D2.3: the philologists' Nibelungen).
+
+figures:
+  - id: goethe
+    name: Johann Wolfgang von Goethe
+    kind: writer
+    years: [1749, 1832]
+    places: [{from: 1810, to: 1832, place: Weimar, near: [jena, halle, leipzig]}]
+    taste: 0.2
+    currents: [romanticism]
+
+  - id: kleist
+    name: Heinrich von Kleist
+    kind: writer
+    years: [1777, 1811]
+    places: [{from: 1810, to: 1811, place: Berlin, near: [berlin]}]
+    taste: 0.8
+    currents: [romanticism, national]
+
+  - id: hoelderlin
+    name: Friedrich Hölderlin
+    kind: writer
+    years: [1770, 1843]
+    places: [{from: 1810, to: 1843, place: the tower in Tübingen, near: [tuebingen]}]
+    taste: 0.9
+    currents: [romanticism]
+
+  - id: beethoven
+    name: Ludwig van Beethoven
+    kind: composer
+    years: [1770, 1827]
+    places: [{from: 1810, to: 1827, place: Vienna, near: []}]
+    taste: 0.6
+    currents: [romanticism]
+
+  - id: mendelssohn
+    name: Felix Mendelssohn Bartholdy
+    kind: composer
+    years: [1809, 1847]
+    places:
+      - {from: 1825, to: 1835, place: Berlin, near: [berlin]}
+      - {from: 1835, to: 1847, place: Leipzig, near: [leipzig, halle]}
+    taste: 0.3
+    currents: [romanticism, emancipation]
+
+  - id: fanny_hensel
+    name: Fanny Hensel
+    kind: salonniere
+    years: [1805, 1847]
+    places: [{from: 1831, to: 1847, place: Berlin, near: [berlin]}]
+    taste: 0.3
+    currents: [romanticism]
+
+  - id: schumann
+    name: Robert and Clara Schumann
+    kind: composer
+    years: [1810, 1896]
+    places:
+      - {from: 1830, to: 1844, place: Leipzig, near: [leipzig, halle]}
+      - {from: 1850, to: 1856, place: Düsseldorf, near: [bonn]}
+    taste: 0.8
+    currents: [romanticism]
+
+  - id: brahms
+    name: Johannes Brahms
+    kind: composer
+    years: [1833, 1897]
+    places: [{from: 1853, to: 1897, place: Vienna and the concert halls of Germany, near: [leipzig, bonn, berlin]}]
+    taste: 0.1
+    currents: [romanticism, science_faith]
+
+  - id: wagner
+    name: Richard Wagner
+    kind: composer
+    years: [1813, 1883]
+    places:
+      - {from: 1843, to: 1849, place: Dresden, near: [leipzig]}
+      - {from: 1850, to: 1850, place: Weimar, near: [jena]}
+      - {from: 1872, to: 1883, place: Bayreuth, near: [wuerzburg, munich, leipzig, jena]}
+    taste: 0.9
+    currents: [romanticism, national]
+    feeds_on: {programs: [medieval_sources, comparative_philology], factions: {national: 3}, years: [1853, 1883]}
+
+  - id: heine
+    name: Heinrich Heine
+    kind: writer
+    years: [1797, 1856]
+    places: [{from: 1831, to: 1856, place: Paris, near: []}]
+    taste: 0.4
+    currents: [liberal_conservative, emancipation]
+
+  - id: w_humboldt
+    name: Wilhelm von Humboldt
+    kind: statesman
+    years: [1767, 1835]
+    places: [{from: 1810, to: 1810, place: Berlin, near: [berlin]}]
+    taste: -0.2
+    currents: [bildung]
+
+  - id: a_humboldt
+    name: Alexander von Humboldt
+    kind: patron
+    years: [1769, 1859]
+    places: [{from: 1827, to: 1859, place: Berlin, near: [berlin]}]
+    taste: -0.1
+    currents: [science_faith]
+    patron:
+      from: 1827
+      disciplines: [physics, mathematics, chemistry, physiology, history, philology]
+      faction: liberal
+      stance: {science_faith: 0.5, liberal_conservative: 0.3}
+      grant: 150
+
+  - id: altenstein
+    name: Karl vom Stein zum Altenstein
+    kind: statesman
+    years: [1770, 1840]
+    places: [{from: 1817, to: 1838, place: the Prussian ministry of culture, near: [berlin, bonn, halle, koenigsberg, breslau]}]
+    taste: -0.3
+    currents: [confession]
+    patron:
+      from: 1817
+      to: 1838
+      disciplines: [philology, history, mathematics, physics, chemistry]
+      faction: national
+      stance: {confession: 0.4}
+      grant: 120
+
+  - id: maximilian_ii
+    name: King Maximilian II of Bavaria
+    kind: patron
+    years: [1811, 1864]
+    places: [{from: 1848, to: 1864, place: Munich, near: [munich, wuerzburg]}]
+    taste: 0.0
+    currents: [national]
+    patron:
+      from: 1848
+      to: 1864
+      disciplines: [history, chemistry, physics, philology, physiology]
+      faction: conservative
+      stance: {national: -0.2}
+      grant: 200
+
+  - id: siemens
+    name: Werner von Siemens
+    kind: patron
+    years: [1816, 1892]
+    places: [{from: 1870, to: 1892, place: Berlin, near: [berlin]}]
+    taste: -0.6
+    currents: [bildung]
+    patron:
+      from: 1870
+      to: 1892
+      disciplines: [physics, physical_chemistry, chemistry]
+      faction: liberal
+      stance: {bildung: 0.6}
+      grant: 250
+
+  - id: althoff
+    name: Friedrich Althoff
+    kind: statesman
+    years: [1839, 1908]
+    places: [{from: 1882, to: 1907, place: the Prussian ministry of culture, near: [berlin, goettingen, bonn, halle, koenigsberg, breslau, marburg]}]
+    taste: -0.2
+    currents: [bildung]
+    patron:
+      from: 1882
+      to: 1907
+      disciplines: [mathematics, physics, chemistry, physiology, history, philology, physical_chemistry, psychology]
+      faction: national
+      stance: {national: 0.3}
+      grant: 150
+
+  - id: bettina
+    name: Bettina von Arnim
+    kind: salonniere
+    years: [1785, 1859]
+    places: [{from: 1838, to: 1859, place: Berlin, near: [berlin]}]
+    taste: 0.8
+    currents: [social_question, liberal_conservative]
+
+  - id: rahel
+    name: Rahel Varnhagen
+    kind: salonniere
+    years: [1771, 1833]
+    places: [{from: 1819, to: 1833, place: Berlin, near: [berlin]}]
+    taste: 0.5
+    currents: [emancipation, romanticism]
+
+  - id: friedrich_wilhelm_iv
+    name: King Friedrich Wilhelm IV of Prussia
+    kind: statesman
+    years: [1795, 1861]
+    places: [{from: 1840, to: 1858, place: Berlin, near: [berlin]}]
+    taste: 0.7
+    currents: [liberal_conservative, confession]
+
+  - id: bismarck
+    name: Otto von Bismarck
+    kind: statesman
+    years: [1815, 1898]
+    places: [{from: 1862, to: 1890, place: Berlin, near: [berlin]}]
+    taste: -0.2
+    currents: [national, liberal_conservative, confession]
+
+  - id: grimm
+    name: Jacob and Wilhelm Grimm
+    kind: writer
+    years: [1785, 1863]
+    places:
+      - {from: 1830, to: 1837, place: Göttingen, near: [goettingen]}
+      - {from: 1841, to: 1863, place: Berlin, near: [berlin]}
+    taste: 0.6
+    currents: [national, romanticism]
+
+  - id: schelling
+    name: Friedrich Wilhelm Joseph Schelling
+    kind: writer
+    years: [1775, 1854]
+    places: [{from: 1841, to: 1846, place: Berlin, near: [berlin]}]
+    taste: 0.7
+    currents: [romanticism, confession]
+
+  - id: schliemann
+    name: Heinrich Schliemann
+    kind: writer
+    years: [1822, 1890]
+    places: [{from: 1873, to: 1890, place: "Troy, Mycenae and Athens", near: []}]
+    taste: 0.6
+    currents: [romanticism]

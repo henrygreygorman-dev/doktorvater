@@ -26,6 +26,7 @@
 
 - id: goettingen_seven
   title: The Göttingen Seven
+  currents: [liberal_conservative]
   trigger: {years: [1837, 1837], terms: [vacation]}
   conditions:
     - {role: player, university: [goettingen], position: [privatdozent, extraordinarius, ordinarius]}
@@ -37,6 +38,7 @@
   npcs: {select: academic, where: {university: [goettingen], position: [extraordinarius, ordinarius]}}
   options:
     - id: sign
+      stance: {liberal_conservative: 1}
       stress_choice: take_a_stand
       against_ideologies: [conservative]
       defining: true
@@ -53,6 +55,7 @@
           then:
             - {type: dismiss, text: "{target} is dismissed from Göttingen for signing the protest."}
     - id: abstain
+      stance: {liberal_conservative: -0.3}
       stress_choice: keep_head_down
       against_ideologies: [liberal]
       defining: true
@@ -66,6 +69,7 @@
 
 - id: goettingen_seven_news
   title: The Göttingen Seven
+  currents: [liberal_conservative]
   trigger: {years: [1837, 1837], terms: [vacation]}
   target: none
   conditions:
@@ -77,6 +81,7 @@
   npcs: {select: academic, where: {university: [goettingen], position: [extraordinarius, ordinarius], same_university_as_player: false}}
   options:
     - id: sign
+      stance: {liberal_conservative: 0.7}
       label: sign
       npc_weight: 0.12
       npc_mods: {"ideology:liberal": 4, "trait:courageous": 3, conviction: 2, "trait:cautious": 0.3}
@@ -94,6 +99,7 @@
 
 - id: revolution_1848
   title: Spring 1848
+  currents: [liberal_conservative, national]
   trigger: {years: [1848, 1848], terms: [summer]}
   conditions:
     - {player_academic: true}
@@ -105,6 +111,7 @@
   npcs: {select: academic, where: {position: [privatdozent, extraordinarius, ordinarius]}}
   options:
     - id: liberal
+      stance: {liberal_conservative: 1, national: 0.5}
       stress_choice: take_a_stand
       against_ideologies: [conservative]
       label: Sign the address for a constitution, and stand for the Frankfurt Parliament
@@ -119,6 +126,7 @@
         - {type: friendship, amount: -10, with: {select: academic, where: {ideology: [conservative]}}}
         - {type: students_affinity, amount: 0, by_ideology: {liberal: 8, conservative: -6}}
     - id: loyal
+      stance: {liberal_conservative: -1}
       against_ideologies: [liberal]
       label: Sign the loyal address to the crown
       npc_weight: 0.6
@@ -139,6 +147,7 @@
 
 - id: barricades_berlin_1848
   title: The eighteenth of March
+  currents: [liberal_conservative]
   shattering: true
   trigger: {years: [1848, 1848], terms: [summer], chance: 0.35}
   roles:
@@ -153,6 +162,7 @@
 
 - id: uprisings_1849
   title: May 1849
+  currents: [liberal_conservative]
   shattering: true
   trigger: {years: [1849, 1849], terms: [summer], chance: 0.3}
   roles:
@@ -168,6 +178,7 @@
 
 - id: reaction_1849
   title: The reaction
+  currents: [liberal_conservative]
   trigger: {years: [1849, 1849], terms: [vacation]}
   target: none
   text: >
@@ -182,6 +193,7 @@
 
 - id: reaction_1849_player
   title: The reaction
+  currents: [liberal_conservative]
   trigger: {years: [1849, 1849], terms: [vacation]}
   conditions:
     - {role: player, mark: sided_liberal_1848}
@@ -190,6 +202,7 @@
     list. A recantation would settle the matter.
   options:
     - id: recant
+      stance: {liberal_conservative: -0.6}
       stress_choice: keep_head_down
       against_ideologies: [liberal]
       defining: true
@@ -199,6 +212,7 @@
         - {type: conviction, amount: -0.2}
         - {type: students_affinity, amount: 0, by_ideology: {liberal: -10}}
     - id: stand
+      stance: {liberal_conservative: 1}
       stress_choice: take_a_stand
       defining: true
       label: Stand by what you signed
@@ -215,6 +229,7 @@
 
 - id: annexation_1866
   title: Prussia annexes Hanover and Hesse
+  currents: [national]
   trigger: {years: [1866, 1866], terms: [vacation]}
   target: none
   text: >
@@ -226,6 +241,7 @@
 
 - id: annexation_1866_choice
   title: A new ministry
+  currents: [national]
   trigger: {years: [1866, 1866], terms: [vacation]}
   conditions:
     - {role: player, university: [goettingen, marburg], position: [privatdozent, extraordinarius, ordinarius]}
@@ -234,6 +250,7 @@
     ministry is sizing up its new professors; some of your colleagues still wear the Guelph colors.
   options:
     - id: welcome
+      stance: {national: 1}
       against_ideologies: [conservative]
       label: Welcome the new order and write to Berlin
       npc_mods: {"ideology:state_reformer": 3, "ideology:liberal": 2}
@@ -242,6 +259,7 @@
         - {type: influence, amount: 8}
         - {type: friendship, amount: -5, with: {select: colleague, where: {ideology: [conservative]}}}
     - id: loyal
+      stance: {national: -1}
       against_ideologies: [state_reformer]
       label: Stay loyal to the old house
       npc_mods: {"ideology:conservative": 3}
@@ -258,6 +276,7 @@
 
 - id: war_1870
   title: War with France
+  currents: [national]
   trigger: {years: [1870, 1870], terms: [summer]}
   conditions:
     - {player_academic: true}
@@ -268,6 +287,7 @@
   npcs: {select: academic, where: {position: [extraordinarius, ordinarius]}}
   options:
     - id: sign
+      stance: {national: 1}
       against_ideologies: [political_catholic]
       label: Sign the address
       npc_weight: 2
@@ -276,6 +296,7 @@
         - {type: stat, stat: respectability, amount: 1}
         - {type: influence, amount: 3}
     - id: decline
+      stance: {national: -0.6}
       stress_choice: take_a_stand
       against_ideologies: [conservative, state_reformer]
       label: Decline to sign
@@ -293,6 +314,7 @@
 
 - id: fallen_1870
   title: Gravelotte
+  currents: [national]
   shattering: true
   trigger: {years: [1870, 1870], terms: [vacation], chance: 0.5}
   roles:
@@ -308,6 +330,7 @@
 
 - id: unification_1871
   title: The German Empire
+  currents: [national]
   trigger: {years: [1871, 1871], terms: [winter]}
   target: none
   text: >
@@ -318,6 +341,7 @@
 
 - id: kulturkampf_1872
   title: The Kulturkampf
+  currents: [confession]
   trigger: {years: [1872, 1872], terms: [summer]}
   target: none
   text: >
@@ -333,6 +357,7 @@
 
 - id: kulturkampf_1872_player
   title: The Kulturkampf
+  currents: [confession]
   trigger: {years: [1872, 1872], terms: [summer]}
   conditions:
     - {role: player, religion: [catholic], polity: [prussia]}
@@ -341,6 +366,7 @@
     A declaration of loyalty to the state is going round; so is a protest.
   options:
     - id: protest
+      stance: {confession: -1}
       stress_choice: take_a_stand
       against_ideologies: [state_reformer, liberal]
       label: Sign the Catholic protest
@@ -350,6 +376,7 @@
         - {type: conviction, amount: 0.1}
         - {type: friendship, amount: 10, with: {select: academic, where: {religion: [catholic]}}}
     - id: loyal
+      stance: {confession: 1}
       against_ideologies: [political_catholic]
       label: Sign the declaration of loyalty
       npc_mods: {"ideology:state_reformer": 3, "ideology:liberal": 2}
@@ -367,6 +394,7 @@
 
 - id: antisemitism_dispute_1880
   title: The Berlin antisemitism dispute
+  currents: [emancipation]
   trigger: {years: [1880, 1880], terms: [vacation]}
   conditions:
     - {player_academic: true}
@@ -378,6 +406,7 @@
   npcs: {select: academic, where: {position: [privatdozent, extraordinarius, ordinarius, emeritus]}}
   options:
     - id: declaration
+      stance: {emancipation: 1}
       stress_choice: take_a_stand
       defining: true
       label: Sign the notables' declaration against the agitation
@@ -389,6 +418,7 @@
         - {type: friendship, amount: 15, with: {select: academic, where: {origin: [german_jewish]}}}
         - {type: friendship, amount: -10, with: {select: academic, where: {trait: antisemite}}}
     - id: treitschke
+      stance: {emancipation: -1}
       against_ideologies: [liberal]
       label: Add your name in support of Treitschke
       requires: {where: {not_origin: [german_jewish]}}
@@ -421,6 +451,7 @@
 
 - id: career_baptism
   title: Baptism
+  currents: [emancipation]
   trigger: {chance: 0.4, once: false, once_per_target: true}
   roles:
     scholar: {select: academic, where: {religion: [jewish], position: [privatdozent, extraordinarius], is_player: false}}
@@ -444,6 +475,7 @@
 
 - id: career_baptism_player
   title: A colleague's advice
+  currents: [emancipation]
   trigger: {chance: 0.08, once: false, once_per_target: true}
   conditions:
     - {role: player, religion: [jewish], has_doctorate: true}
@@ -610,6 +642,7 @@
 
 - id: mensur
   title: The corps
+  currents: [national]
   trigger: {terms: [winter, summer], chance: 0.12, once: false, once_per_target: true}
   roles:
     student: {select: player_student, where: {sex: [male], max_terms_enrolled: 6, not_origin: [german_jewish]}}
@@ -793,6 +826,7 @@
 
 - id: industrial_sponsor
   title: An offer from industry
+  currents: [bildung]
   trigger: {years: [1860, 1914], chance: 0.04, once: false, once_per_target: true}
   conditions:
     - {role: player, discipline: [chemistry], position: [extraordinarius, ordinarius]}
@@ -801,6 +835,7 @@
     of anything that might be patented.
   options:
     - id: accept
+      stance: {bildung: 0.5}
       label: Accept the firm's money
       npc_mods: {"trait:ambitious": 2}
       effects:
@@ -813,12 +848,14 @@
       effects:
         - {type: money, amount: 5000}
     - id: decline
+      stance: {bildung: -0.3}
       label: Decline
       npc_mods: {"trait:solitary": 2}
       effects: []
 
 - id: crisis_of_faith
   title: A crisis of faith
+  currents: [science_faith]
   trigger: {chance: 0.015, once: false, once_per_target: true}
   conditions:
     - {role: player, background: [pastors_son], min_age: 20, max_age: 50}
@@ -827,6 +864,7 @@
     one way or the other.
   options:
     - id: hold
+      stance: {science_faith: -0.5}
       label: Hold to the faith
       npc_mods: {"ideology:conservative": 2, conviction: 1}
       effects:
@@ -834,6 +872,7 @@
         - {type: conviction, amount: 0.2}
         - {type: stat, stat: respectability, amount: 1}
     - id: let_go
+      stance: {science_faith: 0.5}
       label: Let it go
       npc_mods: {"ideology:liberal": 2}
       effects:
@@ -1204,3 +1243,816 @@
   effects:
     - {type: fieldwork_progress, share: -0.05}
     - {type: end_fieldwork, why: "war between Greece and the Ottoman Empire"}
+
+# --- D1: currents ---------------------------------------------------------------------------------
+
+- id: public_declaration
+  title: A public declaration
+  trigger: {hook: hot_current, once: false, cooldown_years: 2}
+  conditions:
+    - {player_academic: true}
+  text: >
+    {current_name}: it is the talk of every university this year. Colleagues are collecting
+    signatures for a declaration in the newspapers, for {pole_a}; others are drafting a reply,
+    for {pole_b}. Both sides would like your name.
+  npcs: {select: colleague}
+  options:
+    - id: for_first
+      label: Sign the declaration, for {pole_a}
+      stance: {$current: 1}
+      npc_weight: 0.25
+      npc_mods: {"trait:courageous": 2, "trait:cautious": 0.4}
+      effects:
+        - {type: heat, current: $current, amount: 2}
+    - id: for_second
+      label: Sign the reply, for {pole_b}
+      stance: {$current: -1}
+      npc_weight: 0.25
+      npc_mods: {"trait:courageous": 2, "trait:cautious": 0.4}
+      effects:
+        - {type: heat, current: $current, amount: 2}
+    - id: neither
+      label: Keep your name out of the newspapers
+      stress_choice: keep_head_down
+      npc_weight: 1
+
+# --- D2: encounters -------------------------------------------------------------------------------
+# Fired by the circles (engine/systems/culture.py): one documented episode within reach, chosen by
+# weight (chance). data_in.circle: which circles can lead to it. figure_near: the figure is within
+# reach of the player's university that year. Real people act through what they did and made; the
+# game gives them no invented words (12, rule 6).
+
+- id: enc_goethe_colours
+  title: Goethe's colours
+  trigger: {hook: encounter, years: [1810, 1831], chance: 1.0, once_per_target: true, data_in: {circle: [salon, musikverein, learned_society]}}
+  currents: [romanticism]
+  conditions:
+    - {figure_near: goethe}
+  text: >
+    Goethe's Theory of Colours (1810) sets itself against Newton, and the physicists have mostly
+    let it pass in silence. A circle in Weimar is repeating his experiments with prisms and coloured
+    shadows, and you are invited to look for yourself.
+  options:
+    - id: observe
+      label: Go, and take his observations of coloured shadows seriously as facts about the eye
+      stance: {romanticism: 0.4}
+      effects:
+        - {type: stat, stat: inspiration, amount: 0.4}
+        - {type: fodder, programs: [sense_physiology, perception], n: 2}
+        - {type: friendship, amount: 6, with: {select: academic, where: {min_romantic: 0.3}}}
+    - id: newton
+      label: Go, and say plainly that Newton was right
+      stance: {romanticism: -0.6}
+      effects:
+        - {type: public, factions: {national: -3}}
+        - {type: friendship, amount: 5, with: {select: academic, where: {max_romantic: -0.3}}}
+    - id: stay
+      label: Stay with your work
+      effects: []
+
+- id: enc_kleist_abendblaetter
+  title: An evening newspaper
+  trigger: {hook: encounter, years: [1810, 1811], chance: 1.0, once_per_target: true, data_in: {circle: [salon, stammtisch]}}
+  currents: [national, romanticism]
+  conditions:
+    - {figure_near: kleist}
+  text: >
+    Heinrich von Kleist is putting out the Berliner Abendblätter, a daily sheet of police reports,
+    anecdotes and short pieces that the censors watch closely. A friend in the salon says the paper
+    would print a short note on a scientific matter, unsigned.
+  options:
+    - id: write
+      label: Send a short unsigned note
+      stance: {national: 0.3}
+      effects:
+        - {type: stat, stat: inspiration, amount: 0.3}
+        - {type: public, factions: {national: 4}}
+    - id: decline
+      label: Leave the newspapers to writers
+      effects: []
+
+- id: enc_hoelderlin_tower
+  title: The tower by the Neckar
+  trigger: {hook: encounter, years: [1810, 1842], chance: 1.0, once_per_target: true, data_in: {circle: [salon, musikverein, stammtisch, corporation]}}
+  currents: [romanticism]
+  conditions:
+    - {figure_near: hoelderlin}
+  text: >
+    Friedrich Hölderlin has lived for years in the carpenter Zimmer's house by the Neckar, in the
+    tower room. Students visit; he receives some of them, plays the piano, and writes short poems on
+    request, which he signs with other names. Uhland and Schwab are gathering his poems for an edition.
+  options:
+    - id: visit
+      label: Visit, quietly, with a student
+      stance: {romanticism: 0.4}
+      effects:
+        - {type: stat, stat: inspiration, amount: 0.5}
+        - {type: students_affinity, amount: 4}
+    - id: subscribe
+      label: Subscribe to the edition of his poems
+      effects:
+        - {type: money, amount: -20}
+        - {type: public, factions: {national: 2, liberal: 2}}
+    - id: leave
+      label: Leave him in peace
+      effects: []
+
+- id: enc_w_humboldt_ideal
+  title: The new university
+  trigger: {hook: encounter, years: [1810, 1810], chance: 1.0, once_per_target: true, data_in: {circle: [salon, academy, stammtisch]}}
+  currents: [bildung]
+  conditions:
+    - {figure_near: w_humboldt}
+  text: >
+    Wilhelm von Humboldt has left the ministry before the university he planned has opened. His
+    memorandum on higher scientific institutions is passed from hand to hand: teaching and research
+    together, solitude and freedom, science as something never finished.
+  options:
+    - id: embrace
+      label: Make his ideal your own, and say so
+      stance: {bildung: -0.5}
+      effects:
+        - {type: stat, stat: inspiration, amount: 0.3}
+        - {type: public, factions: {liberal: 3}}
+    - id: practical
+      label: Admire it, and keep your lectures practical
+      stance: {bildung: 0.3}
+      effects:
+        - {type: favor, amount: 1}
+
+- id: enc_ninth_symphony
+  title: The Ninth Symphony
+  trigger: {hook: encounter, years: [1826, 1827], chance: 1.0, once_per_target: true, data_in: {circle: [musikverein, salon]}}
+  currents: [romanticism]
+  text: >
+    Beethoven's last symphony, first heard in Vienna in 1824, with a chorus setting Schiller, is
+    being given in the German concert halls. Half the subscribers think it a masterpiece and half
+    think the deaf old man has lost his way.
+  options:
+    - id: go
+      label: Go, and sit through all of it
+      stance: {romanticism: 0.4}
+      effects:
+        - {type: stat, stat: inspiration, amount: 0.5}
+        - {type: friendship, amount: 5, with: {select: colleague, where: {min_romantic: 0.2}}}
+    - id: skip
+      label: Stay at your desk
+      effects: []
+
+- id: enc_matthew_passion
+  title: The St Matthew Passion
+  trigger: {hook: encounter, years: [1829, 1829], chance: 3.0, once_per_target: true, data_in: {circle: [musikverein, salon, academy]}}
+  currents: [romanticism, emancipation]
+  conditions:
+    - {figure_near: mendelssohn}
+  text: >
+    On the eleventh of March young Felix Mendelssohn conducts Bach's St Matthew Passion at the
+    Singakademie, its first performance in a hundred years. The hall is full: the court, the
+    university, Hegel and Schleiermacher among the audience.
+  options:
+    - id: attend
+      label: Attend
+      stance: {romanticism: 0.3}
+      effects:
+        - {type: stat, stat: inspiration, amount: 0.6}
+        - {type: friendship, amount: 6, with: {select: colleague}}
+        - {type: public, factions: {national: 2, liberal: 2}}
+    - id: students
+      label: Find tickets for your students too
+      effects:
+        - {type: money, amount: -30}
+        - {type: students_affinity, amount: 6}
+    - id: skip
+      label: Let the others go
+      effects: []
+
+- id: enc_hensel_sundays
+  title: Sunday music at Leipziger Straße
+  trigger: {hook: encounter, years: [1831, 1846], chance: 2.0, once_per_target: true, data_in: {circle: [salon, musikverein]}}
+  currents: [emancipation, romanticism]
+  conditions:
+    - {figure_near: fanny_hensel}
+  text: >
+    Fanny Hensel's Sunday concerts in the garden room of the Mendelssohn house are the best music in
+    Berlin, and the guests are the best company: musicians, painters, scholars. The mathematician
+    Dirichlet, married into the family, lives in the house.
+  options:
+    - id: attend
+      label: Go when you are invited
+      stance: {emancipation: 0.3}
+      effects:
+        - {type: stat, stat: charm, amount: 0.3}
+        - {type: stat, stat: inspiration, amount: 0.3}
+        - {type: friendship, amount: 8, with: {select: academic, where: {university: [berlin], ideology: [liberal]}}}
+    - id: student
+      label: Bring a promising student along
+      effects:
+        - {type: students_affinity, amount: 5}
+        - {type: stat, stat: charm, amount: 0.2}
+    - id: decline
+      label: "Decline: Sundays are for work"
+      effects: []
+
+- id: enc_humboldt_kosmos
+  title: The Kosmos lectures
+  trigger: {hook: encounter, years: [1827, 1828], chance: 3.0, once_per_target: true, data_in: {circle: [salon, academy, learned_society, stammtisch]}}
+  currents: [science_faith]
+  conditions:
+    - {figure_near: a_humboldt}
+  text: >
+    Alexander von Humboldt, back from Paris, is lecturing on the physical description of the world:
+    at the university, and again free of charge at the Singakademie, to an audience of artisans,
+    officers, ladies and the king. Everyone goes.
+  options:
+    - id: attend
+      label: Attend, and introduce yourself afterwards
+      stance: {science_faith: 0.3}
+      effects:
+        - {type: stat, stat: breadth, amount: 0.4}
+        - {type: stat, stat: inspiration, amount: 0.3}
+        - type: chance
+          p: 0.5
+          then:
+            - {type: patron, figure: a_humboldt, amount: 35}
+    - id: listen
+      label: Attend, and keep to the back
+      effects:
+        - {type: stat, stat: breadth, amount: 0.4}
+
+- id: enc_naturforscher_1828
+  title: The naturalists meet in Berlin
+  trigger: {hook: encounter, years: [1828, 1828], chance: 3.0, once_per_target: true, data_in: {circle: [naturforscher]}}
+  currents: [science_faith, national]
+  conditions:
+    - {figure_alive: a_humboldt}
+  text: >
+    The naturalists' meeting is in Berlin this year, with Alexander von Humboldt presiding. Six
+    hundred come; Humboldt has the king's support and his own house open. The great Gauss has come
+    from Göttingen and is staying with him.
+  options:
+    - id: present
+      label: Read a paper in your section
+      effects:
+        - {type: prestige, amount: 3}
+        - {type: friendship, amount: 6, with: {select: academic, where: {same_discipline_as_player: true}}}
+        - type: check
+          stat: inspiration
+          difficulty: 12
+          then:
+            - {type: patron, figure: a_humboldt, amount: 35}
+    - id: listen
+      label: Listen, and talk in the corridors
+      effects:
+        - {type: friendship, amount: 8, with: {select: academic, where: {same_discipline_as_player: true}}}
+
+- id: enc_magnetic_union
+  title: The Magnetic Union
+  trigger: {hook: encounter, years: [1834, 1841], chance: 2.0, once_per_target: true, data_in: {circle: [naturforscher, academy, salon]}}
+  currents: [national]
+  conditions:
+    - {player_discipline: [physics, mathematics]}
+    - {figure_alive: a_humboldt}
+  text: >
+    From Göttingen, a network of observers is reading their magnetometers at the same agreed minutes
+    on fixed term days, from Dublin to St Petersburg, with Alexander von Humboldt's support. They are
+    looking for more stations.
+  options:
+    - id: join
+      label: Join the term-day observations
+      effects:
+        - {type: demand_months, pool: correspond, months: 0.25, terms: 3, reason: "the Magnetic Union's term days"}
+        - {type: fodder, programs: [electromagnetism, celestial_mechanics], n: 2}
+        - {type: patron, figure: a_humboldt, amount: 25}
+    - id: decline
+      label: "Decline: your instruments are needed elsewhere"
+      effects: []
+
+- id: enc_rahel_salon
+  title: Rahel's attic
+  trigger: {hook: encounter, years: [1819, 1832], chance: 2.0, once_per_target: true, data_in: {circle: [salon]}}
+  currents: [emancipation, romanticism]
+  conditions:
+    - {figure_near: rahel}
+  text: >
+    Rahel Varnhagen's evenings are where Berlin talks: Heine read his first poems here, and Ranke and
+    Hegel come. She asks the newcomer what they are working on, and listens to the answer.
+  options:
+    - id: talk
+      label: Tell her, plainly
+      stance: {emancipation: 0.3}
+      effects:
+        - {type: stat, stat: charm, amount: 0.4}
+        - {type: friendship, amount: 8, with: {select: academic, where: {university: [berlin], min_romantic: 0.0}}}
+        - {type: public, factions: {liberal: 3}}
+    - id: listen
+      label: Mostly listen
+      effects:
+        - {type: stat, stat: breadth, amount: 0.3}
+
+- id: enc_heine_letter
+  title: A letter from Paris
+  trigger: {hook: encounter, years: [1832, 1855], chance: 0.6, once_per_target: true, data_in: {circle: [salon]}}
+  currents: [liberal_conservative, emancipation]
+  conditions:
+    - {figure_alive: heine}
+  text: >
+    A friend from the salon has had a letter from Heinrich Heine in Paris, whose writings the
+    Bundestag banned in 1835 along with the rest of Young Germany. The friend asks whether you would
+    let your name stand among those who receive his books.
+  options:
+    - id: agree
+      label: Let your name stand
+      stance: {liberal_conservative: 0.6, emancipation: 0.4}
+      effects:
+        - {type: stat, stat: inspiration, amount: 0.3}
+    - id: refuse
+      label: Better not
+      stance: {liberal_conservative: -0.2}
+      effects: []
+
+- id: enc_schumann_journal
+  title: The musical press
+  trigger: {hook: encounter, years: [1834, 1844], chance: 1.0, once_per_target: true, data_in: {circle: [musikverein, salon]}}
+  currents: [romanticism]
+  conditions:
+    - {figure_near: schumann}
+  text: >
+    Robert Schumann's Neue Zeitschrift für Musik takes the side of the new music against the
+    fashionable virtuosi. Clara Wieck, who plays the new music better than anyone, gives a concert in
+    the Gewandhaus; her father is fighting her marriage to Schumann in the courts.
+  options:
+    - id: concert
+      label: Go to her concert
+      stance: {romanticism: 0.4}
+      effects:
+        - {type: stat, stat: inspiration, amount: 0.5}
+    - id: skip
+      label: Stay home
+      effects: []
+
+- id: enc_gewandhaus_schubert
+  title: A symphony from a drawer
+  trigger: {hook: encounter, years: [1839, 1839], chance: 2.0, once_per_target: true, data_in: {circle: [musikverein]}}
+  currents: [romanticism]
+  conditions:
+    - {figure_near: mendelssohn}
+  text: >
+    Schumann found an unknown symphony of Schubert's among his brother's papers in Vienna, and
+    Mendelssohn gives it its first performance at the Gewandhaus, eleven years after Schubert's death.
+  options:
+    - id: go
+      label: Go
+      effects:
+        - {type: stat, stat: inspiration, amount: 0.5}
+        - {type: friendship, amount: 5, with: {select: colleague}}
+    - id: skip
+      label: Miss it
+      effects: []
+
+- id: enc_bettina_king
+  title: This book belongs to the king
+  trigger: {hook: encounter, years: [1840, 1847], chance: 1.5, once_per_target: true, data_in: {circle: [salon]}}
+  currents: [social_question, liberal_conservative]
+  conditions:
+    - {figure_near: bettina}
+  text: >
+    Bettina von Arnim, who wrote to the new king for the brothers Grimm after Göttingen, has written a
+    book addressed to him about the poor of the Vogtland quarter outside the city gate, with figures
+    on what families live on. Her circle is collecting more such figures.
+  options:
+    - id: help
+      label: Help with the figures
+      stance: {social_question: 0.6}
+      effects:
+        - {type: stat, stat: inspiration, amount: 0.3}
+        - {type: demand_months, pool: cultivate, months: 0.25, terms: 2, reason: "Bettina's figures on the poor"}
+    - id: admire
+      label: Admire it from a distance
+      effects: []
+
+- id: enc_schelling_berlin
+  title: Schelling in Berlin
+  trigger: {hook: encounter, years: [1841, 1842], chance: 2.0, once_per_target: true, data_in: {circle: [salon, academy, stammtisch]}}
+  currents: [romanticism, confession]
+  conditions:
+    - {figure_near: schelling}
+  text: >
+    The king has called the old Schelling to Berlin to drive out what he calls the dragon seed of
+    Hegelian pantheism. The first lecture is crowded beyond the doors: students, officers, foreign
+    visitors, young Hegelians come to mock.
+  options:
+    - id: attend
+      label: Go and hear for yourself
+      stance: {romanticism: 0.3, confession: -0.3}
+      effects:
+        - {type: stat, stat: breadth, amount: 0.3}
+    - id: stay
+      label: Stay away from the crowd
+      effects: []
+
+- id: enc_dresden_1849
+  title: Dresden, May 1849
+  trigger: {hook: encounter, years: [1849, 1849], chance: 2.0, once_per_target: true, data_in: {circle: [musikverein, salon, stammtisch, corporation]}}
+  currents: [liberal_conservative, national]
+  conditions:
+    - {figure_near: wagner}
+  text: >
+    In Dresden the king has refused the Imperial Constitution and fled; there are barricades, and
+    Prussian troops are on their way. The Kapellmeister Wagner has been seen among the insurgents.
+    Friends in Leipzig are collecting money for those who must flee.
+  options:
+    - id: give
+      label: Give money for those who must flee
+      stance: {liberal_conservative: 0.8}
+      effects:
+        - {type: money, amount: -40}
+    - id: keep
+      label: Keep out of it
+      stance: {liberal_conservative: -0.2}
+      effects: []
+
+- id: enc_lohengrin_weimar
+  title: Lohengrin at Weimar
+  trigger: {hook: encounter, years: [1850, 1850], chance: 2.0, once_per_target: true, data_in: {circle: [musikverein, salon]}}
+  currents: [romanticism, national]
+  conditions:
+    - {figure_near: wagner}
+  text: >
+    Liszt gives the first performance of Wagner's Lohengrin at Weimar, on Goethe's birthday, while its
+    composer is a fugitive in Switzerland. The story is from the medieval epics the philologists edit.
+  options:
+    - id: go
+      label: Make the journey
+      stance: {romanticism: 0.5}
+      effects:
+        - {type: money, amount: -25}
+        - {type: stat, stat: inspiration, amount: 0.5}
+        - {type: fodder, programs: [medieval_sources], n: 1}
+    - id: skip
+      label: Read the reviews
+      effects: []
+
+- id: enc_schumann_benefit
+  title: A benefit concert
+  trigger: {hook: encounter, years: [1854, 1856], chance: 1.5, once_per_target: true, data_in: {circle: [musikverein, salon]}}
+  currents: [romanticism]
+  conditions:
+    - {figure_near: schumann}
+  text: >
+    Robert Schumann has been in the asylum at Endenich, near Bonn, since the spring of 1854. Clara
+    Schumann tours to keep their seven children; young Brahms helps the household. Bonn's music
+    society arranges a concert for the family.
+  options:
+    - id: subscribe
+      label: Take tickets, and bring colleagues
+      effects:
+        - {type: money, amount: -20}
+        - {type: friendship, amount: 5, with: {select: colleague}}
+    - id: send
+      label: Send a contribution quietly
+      effects:
+        - {type: money, amount: -15}
+
+- id: enc_grimm_dictionary
+  title: The Dictionary
+  trigger: {hook: encounter, years: [1854, 1862], chance: 2.0, once_per_target: true, data_in: {circle: [philologenversammlung, salon, academy]}}
+  currents: [national]
+  conditions:
+    - {player_discipline: [philology, history]}
+    - {figure_alive: grimm}
+  text: >
+    The first volume of the brothers Grimm's German Dictionary has appeared, A to Biermolke. They ask
+    scholars everywhere to send in slips: words, with their sources and dates.
+  options:
+    - id: slips
+      label: Send slips from your own reading
+      stance: {national: 0.4}
+      effects:
+        - {type: demand_months, pool: correspond, months: 0.25, terms: 2, reason: "slips for the Grimms' Dictionary"}
+        - {type: fodder, programs: [comparative_philology, medieval_sources], n: 2}
+        - {type: public, factions: {national: 4}}
+    - id: subscribe
+      label: Subscribe, and leave the slips to others
+      effects:
+        - {type: money, amount: -15}
+
+- id: enc_blood_and_iron
+  title: Blood and iron
+  trigger: {hook: encounter, years: [1862, 1863], chance: 2.0, once_per_target: true, data_in: {circle: [salon, stammtisch, academy, corporation]}}
+  currents: [liberal_conservative, national]
+  conditions:
+    - {figure_near: bismarck}
+  text: >
+    The new minister-president told the budget committee that the great questions of the day will be
+    decided not by speeches and majority resolutions but by iron and blood. The Progressive deputies
+    are collecting signatures from professors for an address in defence of the constitution.
+  options:
+    - id: sign
+      label: Sign the address
+      stance: {liberal_conservative: 1.0}
+      effects:
+        - {type: heat, current: liberal_conservative, amount: 2}
+    - id: refuse
+      label: "Refuse: the army needs its money"
+      stance: {liberal_conservative: -0.6, national: 0.5}
+      effects: []
+    - id: quiet
+      label: Say nothing
+      stress_choice: keep_head_down
+      effects: []
+
+- id: enc_german_requiem
+  title: A German Requiem
+  trigger: {hook: encounter, years: [1868, 1870], chance: 1.5, once_per_target: true, data_in: {circle: [musikverein]}}
+  currents: [science_faith, romanticism]
+  conditions:
+    - {figure_alive: brahms}
+  text: >
+    Brahms's German Requiem, first given complete in Bremen and then in Leipzig, sets words from
+    Luther's Bible for the living rather than the Latin mass for the dead, and leaves Christ's name
+    out. The clergy are divided over it; the concert halls are full.
+  options:
+    - id: go
+      label: Go
+      effects:
+        - {type: stat, stat: inspiration, amount: 0.5}
+        - {type: friendship, amount: 4, with: {select: colleague}}
+    - id: skip
+      label: Miss it
+      effects: []
+
+- id: enc_bayreuth_1876
+  title: Bayreuth
+  trigger: {hook: encounter, years: [1876, 1876], chance: 2.0, once_per_target: true, data_in: {circle: [musikverein, salon, academy]}}
+  currents: [romanticism, national]
+  conditions:
+    - {figure_alive: wagner}
+  text: >
+    The festival theatre at Bayreuth opens with the whole Ring of the Nibelung over four evenings.
+    The Kaiser comes, and half the musicians of Europe. The epics the philologists have edited for
+    fifty years are on every reviewer's lips.
+  options:
+    - id: go
+      label: Make the journey
+      stance: {romanticism: 0.6, national: 0.3}
+      effects:
+        - {type: money, amount: -80}
+        - {type: stat, stat: inspiration, amount: 0.6}
+        - {type: public, factions: {national: 4}}
+        - {type: fodder, programs: [medieval_sources, comparative_philology], n: 1}
+    - id: skip
+      label: Stay away
+      stance: {romanticism: -0.3}
+      effects: []
+
+- id: enc_schliemann_troy
+  title: Schliemann's Troy
+  trigger: {hook: encounter, years: [1873, 1889], chance: 1.5, once_per_target: true, data_in: {circle: [philologenversammlung, salon, academy]}}
+  currents: [romanticism]
+  conditions:
+    - {player_discipline: [philology, history]}
+    - {figure_alive: schliemann}
+  text: >
+    Heinrich Schliemann, a merchant who taught himself Greek, says he has found Homer's Troy at
+    Hisarlik, and Priam's treasure with it. The professors of classics mostly call him a dilettante;
+    Virchow has gone to dig with him.
+  options:
+    - id: take_seriously
+      label: Take the finds seriously, whatever you think of the man
+      effects:
+        - {type: fodder, programs: [classical_archaeology], n: 2}
+        - {type: public, factions: {national: 2, liberal: 2}}
+    - id: dismiss
+      label: Side with the professors
+      effects:
+        - {type: friendship, amount: 4, with: {select: academic, where: {discipline: [philology]}}}
+
+# Encounters that reach every university town: festivals, books everyone read, the learned meetings.
+
+- id: enc_wartburg_1817
+  title: The Wartburg festival
+  trigger: {hook: encounter, years: [1817, 1817], chance: 2.0, once_per_target: true, data_in: {circle: [corporation, stammtisch]}}
+  currents: [national, liberal_conservative]
+  text: >
+    For the three hundredth year of the Reformation and the fourth since Leipzig, the student
+    associations meet at the Wartburg in October: speeches for a united Germany, black, red and gold,
+    and at night a fire on which some burn books they call reactionary. The students of your town ask
+    whether you will stand by them when the governments ask questions.
+  options:
+    - id: stand_by
+      label: Stand by the students
+      stance: {national: 0.6, liberal_conservative: 0.6}
+      effects:
+        - {type: students_affinity, amount: 6}
+    - id: books
+      label: Say that burning books is no way to argue
+      stance: {liberal_conservative: -0.3}
+      effects:
+        - {type: favor, amount: 1}
+    - id: quiet
+      label: Say nothing
+      stress_choice: keep_head_down
+      effects: []
+
+- id: enc_hambach_1832
+  title: The Hambach festival
+  trigger: {hook: encounter, years: [1832, 1832], chance: 2.0, once_per_target: true, data_in: {circle: [stammtisch, corporation, salon]}}
+  currents: [liberal_conservative, national]
+  text: >
+    Some twenty or thirty thousand people have gone up to the castle ruin at Hambach in the Palatinate
+    for a festival of free speech and German unity. The Bundestag answers with new bans on
+    associations and meetings. At your table the talk is of nothing else.
+  options:
+    - id: toast
+      label: Raise a glass to Hambach
+      stance: {liberal_conservative: 0.8, national: 0.4}
+      effects: []
+    - id: order
+      label: Say that order comes first
+      stance: {liberal_conservative: -0.6}
+      effects:
+        - {type: favor, amount: 1}
+    - id: quiet
+      label: Change the subject
+      stress_choice: keep_head_down
+      effects: []
+
+- id: enc_strauss_life_of_jesus
+  title: The Life of Jesus
+  trigger: {hook: encounter, years: [1835, 1840], chance: 1.5, once_per_target: true, data_in: {circle: [salon, stammtisch, academy, learned_society]}}
+  currents: [confession, science_faith]
+  text: >
+    David Friedrich Strauss's Life of Jesus treats the gospels as myth, with the methods of the
+    philologists and historians. Strauss has lost his post at the Tübingen seminary over it, and the
+    whole educated public is reading and arguing.
+  options:
+    - id: method
+      label: Defend the method, whatever one thinks of the conclusions
+      stance: {science_faith: 0.6, confession: -0.3}
+      effects:
+        - {type: stat, stat: breadth, amount: 0.3}
+    - id: faith
+      label: Side with the theologians
+      stance: {science_faith: -0.6}
+      effects:
+        - {type: favor, amount: 1}
+    - id: unread
+      label: Leave it unread
+      effects: []
+
+- id: enc_cologne_cathedral
+  title: The cathedral at Cologne
+  trigger: {hook: encounter, years: [1842, 1848], chance: 1.5, once_per_target: true, data_in: {circle: [salon, stammtisch, academy, musikverein]}}
+  currents: [national, confession]
+  text: >
+    The king has laid a new foundation stone at Cologne: the cathedral, unfinished since the Middle
+    Ages, is to be completed from the medieval plans, Catholic and Protestant together, as a monument
+    of the nation. Societies everywhere collect subscriptions.
+  options:
+    - id: subscribe
+      label: Subscribe, and say why
+      stance: {national: 0.5}
+      effects:
+        - {type: money, amount: -25}
+        - {type: public, factions: {catholic: 2, national: 3}}
+    - id: decline
+      label: Decline
+      effects: []
+
+- id: enc_liszt_tour
+  title: Liszt plays
+  trigger: {hook: encounter, years: [1840, 1847], chance: 1.0, once_per_target: true, data_in: {circle: [musikverein, salon]}}
+  currents: [romanticism]
+  text: >
+    Franz Liszt is touring the German cities, and the halls are in uproar; Heine calls it Lisztomania.
+    He plays from memory, and gives the takings of many concerts to good causes: the Beethoven
+    monument at Bonn, the victims of the Hamburg fire.
+  options:
+    - id: go
+      label: Go, and bring a student
+      stance: {romanticism: 0.4}
+      effects:
+        - {type: money, amount: -10}
+        - {type: stat, stat: inspiration, amount: 0.4}
+        - {type: students_affinity, amount: 3}
+    - id: skip
+      label: Stay home
+      stance: {romanticism: -0.2}
+      effects: []
+
+- id: enc_kosmos_book
+  title: The first volume of Kosmos
+  trigger: {hook: encounter, years: [1845, 1848], chance: 1.5, once_per_target: true, data_in: {circle: [salon, learned_society, academy, stammtisch]}}
+  currents: [science_faith]
+  conditions:
+    - {figure_alive: a_humboldt}
+  text: >
+    The first volume of Alexander von Humboldt's Kosmos is sold out within weeks: the whole physical
+    world in one connected picture, from the nebulae to the mosses. Your circle is reading it chapter
+    by chapter.
+  options:
+    - id: read
+      label: Read it with them
+      stance: {science_faith: 0.3}
+      effects:
+        - {type: stat, stat: breadth, amount: 0.4}
+        - {type: friendship, amount: 4, with: {select: colleague}}
+    - id: write
+      label: Write to Humboldt about a point in your own field
+      effects:
+        - {type: demand_months, pool: correspond, months: 0.25, terms: 1, reason: "a letter to Humboldt"}
+        - type: chance
+          p: 0.3
+          then:
+            - {type: patron, figure: a_humboldt, amount: 30}
+
+- id: enc_germanisten_1846
+  title: The Germanists at Frankfurt
+  trigger: {hook: encounter, years: [1846, 1847], chance: 2.5, once_per_target: true, data_in: {circle: [philologenversammlung, academy, learned_society]}}
+  currents: [national]
+  conditions:
+    - {player_discipline: [philology, history]}
+    - {figure_alive: grimm}
+  text: >
+    Jacob Grimm presides over the first assembly of the Germanists in the Römer at Frankfurt:
+    philologists, historians and jurists of the German past. Schleswig-Holstein and the nation are
+    in every speech; some of those present will sit in the Paulskirche two years later.
+  options:
+    - id: speak
+      label: Speak in the section on sources
+      stance: {national: 0.5}
+      effects:
+        - {type: prestige, amount: 2}
+        - {type: friendship, amount: 6, with: {select: academic, where: {same_discipline_as_player: true}}}
+        - {type: fodder, programs: [medieval_sources, comparative_philology], n: 1}
+    - id: listen
+      label: Listen and meet people
+      effects:
+        - {type: friendship, amount: 8, with: {select: academic, where: {same_discipline_as_player: true}}}
+
+- id: enc_materialism_1854
+  title: Charcoal-burner's faith
+  trigger: {hook: encounter, years: [1854, 1856], chance: 2.5, once_per_target: true, data_in: {circle: [naturforscher, academy, stammtisch]}}
+  currents: [science_faith]
+  text: >
+    At the naturalists' meeting in Göttingen the physiologist Rudolf Wagner spoke for the soul and
+    against the materialists, and Carl Vogt has answered with a pamphlet calling it charcoal-burner's
+    faith. Every scientist is asked which side they are on.
+  options:
+    - id: matter
+      label: Side with the materialists
+      stance: {science_faith: 0.8}
+      effects:
+        - {type: heat, current: science_faith, amount: 1}
+    - id: soul
+      label: Side with Wagner
+      stance: {science_faith: -0.6}
+      effects: []
+    - id: method
+      label: Say that the question is not one for natural science
+      effects:
+        - {type: stat, stat: breadth, amount: 0.2}
+
+- id: enc_schiller_1859
+  title: The Schiller centenary
+  trigger: {hook: encounter, years: [1859, 1859], chance: 3.0, once_per_target: true, data_in: {circle: [salon, musikverein, stammtisch, corporation, academy]}}
+  currents: [national, liberal_conservative]
+  text: >
+    The hundredth birthday of Schiller, in November, is kept in every German town at once:
+    processions, torchlight, speeches, concerts, the Song of the Bell. Your university is asked for a
+    speaker.
+  options:
+    - id: speak
+      label: Give the speech
+      stance: {national: 0.6, liberal_conservative: 0.3}
+      effects:
+        - {type: demand_months, pool: cultivate, months: 0.25, terms: 1, reason: "the Schiller speech"}
+        - {type: prestige, amount: 2}
+        - {type: stat, stat: charm, amount: 0.3}
+    - id: attend
+      label: March with the procession
+      effects:
+        - {type: friendship, amount: 4, with: {select: colleague}}
+
+- id: enc_haeckel_stettin_1863
+  title: Darwin at Stettin
+  trigger: {hook: encounter, years: [1863, 1864], chance: 2.5, once_per_target: true, data_in: {circle: [naturforscher, academy, salon]}}
+  currents: [science_faith]
+  text: >
+    Darwin's Origin of Species has been in German since 1860, in Bronn's translation. At the
+    naturalists' meeting in Stettin the young zoologist Ernst Haeckel opens the proceedings with a
+    lecture for Darwin's theory, and the meeting argues for days.
+  options:
+    - id: for
+      label: Say publicly that Darwin is right
+      stance: {science_faith: 0.8}
+      effects:
+        - {type: stat, stat: inspiration, amount: 0.3}
+    - id: wait
+      label: Say the evidence will decide
+      effects:
+        - {type: stat, stat: rigor, amount: 0.1}
+    - id: against
+      label: Speak against it
+      stance: {science_faith: -0.6}
+      effects: []

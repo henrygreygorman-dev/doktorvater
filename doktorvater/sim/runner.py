@@ -103,6 +103,15 @@ class GameSummary:
     terms_no_heir: int = 0  # no living descendant eligible as heir (lost students don't count)
     squeeze_share: float = 0.0  # share of terms with two or more of those at once
     appointment_prompts: int = 0  # 10, Phase 0.1: lobbying decisions the player was asked
+    decisions_median: float = 0.0  # D1.5: real choices per term played (shattering screens and notices aside)
+    decisions_p90: float = 0.0
+    decision_kinds: str = ""  # e.g. "event:120 appointment:40"
+    # D1/D2 (12)
+    eminent_with_standing: float = 0.0  # living professors of prestige 150+: share with clear standing (|10|+) with 2+ factions
+    public_declarations: int = 0  # times a public declaration was put about (hot currents)
+    encounters_played: int = 0  # encounters the played characters had
+    patrons_player: int = 0  # times a patron took up a played character
+    patrons_all: int = 0
     # 10, M9: stress
     terms_stress_level: tuple[int, int, int, int] = (0, 0, 0, 0)  # terms the played character spent at each level
     player_episodes: int = 0
@@ -133,6 +142,9 @@ class Trace:
     no_heir: int = 0
     squeezed: int = 0
     appointment_prompts: int = 0
+    decisions: list[int] = field(default_factory=list)  # D1.5: real choices (two or more options) per term played
+    kinds: dict[str, int] = field(default_factory=dict)
+    _term_decisions: int = 0
     stress_levels: list[int] = field(default_factory=lambda: [0, 0, 0, 0])
     episodes: int = 0
     months_full: float = 0.0
@@ -152,6 +164,8 @@ class Trace:
         debt = p.money < 0
         no_heir = not any(h.eligible and not h.lost_student for h in heir_candidates(state, content))
         self.terms += 1
+        self.decisions.append(self._term_decisions)
+        self._term_decisions = 0
         self.in_debt += debt
         self.setback += setback
         self.no_heir += no_heir
@@ -184,6 +198,9 @@ def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None
             if trace is not None and pending.kind == "appointment":
                 trace.appointment_prompts += 1
             only = [o.id for o in pending.options if o.enabled]
+            if trace is not None and len(only) > 1 and pending.kind != "shattering":
+                trace._term_decisions += 1
+                trace.kinds[pending.kind] = trace.kinds.get(pending.kind, 0) + 1
             if len(only) == 1:  # a notice: nothing to decide, so no need to build a view
                 session.command(ResolveDecision(decision_id=pending.id, option_id=only[0]))
                 continue
@@ -313,6 +330,10 @@ def summarize(state: GameState, content: Content, policy: Policy, trace: Trace |
         terms_no_heir=trace.no_heir if trace else 0,
         squeeze_share=round(trace.squeezed / trace.terms, 3) if trace and trace.terms else 0.0,
         appointment_prompts=trace.appointment_prompts if trace else 0,
+        **_d1(state, content),
+        decisions_median=_quantile(trace.decisions, 0.5) if trace else 0.0,
+        decisions_p90=_quantile(trace.decisions, 0.9) if trace else 0.0,
+        decision_kinds=" ".join(f"{k}:{v}" for k, v in sorted(trace.kinds.items(), key=lambda kv: -kv[1])) if trace else "",
         terms_stress_level=tuple(trace.stress_levels) if trace else (0, 0, 0, 0),  # type: ignore[arg-type]
         player_episodes=trace.episodes if trace else 0,
         work_months_lost=round(trace.months_lost / trace.months_full, 3) if trace and trace.months_full else 0.0,
@@ -350,6 +371,27 @@ def _m10(state: GameState, content: Content, lineage: set[str]) -> dict[str, obj
         women_in_careers=sum(1 for c in state.characters.values() if c.sex == "female" and c.career_term is not None),
         living_end=len(living),
     )
+
+
+def _d1(state: GameState, content: Content) -> dict[str, object]:
+    played = set(state.player_history)
+    emin = [c for c in state.living_characters() if c.prestige >= 150 and c.position.value in ("ordinarius", "emeritus")]
+    clear = [c for c in emin if sum(1 for v in c.public_rep.values() if abs(v) >= 10) >= 2]
+    return dict(
+        eminent_with_standing=round(len(clear) / len(emin), 3) if emin else 0.0,
+        public_declarations=sum(1 for e in state.log if e.text.startswith("A public declaration")),
+        encounters_played=sum(1 for k in state.event_history if k.startswith("enc_") and k.split(":")[-1] in played),
+        patrons_player=sum(1 for e in state.log if e.kind == "patron" and " takes up " in e.text
+                           and any(cid in played for cid in e.character_ids)),
+        patrons_all=sum(1 for e in state.log if e.kind == "patron" and " takes up " in e.text),
+    )
+
+
+def _quantile(xs: list[int], q: float) -> float:
+    if not xs:
+        return 0.0
+    s = sorted(xs)
+    return float(s[min(len(s) - 1, int(q * len(s)))])
 
 
 def _coping_share(state: GameState) -> float:

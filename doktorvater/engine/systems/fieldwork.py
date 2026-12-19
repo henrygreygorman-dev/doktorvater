@@ -56,6 +56,14 @@ _KIND_WORDS = {"archive": "an archive trip", "dig": "an excavation", "expedition
                "observation": "an observing station"}
 
 
+def _patron_share(state: GameState, content: Content, c: Character) -> float:
+    if c.id not in state.patronage:
+        return 0.0
+    from .culture import fieldwork_share
+
+    return fieldwork_share(state, content, c)
+
+
 def term_cost(p: Problem) -> float:
     """What a term in the field costs: the trip's cost spread over its usual length."""
     fw = p.fieldwork
@@ -133,6 +141,7 @@ def start(state: GameState, content: Content, c: Character, p: Problem, party: l
     player = c.id == state.player_character_id
     terms = 1 if player else int(fw["terms"])  # the player pays a term at a time, and stays while they can
     cost = term_cost(p) if player else float(fw.get("cost", 0.0))
+    cost *= 1.0 - _patron_share(state, content, c)  # D2.4: a patron pays part of it
     where = place_name(content, p)
     c.money -= cost
     if c.position in _PROFESSORS:  # leave from teaching
@@ -289,7 +298,7 @@ def term_update(state: GameState, content: Content) -> None:
 
 def _another_term(state: GameState, content: Content, c: Character, p: Problem) -> None:
     """The player's party stays a term more if the money is there; otherwise home."""
-    cost = term_cost(p)
+    cost = term_cost(p) * (1.0 - _patron_share(state, content, c))
     if c.money < cost:
         end(state, content, c, "the money has run out")
         return

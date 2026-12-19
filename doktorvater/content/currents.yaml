@@ -1,0 +1,203 @@
+# Currents (12, D1): the world's weather. A current is a live debate with two poles and a
+# temperature (0 cold .. 100 at boiling). Temperature = the keyframe curve (interpolated by year)
+# + dated shocks (each adds its size in its year and fades by shock_decay a year after)
+# + heat that events and public acts add (state; fades by heat_decay a year).
+#
+# Positions: every character stands somewhere on every current, -1 (second pole) .. +1 (first pole).
+# Positions are derived, not stored: the sum of what's listed under `position` for the character
+# (ideology, religion, origin, background, discipline, traits; `romantic` x the character's
+# Romantic-Rationalist axis), scaled by conviction (0.4 + 0.6 x conviction), plus a slow drift
+# from what they have done and whom they know (kept only for characters who matter).
+#
+# factions: how each public faction (below) feels about the first pole, -1 .. +1. A stand for the
+# first pole raises a character's public reputation with factions that like it and lowers it with
+# those that don't.
+#
+# Dates are the historical ones as far as we know them; the sizes are first guesses.
+
+settings:
+  shock_decay: 0.7  # a shock keeps this share of its heat each year after
+  heat_decay: 0.6  # heat from events and acts keeps this share a year
+  hot: 60  # a current at or above this is "hot" (shown to the player; raises tagged events)
+  event_weight_cold: 0.5  # tagged random events: chance x this at temperature 0 ...
+  event_weight_hot: 1.5  # ... and x this at 100
+  importance_cold: 0.85  # tagged research: prestige from publishing x this at temperature 0 ...
+  importance_hot: 1.35  # ... and x this at 100
+  friction: 2.0  # yearly friendship drift between colleagues: - friction x sum(heat^2 x distance) over warm currents
+  friction_min_temperature: 40
+  friend_shelter: 0.5  # friends (past the friend threshold) feel only this share of it
+  drift_per_stand: 0.08  # a public stand moves one's own position this far toward it
+  drift_decay: 0.95  # drift keeps this share a year
+  stance_stress: 12  # an option against one's position: this x |position| x (0.5 + heat) stress
+  stance_stress_min_position: 0.3  # ... if the position is at least this strong
+  # Public reputation (D1.4)
+  rep_per_stand: 12  # a public stand: this x the faction's feeling x (0.5 + heat) x stature
+  rep_per_publication: 0.6  # work on a tagged program: this x importance x heat x position
+  rep_publication_min_position: 0.25
+  rep_publication_min_prestige: 15  # NPCs below this standing aren't followed by the public
+  rep_decay: 0.92  # a year
+  rep_eminent: 6.0  # the eminent are known for their views: a year, x position x heat (full from twice the minimum)
+  rep_eminent_min_prestige: 80
+  rep_eminent_min_temperature: 30
+  rep_cap: 100
+  lecture_fee_per_rep: 0.0008  # lecture fees x (1 + this x (positive standings - half the negative ones)), within ...
+  lecture_fee_max: 0.25
+  ministry_favor_per_rep: 0.005  # favor from cultivating x (1 + this x standing with the government's faction)
+  ministry_score_per_rep: 0.05  # the ministry's own candidate: standing with its faction counts this much
+  faculty_vote_per_rep: 0.02  # a faculty vote: standing with the faculty's camps counts this much
+
+factions:
+  - {id: liberal, name: Liberals, ideologies: [liberal]}
+  - {id: conservative, name: Conservatives, ideologies: [conservative]}
+  - {id: catholic, name: Catholics, ideologies: [political_catholic]}
+  - {id: national, name: Nationals, ideologies: [state_reformer]}
+  - {id: radical, name: Radicals, ideologies: []}
+
+currents:
+  - id: romanticism
+    name: Rationalism and Romanticism
+    poles: ["Feeling, nation and nature", Enlightenment and system]
+    tags: [aesthetics, philosophy]
+    position: {romantic: 1.0}
+    factions: {national: 0.6, conservative: 0.2, liberal: -0.2}
+    keyframes: {1810: 75, 1825: 68, 1835: 50, 1850: 30, 1870: 25, 1885: 40, 1895: 60, 1910: 60}
+    shocks: []
+
+  - id: liberal_conservative
+    name: Liberal and conservative
+    poles: ["Constitution, press freedom and the student movement", Throne and altar]
+    tags: [politics, constitution]
+    position:
+      ideology: {liberal: 0.75, conservative: -0.75, state_reformer: 0.15, political_catholic: -0.35}
+      religion: {jewish: 0.15}
+      background: {aristocrat: -0.25, officer: -0.2, journalist: 0.2}
+    factions: {liberal: 1.0, radical: 1.0, conservative: -1.0, catholic: -0.4}
+    keyframes: {1810: 40, 1815: 50, 1820: 50, 1825: 35, 1829: 35, 1832: 55, 1836: 45, 1845: 55, 1848: 85,
+                1851: 55, 1855: 35, 1858: 45, 1862: 65, 1866: 60, 1868: 40, 1880: 40, 1914: 40}
+    shocks:
+      - {year: 1817, size: 15, name: the Wartburg Festival}
+      - {year: 1819, size: 25, name: the Carlsbad Decrees}
+      - {year: 1830, size: 20, name: the July Revolution}
+      - {year: 1832, size: 15, name: the Hambach Festival}
+      - {year: 1837, size: 15, name: the Göttingen Seven}
+      - {year: 1848, size: 30, name: the March Revolution}
+      - {year: 1849, size: 15, name: the campaign for the Imperial Constitution}
+      - {year: 1858, size: 10, name: the New Era in Prussia}
+      - {year: 1862, size: 20, name: the Prussian constitutional conflict}
+
+  - id: national
+    name: The national question
+    poles: [Unity under one state, Dynastic and Habsburg Germany]
+    tags: [nation, politics]
+    position:
+      ideology: {liberal: 0.4, state_reformer: 0.5, political_catholic: -0.4}
+      religion: {catholic: -0.25, protestant: 0.1}
+      origin: {polish: -0.7, swiss: -0.3, dutch: -0.3, scandinavian: -0.3, italian: -0.5}
+      romantic: 0.3
+    factions: {national: 1.0, liberal: 0.4, radical: 0.2, conservative: 0.1, catholic: -0.6}
+    keyframes: {1810: 50, 1813: 75, 1815: 65, 1820: 40, 1838: 40, 1845: 50, 1848: 80, 1851: 45, 1859: 55,
+                1866: 75, 1870: 90, 1873: 60, 1880: 45, 1900: 50, 1914: 70}
+    shocks:
+      - {year: 1813, size: 25, name: the Wars of Liberation}
+      - {year: 1817, size: 10, name: the Wartburg Festival}
+      - {year: 1840, size: 15, name: the Rhine crisis}
+      - {year: 1848, size: 20, name: the Frankfurt Parliament}
+      - {year: 1864, size: 10, name: the Danish war}
+      - {year: 1866, size: 20, name: the war between Prussia and Austria}
+      - {year: 1870, size: 25, name: the war with France}
+      - {year: 1871, size: 15, name: the founding of the Reich}
+
+  - id: confession
+    name: Confession and state
+    poles: [The secular state, The confessional church]
+    tags: [religion, church]
+    position:
+      religion: {catholic: -0.6, protestant: 0.2, jewish: 0.2}
+      ideology: {liberal: 0.5, political_catholic: -0.8, state_reformer: 0.4, conservative: -0.1}
+    factions: {liberal: 0.8, national: 0.5, catholic: -1.0, conservative: -0.2}
+    keyframes: {1810: 25, 1833: 25, 1837: 55, 1841: 40, 1848: 40, 1855: 30, 1864: 45, 1870: 60, 1872: 80,
+                1875: 85, 1878: 65, 1882: 50, 1887: 35, 1900: 30, 1914: 25}
+    shocks:
+      - {year: 1835, size: 10, name: the condemnation of Hermes}
+      - {year: 1837, size: 20, name: the Cologne troubles}
+      - {year: 1864, size: 15, name: the Syllabus of Errors}
+      - {year: 1870, size: 20, name: the Vatican Council}
+      - {year: 1871, size: 20, name: the Kulturkampf}
+      - {year: 1873, size: 20, name: the May Laws}
+
+  - id: social_question
+    name: The social question
+    poles: [Reform and labor, Property and order]
+    tags: [society, economy]
+    position:
+      ideology: {liberal: 0.1, conservative: -0.4, state_reformer: 0.3, political_catholic: 0.2}
+      background: {craftsman: 0.3, peasant: 0.3, journalist: 0.2, aristocrat: -0.35, grossbuerger: -0.3, officer: -0.2}
+    factions: {radical: 1.0, catholic: 0.3, liberal: -0.2, conservative: -0.6, national: -0.1}
+    keyframes: {1810: 10, 1840: 25, 1846: 45, 1848: 55, 1852: 25, 1863: 35, 1872: 50, 1878: 70, 1890: 60,
+                1900: 50, 1914: 50}
+    shocks:
+      - {year: 1844, size: 20, name: the Silesian weavers' revolt}
+      - {year: 1848, size: 15, name: the revolution}
+      - {year: 1863, size: 10, name: the founding of the workers' association}
+      - {year: 1872, size: 10, name: the Verein für Socialpolitik}
+      - {year: 1878, size: 20, name: the Socialist law}
+      - {year: 1889, size: 15, name: the Ruhr miners' strike}
+
+  - id: science_faith
+    name: Science and faith
+    poles: [Naturalism, Revelation]
+    tags: [religion, science]
+    position:
+      religion: {catholic: -0.35, jewish: 0.1}
+      ideology: {liberal: 0.3, political_catholic: -0.5, conservative: -0.3}
+      background: {pastors_son: -0.2}
+      discipline: {physics: 0.2, chemistry: 0.25, physiology: 0.4, physical_chemistry: 0.25, psychology: 0.3, philology: -0.1}
+      romantic: -0.3
+    factions: {radical: 0.7, liberal: 0.5, catholic: -1.0, conservative: -0.6}
+    keyframes: {1810: 25, 1834: 30, 1836: 50, 1840: 40, 1852: 40, 1855: 65, 1858: 50, 1860: 60, 1864: 70,
+                1870: 65, 1880: 55, 1890: 50, 1900: 55, 1914: 45}
+    shocks:
+      - {year: 1835, size: 20, name: Strauss's Life of Jesus}
+      - {year: 1854, size: 20, name: the materialism controversy}
+      - {year: 1859, size: 15, name: Darwin's Origin of Species}
+      - {year: 1863, size: 15, name: Haeckel's address at Stettin}
+      - {year: 1878, size: 10, name: Wellhausen's history of Israel}
+
+  - id: bildung
+    name: Bildung and technology
+    poles: [The technical and "real" schools, The humanist Gymnasium]
+    tags: [education, technology]
+    position:
+      discipline: {chemistry: 0.4, physics: 0.3, physical_chemistry: 0.4, mathematics: 0.1, physiology: 0.2,
+                   philology: -0.6, history: -0.4}
+      background: {craftsman: 0.25, grossbuerger: 0.15, aristocrat: -0.2, pastors_son: -0.25}
+      romantic: -0.2
+    factions: {liberal: 0.3, national: 0.2, conservative: -0.4}
+    keyframes: {1810: 15, 1825: 25, 1840: 30, 1860: 40, 1870: 50, 1885: 60, 1895: 70, 1901: 55, 1914: 40}
+    shocks:
+      - {year: 1825, size: 5, name: the Karlsruhe Polytechnic}
+      - {year: 1868, size: 5, name: the Munich Polytechnic}
+      - {year: 1890, size: 15, name: the Kaiser's school conference}
+      - {year: 1899, size: 15, name: doctorates for the Technische Hochschulen}
+      - {year: 1900, size: 10, name: equal rights for the Realgymnasium}
+
+  - id: emancipation
+    name: Emancipation and antisemitism
+    poles: [Equal rights, Exclusion]
+    tags: [emancipation, religion]
+    position:
+      religion: {jewish: 0.9}
+      origin: {german_jewish: 0.3}
+      ideology: {liberal: 0.45, conservative: -0.3, political_catholic: -0.1}
+      traits: {antisemite: -1.2}
+    factions: {liberal: 0.7, radical: 0.5, conservative: -0.6, national: -0.3, catholic: -0.1}
+    keyframes: {1810: 35, 1815: 40, 1820: 45, 1825: 30, 1843: 40, 1848: 50, 1860: 35, 1869: 50, 1872: 40,
+                1879: 75, 1882: 70, 1886: 50, 1893: 55, 1900: 45, 1914: 45}
+    shocks:
+      - {year: 1812, size: 15, name: the Prussian edict}
+      - {year: 1819, size: 20, name: the Hep-Hep riots}
+      - {year: 1848, size: 10, name: the basic rights}
+      - {year: 1869, size: 15, name: the emancipation law}
+      - {year: 1879, size: 25, name: the Berlin dispute}
+      - {year: 1880, size: 15, name: the antisemites' petition}
+      - {year: 1893, size: 10, name: antisemitic parties in the Reichstag}

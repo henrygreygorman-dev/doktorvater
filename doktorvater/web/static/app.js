@@ -282,6 +282,8 @@ function renderCharacter() {
     <span${tip(G.contribution)}>Est. contribution</span><span class="v">${num(est)}</span>
     <span${tip(stressTip(p))}>Stress</span><span class="v ${["", "", "yellow", "red"][p.stress_level]}">${num(p.stress, 0)} · ${esc(p.stress_word)}</span>`;
   if (p.episode_terms_left) h += `<span class="red bold" style="grid-column:1/span 2">Unwell: ${p.episode_terms_left} more term(s) of very little work</span>`;
+  if (p.patron) h += `<span${tip(p.patron_tip || "")}>Patron</span><span class="v">${esc(p.patron)}</span>`;
+  if (p.circle) h += `<span${tip("Where your Cultivate months go (Allocation tab).")}>Circle</span><span class="v">${esc((p.circles.find((c) => c.id === p.circle) || {}).name || p.circle)}</span>`;
   if (V.offices && V.offices.player_offices.length)
     h += `<span${tip(V.offices.player_offices.join("\n"))}>Offices</span><span class="v">${num(V.offices.office_months, 2)} mo/term</span>`;
   if (p.budget) {
@@ -295,9 +297,30 @@ function renderCharacter() {
     if (b.in_debt) h += `<span class="red bold" style="grid-column:1/span 2">In debt: worry costs work-months</span>`;
   }
   h += `</div>`;
+  h += timesHtml();
   if (V.can_retire && !V.game_over)
     h += `<p style="margin-top:12px"><button data-act="retire"${tip("Retire as emeritus and continue as an heir from your lineage.")}>Retire…</button></p>`;
   $("#character").innerHTML = h;
+}
+
+// D1: the world's weather, and how the public sees you.
+function standingText(list) {
+  return list.map((s) => `<span${tip(`${s.name}: ${s.word} (${s.band}). How this part of the educated public sees you: it moves lecture audiences, a ministry's goodwill (a ministry trusts its own camp) and a little of a faculty's vote. It isn't prestige.`)}>${esc(s.name)}: ${esc(s.word)}</span>`).join(" · ");
+}
+
+function timesHtml() {
+  let h = "";
+  const warm = (V.currents || []).filter((c) => c.temperature >= 40).slice(0, 4);
+  if (warm.length) {
+    h += `<h3 class="times"${tip("The debates of the day, hottest first. Hot ones bring events and public declarations, make work that speaks to them count for more, and push colleagues who disagree apart.")}>The times</h3><ul class="times">`;
+    for (const c of warm) {
+      h += `<li${tip(`${c.name}: ${c.poles[0]} against ${c.poles[1].toLowerCase()}.\nYou: ${c.position_word}.`)}><span class="${c.hot ? "red" : "yellow"}">${esc(c.word)}</span> ${esc(c.name.toLowerCase())}<br><span class="muted">you: ${esc(c.position_word)}</span></li>`;
+    }
+    h += `</ul>`;
+  }
+  const st = V.public_standing || [];
+  h += `<div class="standing"><span class="muted"${tip("How the educated public sees you, by camp. Public stands (petitions, declarations, protests) and work on debated questions move it.")}>In public:</span> ${st.length ? standingText(st) : `<span class="muted">little known</span>`}</div>`;
+  return h;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -654,6 +677,14 @@ function tabAllocation() {
     if (b.stress_multiplier < 1) h += `<div class="yellow">Stress leaves you ×${num(b.stress_multiplier, 2)} of your work-months.</div>`;
     h += `</div>`;
   }
+  const cs = V.player.circles || [];
+  if (cs.length) {
+    h += `<h3 style="margin-top:18px"${tip("Where your Cultivate months go. Cultivating always brings favor and friends at your university; a circle adds Charm or Inspiration (slowly), standing with its camp of the public, friends of like taste, and now and then an encounter with the world beyond the faculty.")}>Circle</h3><div class="toolbar">`;
+    h += `<button class="${!V.player.circle ? "primary" : ""}" data-act="circle" data-id="">None in particular</button>`;
+    for (const c of cs)
+      h += `<button class="${V.player.circle === c.id ? "primary" : ""}" data-act="circle" data-id="${esc(c.id)}"${c.locked ? " disabled" : ""}${tip(c.description + (c.locked ? `\n(${c.locked})` : ""))}>${esc(c.name)}</button>`;
+    h += `</div>`;
+  }
   const q = V.interaction_queue || [];
   h += `<h3 style="margin-top:18px">Plans for next term</h3>`;
   if (!q.length) h += `<p class="hint">Nothing planned. Open a person (click a name) to write to them, visit, reconcile, mentor a student closely…</p>`;
@@ -969,6 +1000,7 @@ function personHtml(c) {
     ${c.school ? `Of ${esc(c.school)} · ` : ""}${c.contract_firm ? `Under contract with ${esc(c.contract_firm)} · ` : ""}
     ${esc(c.registered_religion)} · from ${esc(c.origin)} · ${esc(cap(nice(c.ideology)))}</p>
     <div class="kv"><span>Prestige</span><span class="v">${num(c.prestige)}</span>`;
+  if (c.public_standing && c.public_standing.length) h += `<span${tip("What the newspapers make of them: public, and rough.")}>In public</span><span class="v">${c.public_standing.map((s) => `${esc(s.name)}: ${esc(s.word)}`).join("; ")}</span>`;
   if (c.friendship != null) h += `<span${tip(G.friendship)}>Friendship with you</span><span class="v">${friendText(c.friendship) || "0"}</span>`;
   if (c.mood) h += `<span${tip(c.mood_reliability === "approximate" ? "Your impression; it may be off." : "How they seem to you.")}>State of mind</span><span class="v">${esc(c.mood)}${c.mood_reliability === "approximate" ? "?" : ""}</span>`;
   h += `</div>`;
@@ -1305,6 +1337,7 @@ const ACT = {
   equipment: offerEquipment,
   petition: offerPetition,
   "come-home": () => command({ type: "come_home" }),
+  circle: (d) => command({ type: "set_circle", circle_id: d.id || null }, false),
   fieldwork: async (d) => {
     const pr = V.problems[d.id];
     if (!pr) return;
@@ -1412,13 +1445,17 @@ function gameMenu(anchor) {
   m.className = "menu";
   m.style.top = `${r.bottom + 4}px`;
   m.style.right = `${window.innerWidth - r.right}px`;
-  m.innerHTML = `<button data-m="new">New game…</button><button data-m="download">Save to a file…</button><button data-m="upload">Load from a file…</button><button data-m="keys">Keyboard shortcuts</button><button data-m="theme">${document.documentElement.classList.contains("light") ? "Dark pages" : "Light pages"}</button>`;
+  m.innerHTML = `<button data-m="new">New game…</button><button data-m="download">Save to a file…</button><button data-m="upload">Load from a file…</button><button data-m="keys">Keyboard shortcuts</button><button data-m="fewer"${tip("At most this many choices reach you a term; the rest are settled by your temperament and listed in the chronicle.")}>Ask me less (now ${V ? V.prompt_cap : 3} a term)</button><button data-m="more">Ask me more</button><button data-m="theme">${document.documentElement.classList.contains("light") ? "Dark pages" : "Light pages"}</button>`;
   document.body.appendChild(m);
   const close = () => m.remove();
   setTimeout(() => document.addEventListener("click", close, { once: true }), 0);
   m.addEventListener("click", async (e) => {
     const k = e.target.dataset.m;
-    if (k === "theme") {
+    if (k === "fewer" || k === "more") {
+      const cap = Math.max(2, Math.min(5, (V ? V.prompt_cap : 3) + (k === "more" ? 1 : -1)));
+      await command({ type: "set_prompt_cap", cap });
+      toast(`At most ${cap} choices a term will be put to you.`);
+    } else if (k === "theme") {
       const light = document.documentElement.classList.toggle("light");
       try { localStorage.setItem("dv-theme", light ? "light" : "dark"); } catch (_) {}
     } else if (k === "new") {

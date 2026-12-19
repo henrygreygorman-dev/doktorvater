@@ -241,6 +241,11 @@ class Character(Model):
     fieldwork_until: int | None = None
     fieldwork_leader_id: str | None = None
     fieldwork_terms: int = 0  # terms spent in the field, all told
+    # D1 (12): drift of one's positions on currents from what one has done (only for those who matter; the rest of
+    # a position is derived, currents.position), and public reputation by faction (-100..100; kept for few).
+    current_drift: dict[str, float] = Field(default_factory=dict)
+    public_rep: dict[str, float] = Field(default_factory=dict)
+    circle: str | None = None  # D2.2: where their cultivation months go (circles.yaml); None: no circle in particular
 
     def __setattr__(self, name: str, value: object) -> None:
         if name in _POS_FIELDS:
@@ -474,6 +479,12 @@ class Finding(Model):
     in_press: bool = False  # submitted and accepted (or on an editor's desk), not yet printed
     withdrawn: bool = False  # a referee caught an error: the author went back to work
     tried_journal_ids: list[str] = Field(default_factory=list)  # journals that turned it down
+    # D3 (12): doubt and refutation
+    flaw: str | None = None  # hidden: calculation | literature | conceptual | artifact | fabrication (unsound only)
+    core: bool = False  # what its program stands on (else its protective belt)
+    supporters: dict[str, float] = Field(default_factory=dict)  # who vouched for it publicly, and how strongly
+    patched: int = 0  # times its authors adjusted it under attack
+    rehabilitated: bool = False  # refuted, and later shown right
 
     def __setattr__(self, name: str, value: object) -> None:
         if name in ("published_term", "refuted", "authors"):
@@ -628,6 +639,55 @@ class NobelPrize(Model):
     passed_over_true: str | None = None  # hidden: whom posterity would have chosen (revealed at the reckoning)
 
 
+class Doubt(Model):
+    """D3: a character's private doubt about a finding (a flag), and their readings of it if they replicated."""
+
+    finding_id: str
+    character_id: str
+    strength: float  # 0..~1.5: how strong the reason to doubt is
+    source: str  # read | built_on | failed_build | told | replication | reinterpretation | counter
+    term: int
+    reading_sum: float = 0.0  # sum of readings (+ supports, - against); hidden noise and bias included
+    reading_n: int = 0
+    acted: str | None = None  # sit | support | letter | hand | attack | None (nothing yet)
+
+    @property
+    def reading(self) -> float | None:
+        return self.reading_sum / self.reading_n if self.reading_n else None
+
+
+class Attack(Model):
+    """D3.5: a public attack on a finding, kept until vindication settles it."""
+
+    id: str
+    attacker_id: str
+    finding_id: str
+    intensity: Literal["query", "correction", "full"]
+    term: int
+    persuaded: bool
+    grudge: bool = False  # driven by hostility and poor judgment
+    cascade: bool = False  # part of a wave
+    settled: bool = False
+
+
+class Streit(Model):
+    """D3.6: a public quarrel over an attacked finding, for a few terms."""
+
+    attack_id: str
+    attacker_id: str
+    author_id: str
+    finding_id: str
+    until_term: int
+
+
+class Patronage(Model):
+    """A patron figure has taken someone up (12, D2.4). Kept up by letters; strength 0..100."""
+
+    figure_id: str
+    strength: float
+    since_term: int
+
+
 class GameOver(Model):
     reason: Literal["time", "extinction"]
     term_index: int
@@ -683,6 +743,21 @@ class GameState(Model):
     # a change between terms is announced (relationships.bond_news). None: not yet taken (nothing to announce).
     player_bonds: dict[str, str] | None = None
     player_bonds_of: str | None = None
+    # D1 (12): heat events and acts have added to currents (fading yearly); the salience gate's cap on choices a term
+    # (the player's "prompt me less / more"), and choices held over from last term (each is held once, then settled).
+    current_heat: dict[str, float] = Field(default_factory=dict)
+    prompt_cap: int = 3
+    deferred_decisions: list[Decision] = Field(default_factory=list)
+    # D2 (12): salon hostesses by university town (NPC ids); patrons by protégé; the player's last encounter.
+    salon_hosts: dict[str, str] = Field(default_factory=dict)
+    patronage: dict[str, Patronage] = Field(default_factory=dict)
+    last_encounter_term: int | None = None
+    # D3 (12)
+    doubts: dict[str, Doubt] = Field(default_factory=dict)  # "finding|character"
+    attacks: list[Attack] = Field(default_factory=list)
+    streits: list[Streit] = Field(default_factory=list)
+    program_anomalies: dict[str, float] = Field(default_factory=dict)
+    program_heads: dict[str, str] = Field(default_factory=dict)  # program -> its leading living author
     appointment_record: list[AppointmentRecord] = Field(default_factory=list)
     ledger: list[LedgerEntry] = Field(default_factory=list)
     event_hooks: list[EventHook] = Field(default_factory=list)  # cleared every term by the events phase

@@ -77,6 +77,10 @@ def character_panel(view: PlayerView) -> Group:
     t.add_row("Prestige", f"{p.prestige:,.1f}")
     t.add_row("Money", money(view, p.money))
     t.add_row("Favor / influence", f"{p.favor:.1f} / {p.influence:.1f}")
+    if p.patron:
+        t.add_row("Patron", p.patron)
+    if p.circle:
+        t.add_row("Circle", next((c.name for c in p.circles if c.id == p.circle), p.circle))
     t.add_row("Stress", f"{p.stress:.0f} ({p.stress_word})" + (f", unwell {p.episode_terms_left} term(s)" if p.episode_terms_left else ""))
     est = sum(
         f.importance_estimate * f.confidence * f.authors.get(p.id, 0.0)
@@ -96,7 +100,16 @@ def character_panel(view: PlayerView) -> Group:
         t.add_row("Household need/term", money(view, b.household_need_per_term))
         if b.in_debt:
             t.add_row(Text("In debt: worry costs work-months", style="bold red"), "")
-    return Group(header, t)
+    times = Text()
+    warm = [c for c in view.currents if c.temperature >= 40][:4]
+    if warm:
+        times.append("\nThe times\n", style="bold")
+        for c in warm:
+            times.append(f"{c.word} ", style="red" if c.hot else "yellow")
+            times.append(f"{c.name.lower()} (you: {c.position_word})\n")
+    times.append("In public: ", style="dim")
+    times.append("; ".join(f"{s.name}: {s.word}" for s in view.public_standing) or "little known")
+    return Group(header, t, times)
 
 
 def current_problem_text(view: PlayerView) -> Text:

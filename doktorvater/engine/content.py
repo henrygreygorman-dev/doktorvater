@@ -647,6 +647,7 @@ class ProgramDef(C):
     minor_topics: list[str]
     problems: list[ProblemDef]
     minor_from: int | None = None  # no minor problems before this year (a field that doesn't exist yet, M11)
+    currents: list[str] = []  # D1.3: what the program's work speaks to (its importance rises when they run hot)
 
     def discipline_of(self, p: ProblemDef) -> str:
         return p.discipline or self.discipline_ids[0]
@@ -763,6 +764,249 @@ class StressDef(C):
     allocation_flip_chance: float
     words: list[str]
     npc_aversion_per_stress: float
+
+
+class CurrentShock(C):
+    year: int
+    size: float
+    name: str = ""
+
+
+class CurrentDef(C):
+    """A live debate (12, D1.1): content/currents.yaml."""
+
+    id: str
+    name: str
+    poles: tuple[str, str]  # the first pole is +1
+    tags: list[str] = []
+    position: dict[str, Any] = Field(default_factory=dict)  # ideology/religion/origin/background/discipline/traits: {id: w}; romantic: w
+    factions: dict[str, float] = Field(default_factory=dict)  # faction -> feeling about the first pole
+    keyframes: dict[int, float]
+    shocks: list[CurrentShock] = []
+
+
+class FactionDef(C):
+    id: str
+    name: str
+    ideologies: list[str] = []  # who counts as one of them (and the ministries that favor them)
+
+
+class CurrentSettings(C):
+    shock_decay: float = 0.7
+    heat_decay: float = 0.6
+    hot: float = 60.0
+    event_weight_cold: float = 0.5
+    event_weight_hot: float = 1.5
+    importance_cold: float = 0.85
+    importance_hot: float = 1.35
+    friction: float = 2.0
+    friction_min_temperature: float = 40.0
+    friend_shelter: float = 0.5
+    drift_per_stand: float = 0.08
+    drift_decay: float = 0.95
+    stance_stress: float = 12.0
+    stance_stress_min_position: float = 0.3
+    rep_per_stand: float = 12.0
+    rep_per_publication: float = 0.6
+    rep_publication_min_position: float = 0.25
+    rep_publication_min_prestige: float = 15.0
+    declaration_chance: float = 0.35  # a year, for each hot current: a public declaration to sign (hook hot_current)
+    rep_decay: float = 0.92
+    rep_eminent: float = 6.0  # a year, at full eminence, per unit of position x heat
+    rep_eminent_min_prestige: float = 80.0
+    rep_eminent_min_temperature: float = 30.0
+    rep_cap: float = 100.0
+    lecture_fee_per_rep: float = 0.0008
+    lecture_fee_max: float = 0.25
+    ministry_favor_per_rep: float = 0.005
+    ministry_score_per_rep: float = 0.05
+    faculty_vote_per_rep: float = 0.02
+
+
+class FigurePlace(C):
+    from_: int = Field(alias="from")
+    to: int
+    place: str
+    near: list[str] = []  # university towns from which they could be met
+
+
+class PatronSpec(C):
+    from_: int = Field(alias="from")
+    to: int | None = None  # else the figure's death
+    disciplines: list[str]
+    faction: str | None = None
+    stance: dict[str, float] = Field(default_factory=dict)
+    grant: float = 100.0  # marks a year at full strength
+
+
+class FeedsOn(C):
+    programs: list[str]
+    factions: dict[str, float]
+    years: tuple[int, int]
+
+
+class FigureDef(C):
+    """A real person as a landmark (12, D2.1), not a simulated character."""
+
+    id: str
+    name: str
+    kind: Literal["writer", "composer", "painter", "statesman", "patron", "salonniere"]
+    years: tuple[int, int]  # birth, death
+    places: list[FigurePlace] = []
+    taste: float = 0.0
+    currents: list[str] = []
+    patron: PatronSpec | None = None
+    feeds_on: FeedsOn | None = None
+
+    def place_in(self, year: int) -> FigurePlace | None:
+        if not self.years[0] <= year <= self.years[1]:
+            return None
+        for p in self.places:
+            if p.from_ <= year <= p.to:
+                return p
+        return None
+
+
+class CircleDef(C):
+    """Where cultivation months go (12, D2.2): a salon, a concert society, a learned society ..."""
+
+    id: str
+    name: str
+    kind: Literal["salon", "musikverein", "learned_society", "stammtisch", "corporation", "academy"]
+    description: str = ""
+    from_: int | None = Field(default=None, alias="from")
+    disciplines: list[str] = []  # learned societies: whom they gather (from every university)
+    taste: float = 0.0  # Rationalist -1 .. Romantic +1: who feels at home there
+    faction: str | None = None  # the public camp it moves
+    stats: dict[str, float] = Field(default_factory=dict)  # charm / inspiration weights
+    hosted: bool = False  # a hostess decides who meets whom (an NPC at each university town)
+    max_age: int | None = None
+    academicians: bool = False  # members of an academy only
+    names: dict[str, str] = Field(default_factory=dict)  # university -> the local name
+
+
+class ReplicationVerb(C):
+    verb: str
+    sigma: float
+
+
+class DoubtSettings(C):
+    """12, D3: every field is required; the numbers live in doubt.yaml."""
+
+    notice_rate: float
+    build_notice_months: float
+    failed_build_months: float
+    fabrication_factor: float
+    false_flag_rate: float
+    false_flag_slope: float
+    scrutiny_rival: float
+    scrutiny_friend: float
+    scrutiny_school: float
+    scrutiny_paradigm: float
+    reading_findings: int
+    npc_notice_chance: float
+    difficulty_sigma: float
+    deference: float
+    friendship_bias: float
+    hostility_bias: float
+    paradigm_bias: float
+    overconfident_gap: float
+    attack_flag_min: float
+    sit_erudition: float
+    omission_importance: float
+    support_confidence: float
+    support_prestige: float
+    support_friendship: float
+    rival_support_weight: float
+    rival_support_friendship: float
+    vouch_embarrassment: float
+    letter_months: float
+    hand_exposed: float
+    persuade_base: float
+    w_reading: float
+    w_rigor: float
+    w_charm: float
+    w_standing: float
+    w_allies: float
+    w_defense: float
+    alternative_bonus: float
+    intensity_threshold: dict[str, float]
+    intensity_confidence: dict[str, float]
+    attack_prestige: dict[str, float]
+    fail_prestige: dict[str, float]
+    fail_stress: float
+    circle_friendship: float
+    punch_down: float
+    anomaly_flag: float
+    anomaly_failed_build: float
+    anomaly_attack: float
+    anomaly_decay: float
+    anomaly_progress: float
+    strain_weight: float
+    strain_cap: float
+    streit_terms: tuple[int, int]
+    streit_side_friendship: float
+    streit_stress: float
+    patch_confidence: float
+    priority_credit: float
+    rehab_after_years: int
+    rehab_chance: float
+    rehab_penalty: float
+    npc_replicate_flag: float
+    npc_replicate_chance: float
+    npc_routine_replication: float
+    npc_support_reading: float
+    npc_support_chance: float
+    npc_attack_importance: float
+    npc_attack_base: float
+    npc_attack_prestige: float
+    npc_attack_forbearance: float
+    npc_grudge: float
+    npc_low_rigor: float
+    npc_ambition: float
+    npc_letter_chance: float
+    cascade_min: float
+    cascade_chance: float
+    cascade_max: int
+    defector_prestige: float
+    reinterpretation_flags: int
+
+
+class DoubtDef(C):
+    flaws: dict[str, dict[str, float]]
+    sensitivity: dict[str, dict[str, float]]
+    verbs: dict[str, ReplicationVerb]
+    settings: DoubtSettings
+
+    def flaw_weights(self, discipline_id: str) -> dict[str, float]:
+        return self.flaws.get(discipline_id, self.flaws["default"])
+
+    def verb(self, discipline_id: str) -> ReplicationVerb:
+        return self.verbs.get(discipline_id, self.verbs["default"])
+
+
+class CultureSettings(C):
+    stat_per_month: float = 0.01
+    rep_per_month: float = 0.5
+    friendship_per_month: float = 1.5
+    encounter_per_month: float = 0.3
+    encounter_max: float = 0.5
+    encounter_gap_terms: int = 2
+    host_friend_encounters: float = 2.0  # x the chance with the hostess as a friend
+    host_friendship_per_month: float = 3.0
+    patron_notice_chance: float = 0.3  # a year, when a patron has a reason to notice someone
+    patron_notice_importance: float = 6.0  # a finding this important in the patron's fields is a reason
+    patron_notice_max_age: int = 45
+    patron_letters: float = 0.5  # correspondence months a term that keep a patron
+    patron_gain: float = 8.0  # strength a term with letters
+    patron_decay: float = 6.0  # strength lost a term
+    patron_drop_rep: float = -30.0  # a protégé this distrusted by the patron's camp is dropped
+    patron_favor: float = 2.0  # a year at full strength (introductions)
+    patron_standing: float = 0.15  # x strength: weight in appointments within the patron's fields
+    patron_fieldwork: float = 0.3  # share of fieldwork costs a full-strength patron pays
+    patron_rep: float = 2.0  # a year at full strength, with the patron's faction
+    patron_drift: float = 0.02  # a year at full strength: one's position drifts toward the patron's
+    patron_npc_per_year: int = 1  # young NPCs each patron takes up a year
 
 
 class EpigraphDef(C):
@@ -891,6 +1135,8 @@ EFFECT_TYPES = frozenset({
     "check", "chance", "set_polity", "convert", "appoint", "lobby", "change_advisor", "vindicate", "if_sound",
     "notice", "mark", "stress", "demand_months", "reassign_students",
     "fieldwork_progress", "end_fieldwork", "fieldwork_find",
+    "heat", "public",  # D1: warm a current; move public reputation with factions
+    "fodder", "patron",  # D2: questions from an encounter; a patron takes notice
 })
 
 
@@ -923,6 +1169,9 @@ class EventOptionDef(C):
     stress_choice: str | None = None  # a key in stress.yaml's choices, e.g. keep_head_down
     against_ideologies: list[str] = []  # it cuts against these convictions: 30 x conviction
     defining: bool = False  # taken against a trait, it may turn the trait into its opposite
+    # D1 (12): where the choice stands on currents (-1 .. +1 toward the first pole). Taking it is a public stand: it
+    # moves public reputation with the factions, one's own position a little, and costs stress against one's position.
+    stance: dict[str, float] = Field(default_factory=dict)
 
 
 class EventDef(C):
@@ -939,6 +1188,8 @@ class EventDef(C):
     npc_effects: list[dict[str, Any]] = []  # applied to every npc matching ``npcs`` (when there are no options)
     shattering: bool = False
     notice: bool = False  # tell the player (a dismissable notice) when there are no options
+    currents: list[str] = []  # D1: what the event is about (hot currents raise random ones' chance and salience)
+    gate: bool | None = None  # D1.5: through the salience gate (None: yes, unless a consequence of one's own doing)
 
 
 def _check_effects(effects: list[dict[str, Any]], where: str, errors: list[str]) -> None:
@@ -1068,7 +1319,75 @@ class Content(C):
     stress: StressDef | None = None
     careers: Careers = Careers()
     fieldwork: FieldworkDef | None = None
+    figures: dict[str, FigureDef] = {}  # D2
+    circles: dict[str, CircleDef] = {}
+    culture: CultureSettings = CultureSettings()
+    doubt: DoubtDef | None = None  # 12, D3
+    currents: dict[str, CurrentDef] = {}  # D1
+    factions: dict[str, FactionDef] = {}
+    current_settings: CurrentSettings = CurrentSettings()
     fingerprint: str = ""
+
+    def _check_currents(self) -> list[str]:
+        errors: list[str] = []
+        known = {"ideology": set(self.ideologies), "religion": set(self.religions), "origin": set(self.name_groups),
+                 "background": set(self.backgrounds), "discipline": set(self.disciplines), "traits": set(self.traits)}
+        for cd in self.currents.values():
+            errors += [f"current {cd.id}: unknown faction {f}" for f in cd.factions if f not in self.factions]
+            for key, ws in cd.position.items():
+                if key == "romantic":
+                    continue
+                if key not in known:
+                    errors.append(f"current {cd.id}: unknown position key {key}")
+                    continue
+                errors += [f"current {cd.id}: unknown {key} {x}" for x in ws if x not in known[key]]
+            if not cd.keyframes:
+                errors.append(f"current {cd.id}: needs keyframes")
+        for f in self.factions.values():
+            errors += [f"faction {f.id}: unknown ideology {i}" for i in f.ideologies if i not in self.ideologies]
+        for ev in self.events.values():
+            errors += [f"event {ev.id}: unknown current {c}" for c in ev.currents if c not in self.currents]
+            for o in ev.options:
+                errors += [f"event {ev.id}/{o.id}: unknown current {c}" for c in o.stance
+                           if c not in self.currents and c != "$current"]
+        for prog in self.programs.values():
+            errors += [f"program {prog.id}: unknown current {c}" for c in prog.currents if c not in self.currents]
+        unis = set(self.universities)
+        for fg in self.figures.values():
+            errors += [f"figure {fg.id}: unknown current {c}" for c in fg.currents if c not in self.currents]
+            for pl in fg.places:
+                errors += [f"figure {fg.id}: unknown university {u}" for u in pl.near if u not in unis]
+                if not (fg.years[0] <= pl.from_ <= pl.to <= fg.years[1]):
+                    errors.append(f"figure {fg.id}: place {pl.place} {pl.from_}-{pl.to} outside their life {fg.years}")
+            if fg.patron is not None:
+                errors += [f"figure {fg.id}: unknown discipline {x}" for x in fg.patron.disciplines if x not in self.disciplines]
+                if fg.patron.faction is not None and fg.patron.faction not in self.factions:
+                    errors.append(f"figure {fg.id}: unknown faction {fg.patron.faction}")
+            if fg.feeds_on is not None:
+                errors += [f"figure {fg.id}: unknown program {x}" for x in fg.feeds_on.programs if x not in self.programs]
+        for cd in self.circles.values():
+            if cd.faction is not None and cd.faction not in self.factions:
+                errors.append(f"circle {cd.id}: unknown faction {cd.faction}")
+            errors += [f"circle {cd.id}: unknown university {u}" for u in cd.names if u not in unis]
+        for ev in self.events.values():
+            for cond in ev.conditions:
+                for k in ("figure_near", "figure_alive"):
+                    if k in cond and cond[k] not in self.figures:
+                        errors.append(f"event {ev.id}: unknown figure {cond[k]}")
+
+            def walk(effs: list) -> None:
+                for e in effs:
+                    if e.get("type") == "fodder":
+                        errors.extend(f"event {ev.id}: unknown program {p}" for p in e.get("programs", [e.get("program")])
+                                      if p not in self.programs)
+                    if e.get("type") == "patron" and e.get("figure") not in self.figures:
+                        errors.append(f"event {ev.id}: unknown patron {e.get('figure')}")
+                    walk(e.get("then", []))
+                    walk(e.get("else", []))
+
+            for o in ev.options:
+                walk(o.effects)
+        return errors
 
     @property
     def fieldwork_places(self) -> dict[str, FieldPlace]:
@@ -1114,6 +1433,7 @@ class Content(C):
     def _cross_check(self) -> Content:
         errors: list[str] = []
         discs = set(self.disciplines)
+        errors += self._check_currents()
         for d in self.disciplines.values():
             for other, points in d.adjacency.items():
                 if other not in discs or other == d.id:
@@ -1351,7 +1671,29 @@ def load_raw_content(content_dir: Path = DEFAULT_CONTENT_DIR) -> dict[str, Any]:
         "stress": _read_yaml(d / "stress.yaml"),
         "careers": _careers(_read_yaml(d / "careers.yaml")),
         "fieldwork": _fieldwork(_read_yaml(d / "fieldwork.yaml")) if (d / "fieldwork.yaml").exists() else None,
+        **_currents(d),
+        **_culture(d),
+        **({"doubt": _read_yaml(d / "doubt.yaml")} if (d / "doubt.yaml").exists() else {}),
     }
+
+
+def _culture(d: Path) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    if (d / "figures.yaml").exists():
+        out["figures"] = _index(_read_yaml(d / "figures.yaml").get("figures", []), "figure")
+    if (d / "circles.yaml").exists():
+        raw = _read_yaml(d / "circles.yaml")
+        out["circles"] = _index(raw.get("circles", []), "circle")
+        out["culture"] = raw.get("settings", {})
+    return out
+
+
+def _currents(d: Path) -> dict[str, Any]:
+    if not (d / "currents.yaml").exists():
+        return {}
+    raw = _read_yaml(d / "currents.yaml")
+    return {"currents": _index(raw.get("currents", []), "current"), "factions": _index(raw.get("factions", []), "faction"),
+            "current_settings": raw.get("settings", {})}
 
 
 def _fieldwork(raw: dict[str, Any]) -> dict[str, Any]:

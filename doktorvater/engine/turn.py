@@ -25,10 +25,13 @@ from .systems import (
     awareness,
     careers,
     collaboration,
+    culture,
+    currents,
     disciplines,
     fieldwork,
     paradigms,
     economy,
+    salience,
     offices,
     equipment,
     events,
@@ -166,6 +169,8 @@ def phase_prestige_and_money(ctx: TermContext) -> None:
     economy.apply_actions_and_money(ctx.state, ctx.content, ctx.budgets)
     students.pay_stipends(ctx.state, ctx.content)
     relationships.term_update(ctx.state, ctx.content, ctx.budgets)
+    culture.term_update(ctx.state, ctx.content, ctx.budgets)  # D2: the player's circle
+    culture.patron_term(ctx.state, ctx.content)
     stress.term_update(ctx.state, ctx.content, ctx.budgets)
     economy.decay_prestige(ctx.state, ctx.content)
 
@@ -196,6 +201,8 @@ def phase_aging_and_mortality(ctx: TermContext) -> None:
         paradigms.year_end(ctx.state, ctx.content)
         offices.year_end(ctx.state, ctx.content)
         relationships.year_end(ctx.state, ctx.content)
+        currents.year_end(ctx.state, ctx.content)
+        culture.year_end(ctx.state, ctx.content)
         knowledge.year_end(ctx.state, ctx.content)
         stress.year_end(ctx.state, ctx.content)
         careers.year_end(ctx.state, ctx.content)
@@ -229,6 +236,7 @@ PHASES: tuple[Phase, ...] = (
 
 def prepare_next_term(state: GameState, content: Content) -> None:
     """Top up the problem pool and prompt the player if they have nothing to work on."""
+    salience.gate(state, content)  # D1.5: the most salient choices reach the player; the rest wait or are settled
     problems.ensure_minimum_problems(state, content)
     awareness.flush_notice(state)
     relationships.bond_news(state, content)  # friendships and rivalries made or ended this term

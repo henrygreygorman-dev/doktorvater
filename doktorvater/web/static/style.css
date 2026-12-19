@@ -373,3 +373,10 @@ ul.queued li { margin: 3px 0; }
 #boot-actions .bookmark:hover { background: rgba(127, 127, 127, 0.12); }
 #boot-actions .bookmark input { width: auto; margin-right: 6px; }
 .has-tip[data-tip] { border-bottom: 1px dotted var(--faint); }
+
+/* D1: the times and public standing */
+h3.times { margin: 14px 0 4px; font-size: 0.95em; }
+ul.times { list-style: none; padding: 0; margin: 0 0 6px; font-size: 0.9em; }
+ul.times li { margin: 0 0 4px; }
+.standing { font-size: 0.9em; margin-top: 4px; }
+.entry.digest { color: var(--faint); font-style: italic; }

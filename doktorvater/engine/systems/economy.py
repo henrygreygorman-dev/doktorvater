@@ -15,11 +15,16 @@ def lecture_fee_per_month(state: GameState, content: Content, c: Character) -> f
     uni_prestige = 0.0
     if c.university_id is not None:
         uni_prestige = state.universities[c.university_id].prestige_by_discipline.get(c.discipline_id, 0.0)
-    return (
+    fee = (
         content.economy.lecture_fee_per_month
         * (1.0 + a.lecture_fee_inspiration_factor * c.stats_true.inspiration)
         * (1.0 + a.lecture_fee_prestige_factor * uni_prestige)
     )
+    if c.public_rep:  # D1.4: a public that likes you fills the hall
+        from . import currents
+
+        fee *= currents.lecture_factor(content, c)
+    return fee
 
 
 def term_income_and_need(state: GameState, content: Content, c: Character, b: TermBudget) -> tuple[float, float]:
@@ -61,7 +66,12 @@ def apply_actions_and_money(state: GameState, content: Content, budgets: dict[st
                     uni.prestige_by_discipline.get(c.discipline_id, 0.0)
                     + lecture * a.lecture_university_prestige_per_month
                 )
-        c.favor = c.favor * a.mana_decay + b.months.get(A.CULTIVATE, 0.0) * a.cultivate_favor_per_month * (0.5 + s.charm / 20.0)
+        gained = b.months.get(A.CULTIVATE, 0.0) * a.cultivate_favor_per_month * (0.5 + s.charm / 20.0)
+        if gained and c.public_rep:  # D1.4: the ministry's goodwill, by how its camp sees you
+            from . import currents
+
+            gained *= currents.favor_factor(state, content, c)
+        c.favor = c.favor * a.mana_decay + gained
         c.influence = c.influence * a.mana_decay + b.months.get(A.ADMINISTRATION, 0.0) * a.administration_influence_per_month * (
             0.5 + s.forbearance / 20.0
         )

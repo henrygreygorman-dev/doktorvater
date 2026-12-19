@@ -178,12 +178,19 @@ def print_finding(state: GameState, content: Content, f: Finding) -> None:
         state.discipline_reputation.get(p.discipline_id, 0.0) + f.importance_estimate
     )
 
-    from . import careers
+    from . import careers, currents
 
+    weather = currents.importance_factor(state, content, p.program_id)  # D1.3: a debate running hot or cold
     for a in f.authors:
         author = state.characters[a.character_id]
         author.prestige += (f.importance_estimate * a.credit_share * pb.publish_author_multiplier * venue
-                            * careers.prestige_factor(content, author))
+                            * careers.prestige_factor(content, author) * weather)
+        if weather != 1.0:
+            currents.on_publication(state, content, author, p.program_id, f.importance_estimate, a.credit_share)
+        if content.figures:
+            from . import culture
+
+            culture.on_publication(state, content, author, p.program_id)
         careers.on_publish(state, content, author, p.discipline_id)
         if author.university_id is not None:
             uni = state.universities[author.university_id]
@@ -337,11 +344,15 @@ def _resolve_notice(state: GameState, content: Content, d: Decision, option_id: 
 
 
 def problem_label(state: GameState, content: Content, c: Character, p: Problem) -> str:
-    rate = expected_progress_per_month(state, content, c, p)
+    planning = p.fieldwork is not None  # fieldwork: the months it would take in the field
+    rate = expected_progress_per_month(state, content, c, p, planning=planning)
     off = "" if p.discipline_id == c.discipline_id else f", {content.disciplines[p.discipline_id].name}"
     remaining = p.difficulty - p.progress_true.get(c.id, 0.0)
-    months = remaining / rate if rate > 0 else float("inf")
-    return f"{p.name} · {content.programs[p.program_id].name} (importance ≈ {p.importance_estimate:.1f}, ~{months:.0f} research-months{off})"
+    if rate <= 0:
+        effort = "can't be worked on for now"
+    else:
+        effort = f"~{remaining / rate:.0f} research-months" + (" in the field" if planning else "")
+    return f"{p.name} · {content.programs[p.program_id].name} (importance ≈ {p.importance_estimate:.1f}, {effort}{off})"
 
 
 def open_choose_problem(state: GameState, content: Content) -> None:

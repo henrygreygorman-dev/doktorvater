@@ -100,6 +100,7 @@ def year_end(state: GameState, content: Content) -> None:
     opposes = {i.id: set(i.opposes) for i in content.ideologies.values()}
     bigots = {t for t, d in content.traits.items() if d.bigotry is not None}
     same, opposed, familiar = rb.same_ideology_drift, rb.opposed_ideology_drift, rb.familiarity_drift
+    friction = _friction(state, content)
     for uid in sorted(by_uni):
         people = by_uni[uid]
         biased = {c.id for c in people if bigots.intersection(c.traits) or bigots.intersection(c.hidden_traits)}
@@ -114,6 +115,8 @@ def year_end(state: GameState, content: Content) -> None:
             if a.id in biased or b.id in biased:
                 d += sum(x.colleague_drift for x in rules.bigotry(content, a, b))
                 d += sum(x.colleague_drift for x in rules.bigotry(content, b, a))
+            if friction is not None:
+                d -= friction(a, b)
             change(state, a.id, b.id, d)
     chars = state.characters
     rels = state.relationships
@@ -131,6 +134,37 @@ def year_end(state: GameState, content: Content) -> None:
             rel.friendship = round(rel.friendship * (1.0 - decay + rb.correspondence_retention * letters), 3)
         if abs(rel.friendship) < rb.prune_below and not rel.history:
             del rels[key]
+
+
+def _friction(state: GameState, content: Content):  # type: ignore[no-untyped-def]
+    """D1.3: colleagues far apart on the currents running warm drift apart (friends feel it less). None if no
+    current is warm enough this year."""
+    from . import currents
+
+    s = content.current_settings
+    temps = currents.temperatures(state, content)
+    warm = [(cid, (t / 100.0) ** 2) for cid, t in sorted(temps.items()) if t >= s.friction_min_temperature]
+    if not warm or s.friction <= 0:
+        return None
+    cache: dict[str, tuple[float, ...]] = {}
+    rels = state.relationships
+    friend = content.balance.relationships.friend_threshold
+
+    def pos(c: Character) -> tuple[float, ...]:
+        v = cache.get(c.id)
+        if v is None:
+            v = cache[c.id] = tuple(currents.position(content, c, cid) for cid, _ in warm)
+        return v
+
+    def f(a: Character, b: Character) -> float:
+        pa, pb = pos(a), pos(b)
+        d = s.friction * sum(w * abs(x - y) for (_, w), x, y in zip(warm, pa, pb))
+        rel = rels.get(relationship_key(a.id, b.id))
+        if rel is not None and rel.friendship >= friend:
+            d *= s.friend_shelter
+        return d
+
+    return f
 
 
 def program_multipliers(state: GameState, content: Content, research_months: dict[str, float]) -> dict[str, float]:

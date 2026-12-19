@@ -96,6 +96,7 @@
 
 - id: comparative_philology
   name: Comparative Philology
+  currents: [national, romanticism]
   discipline_ids: [philology]
   paradigm_id: historical_linguistics
   milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}, {n_findings: 250, reward: 100}]
@@ -115,6 +116,7 @@
 
 - id: textual_criticism
   name: Textual Criticism and Ancient History
+  currents: [science_faith, romanticism]
   discipline_ids: [philology]
   paradigm_id: altertumswissenschaft
   milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}, {n_findings: 250, reward: 100}]
@@ -154,6 +156,7 @@
 
 - id: structural_chemistry
   name: Structural Chemistry
+  currents: [bildung]
   discipline_ids: [chemistry]
   paradigm_id: structure_theory
   milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
@@ -172,6 +175,7 @@
 
 - id: neogrammarian_linguistics
   name: Neogrammarian Linguistics
+  currents: [science_faith]
   discipline_ids: [philology]
   paradigm_id: neogrammarian
   milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
@@ -236,6 +240,7 @@
 
 - id: heat_and_energy
   name: Heat and Energy
+  currents: [bildung]
   discipline_ids: [physics]
   paradigm_id: newtonian_mechanics
   milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
@@ -257,6 +262,7 @@
 
 - id: agricultural_chemistry
   name: Agricultural Chemistry
+  currents: [social_question]
   discipline_ids: [chemistry]
   paradigm_id: dualism
   milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
@@ -276,6 +282,7 @@
 
 - id: egyptology
   name: Egyptology and the Ancient East
+  currents: [science_faith]
   discipline_ids: [philology, history]
   paradigm_id: altertumswissenschaft
   minor_from: 1822
@@ -298,6 +305,7 @@
 
 - id: medieval_sources
   name: Medieval History and its Sources
+  currents: [national, romanticism]
   discipline_ids: [history]
   paradigm_id: source_criticism
   milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}, {n_findings: 250, reward: 100}]
@@ -317,6 +325,7 @@
 
 - id: political_history
   name: Modern Political History
+  currents: [national, liberal_conservative]
   discipline_ids: [history]
   paradigm_id: source_criticism
   milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}, {n_findings: 250, reward: 100}]
@@ -336,6 +345,7 @@
 
 - id: classical_archaeology
   name: Classical Archaeology
+  currents: [romanticism, bildung]
   discipline_ids: [history, philology]
   paradigm_id: altertumswissenschaft
   minor_from: 1829
@@ -356,6 +366,7 @@
 
 - id: cultural_history
   name: Cultural and Economic History
+  currents: [romanticism, liberal_conservative]
   discipline_ids: [history]
   paradigm_id: source_criticism
   minor_from: 1840
@@ -376,6 +387,7 @@
 
 - id: nerve_and_muscle
   name: Nerve and Muscle
+  currents: [science_faith]
   discipline_ids: [physiology, physics]
   paradigm_id: physicalist_physiology
   minor_from: 1835
@@ -437,6 +449,7 @@
 
 - id: metabolism
   name: Metabolism and Nutrition
+  currents: [science_faith, social_question]
   discipline_ids: [physiology, chemistry]
   paradigm_id: physicalist_physiology
   minor_from: 1840
@@ -537,6 +550,7 @@
 
 - id: psychophysics
   name: Psychophysics
+  currents: [science_faith]
   discipline_ids: [psychology, physiology]
   paradigm_id: experimental_psychology
   minor_from: 1855

@@ -10,7 +10,8 @@ The MVP (M0–M8, `08_mvp_spec.md`) is done and playable in the browser. This do
 | **M9** | People | Characters and relationships are where the game is strongest. Deepen them first: a real person panel, targeted interactions paid from the time budget, and stress. |
 | **M10** | A bigger world of work | The lineage becomes most of German science (09, M8 read). Fix it the way history did: more universities and chairs, stronger NPC schools, and most doctors leaving academia for other careers. |
 | **M11** | Breadth | More of the intellectual world: disciplines that emerge over time, more programs, fieldwork and archives, and bookmark starts in other fields. |
-| **M12** | 1914–1933 | The First World War, the postwar boycott, Weimar and the Notgemeinschaft. Needs a thin layer of foreign colleagues and the ledger's consequence tracing. Ends at 1933; the 1933 endgame gets its own design pass first. |
+| **D1–D7** | Depth | Added 19 December 2026, after M11. Deepen what exists before the late game: currents and public reputation, culture and patrons, private replication and refutation, schools that split and die, richer advising and interactions, more disciplines, period campaigns (the Kulturkampf) and the wider German-speaking world. Specified in `12_depth.md`. |
+| **M12** | 1914–1933 | Follows D7. The First World War, the postwar boycott, Weimar and the Notgemeinschaft. Needs a thin layer of foreign colleagues and the ledger's consequence tracing. Ends at 1933; the 1933 endgame gets its own design pass first. |
 
 The full game's eventual end date is the mid-1960s (decided; see 01 and 09). Other countries come after M12 (see 11).
 

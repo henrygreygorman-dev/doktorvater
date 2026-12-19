@@ -191,9 +191,13 @@ def test_colleagues_drift_by_ideology_and_distance_fades(content):
     a.ideology, b.ideology, c.ideology = "liberal", "liberal", "conservative"
     relationships.change(state, a.id, far.id, 50)
     rb = content.balance.relationships
+    fr = relationships._friction(state, content)  # D1.3: far apart on warm currents, a little further apart
+    rub = (lambda x, y: fr(x, y)) if fr is not None else (lambda x, y: 0.0)
+    ab, ac = rub(a, b), rub(a, c)
     relationships.year_end(state, content)
-    assert relationships.friendship(state, a.id, b.id) == pytest.approx(rb.same_ideology_drift)
-    assert relationships.friendship(state, a.id, c.id) == pytest.approx(rb.opposed_ideology_drift)
+    assert relationships.friendship(state, a.id, b.id) == pytest.approx(rb.same_ideology_drift - ab, abs=1e-3)
+    assert relationships.friendship(state, a.id, c.id) == pytest.approx(rb.opposed_ideology_drift - ac, abs=1e-3)
+    assert ac > ab  # a liberal and a conservative are further apart than two liberals
     assert relationships.friendship(state, a.id, far.id) == pytest.approx(50 * (1 - rb.distance_decay))
 
 

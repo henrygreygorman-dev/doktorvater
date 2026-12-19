@@ -32,6 +32,20 @@ class ResolveDecision(_Cmd):
     option_id: str
 
 
+class SetPromptCap(_Cmd):
+    """How many choices a term should reach you (2 to 5): "ask me less / more" (12, D1.5)."""
+
+    type: Literal["set_prompt_cap"] = "set_prompt_cap"
+    cap: int
+
+
+class SetCircle(_Cmd):
+    """Where your cultivation months go (12, D2.2): a circle id from circles.yaml, or None for none in particular."""
+
+    type: Literal["set_circle"] = "set_circle"
+    circle_id: str | None
+
+
 class ChooseProblem(_Cmd):
     """Switch the player character's problem (progress on the old one is kept). None = read widely."""
 
@@ -166,7 +180,7 @@ Command = Annotated[
     SetAllocation | ResolveDecision | ChooseProblem | PublishFinding | RushPublication
     | AssignStudentProblem | SetAdvisingWeight | Retire | StartReplication | StopReplication
     | BuyEquipment | PetitionInstitute | InviteCollaborator | EndCollaboration | DeclareStance | ResignEditorship
-    | QueueInteraction | CancelInteraction | StartFieldwork | ComeHome,
+    | QueueInteraction | CancelInteraction | StartFieldwork | ComeHome | SetPromptCap | SetCircle,
     Field(discriminator="type"),
 ]
 
@@ -200,6 +214,21 @@ def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # 
             raise CommandError(f"option {option.id} is locked: {option.locked_reason}")
         state.pending_decisions.remove(decision)
         resolver_for(decision.kind)(state, content, decision, option.id)
+        return
+
+    if isinstance(cmd, SetCircle):
+        from .systems import culture
+
+        try:
+            culture.set_circle(state, content, state.player, cmd.circle_id)
+        except ValueError as e:
+            raise CommandError(str(e)) from None
+        return
+
+    if isinstance(cmd, SetPromptCap):
+        if not 2 <= cmd.cap <= 5:
+            raise CommandError("ask for between 2 and 5 choices a term")
+        state.prompt_cap = cmd.cap
         return
 
     if isinstance(cmd, StartFieldwork):
