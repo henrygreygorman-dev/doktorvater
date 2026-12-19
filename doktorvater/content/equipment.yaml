@@ -52,7 +52,7 @@ kinds:
     name: Analytical laboratory
     description: Benches, furnaces, balances and the combustion apparatus; places for students.
     disciplines: [chemistry]
-    programs: [analytic_chemistry]
+    programs: [analytic_chemistry, agricultural_chemistry, structural_chemistry]
     per_level: 0.08
     cost: 1500
     cost_growth: 1.7
@@ -74,8 +74,9 @@ kinds:
   - id: seminar_library
     name: Seminar library
     description: Editions, grammars, journals and a room to read them in.
-    disciplines: [philology, mathematics]
-    programs: [comparative_philology, textual_criticism, higher_arithmetic]
+    disciplines: [philology, mathematics, history]
+    programs: [comparative_philology, textual_criticism, higher_arithmetic, medieval_sources, political_history,
+               cultural_history, egyptology]
     per_level: 0.04
     cost: 800
     cost_growth: 1.7
@@ -85,14 +86,62 @@ kinds:
   - id: manuscript_collections
     name: Manuscript collations and squeezes
     description: Collations of the great manuscripts, paper squeezes of inscriptions, later photographs.
-    disciplines: [philology]
-    programs: [textual_criticism]
+    disciplines: [philology, history]
+    programs: [textual_criticism, medieval_sources, classical_archaeology, egyptology]
     per_level: 0.07
     cost: 1500
     cost_growth: 1.8
     upkeep: 100
     max_level: 5
     earliest_year: 1840
+
+  # M11
+  - id: physiological_laboratory
+    name: Physiological laboratory
+    description: Kymograph, induction coil, frog preparations and a galvanometer that can see a nerve's current.
+    disciplines: [physiology]
+    programs: [nerve_and_muscle, sense_physiology, circulation_respiration, metabolism]
+    per_level: 0.08
+    cost: 1800
+    cost_growth: 1.8
+    upkeep: 140
+    max_level: 7
+    earliest_year: 1840
+
+  - id: psychological_laboratory
+    name: Psychological laboratory
+    description: Chronoscope, tachistoscope, metronomes and rooms that keep out noise (Leipzig, 1879).
+    disciplines: [psychology]
+    programs: [psychophysics, mental_chronometry, memory_and_learning, perception]
+    per_level: 0.08
+    cost: 1200
+    cost_growth: 1.8
+    upkeep: 90
+    max_level: 6
+    earliest_year: 1875
+
+  - id: physicochemical_laboratory
+    name: Physico-chemical laboratory
+    description: Thermostats, conductivity bridges, osmotic cells and calorimeters.
+    disciplines: [physical_chemistry]
+    programs: [chemical_thermodynamics, electrochemistry, kinetics_catalysis, photochemistry]
+    per_level: 0.08
+    cost: 2000
+    cost_growth: 1.8
+    upkeep: 150
+    max_level: 7
+    earliest_year: 1870
+
+  - id: heat_laboratory
+    name: Calorimetric and heat apparatus
+    description: Calorimeters, thermometers to a hundredth of a degree, and gas apparatus.
+    disciplines: [physics]
+    programs: [heat_and_energy]
+    per_level: 0.07
+    cost: 1500
+    cost_growth: 1.8
+    upkeep: 100
+    max_level: 6
 
 # An institute is won from the ministry (a petition: favor, influence,
 # Respectability, the state's generosity). It brings equipment, a yearly
@@ -123,3 +172,28 @@ institutes:
     budget: 600
     assistants: 1
     earliest_year: 1834
+  # M11
+  - discipline: history
+    name: Historical Seminar
+    grants: {seminar_library: 2, manuscript_collections: 1}
+    budget: 700
+    assistants: 1
+    earliest_year: 1833
+  - discipline: physiology
+    name: Physiological Institute
+    grants: {physiological_laboratory: 3}
+    budget: 2200
+    assistants: 2
+    earliest_year: 1850
+  - discipline: physical_chemistry
+    name: Physico-Chemical Institute
+    grants: {physicochemical_laboratory: 3}
+    budget: 2200
+    assistants: 2
+    earliest_year: 1887
+  - discipline: psychology
+    name: Psychological Institute
+    grants: {psychological_laboratory: 3}
+    budget: 1200
+    assistants: 1
+    earliest_year: 1879

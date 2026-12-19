@@ -11,8 +11,8 @@ import re
 
 from doktorvater.engine.commands import (
     DeclareStance,
-    AssignStudentProblem, BuyEquipment, Command, InviteCollaborator, PetitionInstitute, PublishFinding, Retire,
-    SetAdvisingWeight, StartReplication,
+    AssignStudentProblem, BuyEquipment, ChooseProblem, Command, InviteCollaborator, PetitionInstitute, PublishFinding,
+    Retire, SetAdvisingWeight, StartFieldwork, StartReplication,
 )
 from doktorvater.engine.model import ActionType, Decision
 from doktorvater.engine.systems.collaboration import COLLAB_INVITE, CREDIT_SPLIT
@@ -183,18 +183,38 @@ class Policy:
 
         return max(ids, key=score)
 
+    @staticmethod
+    def problem_score(p) -> float:  # type: ignore[no-untyped-def]
+        """Importance per research-month, preferring problems nobody else is known to be on. A problem that needs
+        fieldwork the player can't set out for now scores nothing (M11)."""
+        if p.fieldwork and p.fieldwork_blocked:
+            return 0.0
+        months = p.player_months_left or 1e9
+        return p.importance_estimate / (1.0 + months / 12.0) / (1.0 + len(p.rumors))
+
     def choose_problem(self, view: PlayerView, decision: Decision) -> str:
-        """Best importance per research-month, preferring problems nobody else is known to be on."""
         best, best_score = READ_OPTION, 0.0
         for o in decision.options:
             p = view.problems.get(o.id)
             if p is None or not o.enabled:
                 continue
-            months = p.player_months_left or 1e9
-            score = p.importance_estimate / (1.0 + months / 12.0) / (1.0 + len(p.rumors))
+            score = self.problem_score(p)
             if score > best_score:
                 best, best_score = o.id, score
         return best
+
+    def fieldwork(self, view: PlayerView) -> list[Command]:  # type: ignore[valid-type]
+        """Set out (alone) for a current problem that needs the field; drop it for the best other if they can't."""
+        pl = view.player
+        cur = view.problems.get(pl.current_problem_id or "")
+        if cur is None or not cur.fieldwork or pl.away_problem_id == cur.id or not pl.alive:
+            return []
+        if not cur.fieldwork_blocked:
+            return [StartFieldwork(problem_id=cur.id)]
+        others = [p for p in view.problems.values()
+                  if p.attemptable and not p.closed and not p.needs_equipment and p.id != cur.id]
+        best = max(others, key=lambda p: (self.problem_score(p), p.id), default=None)
+        return [ChooseProblem(problem_id=best.id if best is not None and self.problem_score(best) > 0 else None)]
 
     def commands(self, view: PlayerView) -> list[Command]:  # type: ignore[valid-type]
         """Extra commands to issue before advancing (e.g. publishing held results)."""
@@ -213,6 +233,7 @@ class Policy:
         out.extend(self.workshop(view))
         out.extend(self.collaborate(view))
         out.extend(self.paradigms(view))
+        out.extend(self.fieldwork(view))
         return out
 
     credit_split = "contribution"  # generous | contribution | self_serving

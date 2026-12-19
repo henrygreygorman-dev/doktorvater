@@ -25,6 +25,8 @@ from .systems import (
     awareness,
     careers,
     collaboration,
+    disciplines,
+    fieldwork,
     paradigms,
     economy,
     offices,
@@ -61,7 +63,8 @@ Phase = Callable[[TermContext], None]
 
 def _active(state: GameState) -> list:
     return [c for c in state.living_characters()
-            if c.position != Position.NONE or c.career_id is not None or c.id == state.player_character_id]
+            if c.position != Position.NONE or c.career_id is not None or c.id == state.player_character_id
+            or c.fieldwork_until is not None]  # a local scholar working with a visitor (M11.3)
 
 
 BACKGROUND_TERM = Term.SUMMER  # when background characters do their year's work
@@ -87,7 +90,8 @@ def background_ids(state: GameState, content: Content) -> set[str]:
     from .systems.appointments import _lineage_ids
 
     # Promoted at once: anyone the player has plans with, and anyone who has joined the lineage since.
-    promoted = ({q.target_id for q in state.interaction_queue} | _lineage_ids(state)) & out
+    promoted = ({q.target_id for q in state.interaction_queue} | _lineage_ids(state)
+                | {x for x in out if (c := state.characters.get(x)) is not None and c.fieldwork_until is not None}) & out
     if promoted:
         state.background = [x for x in state.background if x not in promoted]
         out -= promoted
@@ -138,6 +142,7 @@ def phase_research(ctx: TermContext) -> None:
     with equipment.frozen(ctx.state):
         research.run_research(ctx.state, ctx.content, months)
     awareness.term_update(ctx.state, ctx.content, ctx.budgets)  # reading; seminars and friends at year end
+    fieldwork.term_update(ctx.state, ctx.content)  # the term in the field (10, M11.3)
 
 
 def phase_advising(ctx: TermContext) -> None:
@@ -185,6 +190,7 @@ def phase_aging_and_mortality(ctx: TermContext) -> None:
     if ctx.state.date.is_year_end:
         students.privatdozent_attrition(ctx.state, ctx.content)
         institutions.year_end(ctx.state, ctx.content)
+        disciplines.year_end(ctx.state, ctx.content)
         equipment.year_end(ctx.state, ctx.content)
         collaboration.year_end(ctx.state, ctx.content)
         paradigms.year_end(ctx.state, ctx.content)

@@ -36,6 +36,7 @@ def instantiate_programs(state: GameState, content: Content) -> None:
                 earliest_year=p.earliest_year,
                 is_anomaly=p.is_anomaly,
                 min_equipment=dict(p.min_equipment),
+                fieldwork=p.fieldwork.model_dump() if p.fieldwork is not None else None,
             )
     from .paradigms import seed
 
@@ -49,6 +50,8 @@ def requirements_met(state: GameState, problem: Problem) -> bool:
 def is_open(state: GameState, problem: Problem) -> bool:
     """Open problems are known to the world and can be attempted."""
     if problem.closed:
+        return False
+    if problem.discipline_id in state.pending_disciplines:  # a discipline that doesn't exist yet (10, M11.1)
         return False
     if problem.earliest_year is not None and state.date.year < problem.earliest_year:
         return False
@@ -142,10 +145,14 @@ def ensure_minimum_problems(state: GameState, content: Content) -> None:
 
     Only minor problems count: they're the ones everyone in the field knows (04 "Finding problems").
     """
+    from .disciplines import active
+
     minimum = content.balance.problems.open_min_per_discipline
-    for disc_id in sorted(content.disciplines):
+    for disc_id in active(state, content):
+        year = state.date.year
         programs = [content.programs[k] for k in sorted(content.programs)
-                    if disc_id in content.programs[k].discipline_ids and program_active(state, content, k)]
+                    if disc_id in content.programs[k].discipline_ids and program_active(state, content, k)
+                    and (content.programs[k].minor_from is None or year >= content.programs[k].minor_from)]
         if not programs:
             continue
         missing = minimum - sum(1 for p in open_problems(state, disc_id) if p.minor)

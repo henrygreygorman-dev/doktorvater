@@ -53,6 +53,17 @@ def compute_budget(c: Character, content: Content, date: GameDate, *, has_studen
     if in_debt:
         total *= 1.0 - content.balance.money.debt_work_penalty
     mult = max(0.25, F.scutwork_cost_multiplier(c.stats_true.forbearance, b))
+    if c.fieldwork_until is not None and date.index <= c.fieldwork_until:
+        # In the field (10, M11.3): no lectures, offices or advising; everything goes to the one problem, and
+        # letters home count for less.
+        alloc = c.allocation or dict(content.balance.default_allocation)
+        corr = alloc.get(A.CORRESPOND, 0.0)
+        factor = content.fieldwork.correspond_factor if content.fieldwork is not None else 0.5
+        months = {a: 0.0 for a in ActionType}
+        months[A.RESEARCH] = total * (1.0 - corr)
+        months[A.CORRESPOND] = total * corr * factor / mult
+        return TermBudget(total_months=total, teaching_months=0.0, scutwork_multiplier=mult, slipped_months=0.0,
+                          months=months, in_debt=in_debt)
 
     teaching = 0.0 if episode else F.teaching_months(c.position, date.is_teaching, b)  # no lectures in an episode
     if not episode and c.career_id is not None and c.position.value == "none":  # a career's obligation (10, M10.4)

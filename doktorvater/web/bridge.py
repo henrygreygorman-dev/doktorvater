@@ -12,6 +12,7 @@ import json
 
 from pydantic import TypeAdapter, ValidationError
 
+from doktorvater import bookmarks as bm
 from doktorvater.engine import Session
 from doktorvater.engine.commands import Command, CommandError
 from doktorvater.engine.content import Content, load_content
@@ -27,8 +28,20 @@ class WebGame:
         self._log_sent = 0
 
     # --- lifecycle -------------------------------------------------------------
-    def new(self, seed: int) -> str:
-        self.session = Session.new(int(seed), self.content)
+    def bookmarks(self) -> str:
+        """Where a game can start (10, M11.4): the start screen's list. ``prerun``: the world is played up to the
+        year first, which takes a while the first time."""
+        out = []
+        for b in self.content.scenario.bookmarks:
+            f = b.founder or self.content.scenario.founder
+            out.append({"id": b.id, "name": b.name, "year": b.year, "description": b.description.strip(),
+                        "founder": f.name, "discipline": self.content.disciplines[f.discipline_id].name,
+                        "university": self.content.universities[f.university_id].name,
+                        "prerun": bm.needs_prerun(self.content, b.id)})
+        return json.dumps(out, ensure_ascii=False)
+
+    def new(self, seed: int, bookmark_id: str | None = None) -> str:
+        self.session = Session(self.content, bm.start(self.content, int(seed), bookmark_id or None))
         self._log_sent = 0
         return self.view()
 

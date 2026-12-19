@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .content import Content
 from .decisions import resolver_for
 from .model import ActionType, GameState, Position
-from .systems import awareness, collaboration, equipment, interactions, offices, paradigms, research, succession, testing
+from .systems import awareness, collaboration, equipment, fieldwork, interactions, offices, paradigms, research, succession, testing
 from .systems.lineage import current_students
 
 
@@ -142,6 +142,14 @@ class CancelInteraction(_Cmd):
     queue_id: str
 
 
+class StartFieldwork(_Cmd):
+    """Set out to work on a problem that needs fieldwork, taking some of your students along (10, M11.3)."""
+
+    type: Literal["start_fieldwork"] = "start_fieldwork"
+    problem_id: str
+    student_ids: list[str] = []
+
+
 class Retire(_Cmd):
     """Retire as emeritus and hand the game to an heir (opens the succession choice)."""
 
@@ -152,7 +160,7 @@ Command = Annotated[
     SetAllocation | ResolveDecision | ChooseProblem | PublishFinding | RushPublication
     | AssignStudentProblem | SetAdvisingWeight | Retire | StartReplication | StopReplication
     | BuyEquipment | PetitionInstitute | InviteCollaborator | EndCollaboration | DeclareStance | ResignEditorship
-    | QueueInteraction | CancelInteraction,
+    | QueueInteraction | CancelInteraction | StartFieldwork,
     Field(discriminator="type"),
 ]
 
@@ -188,7 +196,22 @@ def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # 
         resolver_for(decision.kind)(state, content, decision, option.id)
         return
 
+    if isinstance(cmd, StartFieldwork):
+        p = state.problems.get(cmd.problem_id)
+        if p is None:
+            raise CommandError("no such problem")
+        why = fieldwork.why_not(state, content, player, p)
+        if why is not None:
+            raise CommandError(f"you can't set out for that: {why}")
+        allowed = {s.id: s for s in fieldwork.party_candidates(state, player)}
+        if any(sid not in allowed for sid in cmd.student_ids):
+            raise CommandError("only your own doctoral students at home can come along")
+        fieldwork.start(state, content, player, p, [allowed[sid] for sid in cmd.student_ids])
+        return
+
     if isinstance(cmd, ChooseProblem):
+        if fieldwork.in_field(player, state.date.index):
+            raise CommandError("you are away in the field; the problem you went for is your work until you return")
         try:
             research.set_current_problem(state, player, cmd.problem_id)
         except ValueError as e:

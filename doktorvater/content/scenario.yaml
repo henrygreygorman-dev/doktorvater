@@ -34,3 +34,116 @@ founder:
 
 # Age range of the generated NPC professors who hold the other chairs at the start.
 npc_ordinarius_age: [38, 66]
+
+# M11 (10, 11.4): where a game can start. The first is the default. A bookmark later than start_year plays
+# the world headless from start_year (the scenario's founder run by a simple policy, with a fixed seed per
+# bookmark), then seats its founder with a backstory: an old teacher (emeritus), a friend and a rival.
+# The founders are invented: types of their time, not portraits of anyone.
+bookmarks:
+  - id: goettingen_1810
+    name: The prince of mathematicians
+    year: 1810
+    description: >
+      Göttingen, 1810. A mathematician of the first rank, perfectionist and solitary, with a chair, an
+      observatory and no school. The default start.
+
+  - id: berlin_1810
+    name: The new university
+    year: 1810
+    description: >
+      Berlin, 1810. The new university opens in a defeated Prussia, built around the idea that teaching and
+      research belong together. A classical philologist with a seminar and every text in Greek to edit.
+    founder:
+      name: August Wilhelm Brenner
+      birth_year: 1784
+      sex: male
+      registered_religion: protestant
+      background: pastors_son
+      origin: german
+      university_id: berlin
+      position: ordinarius
+      discipline_id: philology
+      stats: {insight: 14, rigor: 15, breadth: 12, erudition: 16, sitzfleisch: 13, forbearance: 9, charm: 11, inspiration: 13, respectability: 10}
+      traits: [combative, ambitious, gregarious]
+      ideology: liberal
+      conviction: 0.4
+      romantic_axis: 0.3
+      money: 1200
+      prestige: 30
+
+  - id: giessen_1824
+    name: The laboratory
+    year: 1824
+    description: >
+      Giessen, 1824. A small Hessian university, and a young chemist back from Paris with an
+      extraordinary professorship, no laboratory to speak of and a method for analysing organic compounds
+      quickly. Students could be trained here by the dozen, if anyone would pay for the rooms.
+    founder:
+      name: Heinrich Ludwig Kessler
+      birth_year: 1802
+      sex: male
+      registered_religion: protestant
+      background: craftsman
+      origin: german
+      university_id: giessen
+      position: extraordinarius
+      discipline_id: chemistry
+      stats: {insight: 15, rigor: 13, breadth: 12, erudition: 10, sitzfleisch: 15, forbearance: 6, charm: 12, inspiration: 15, respectability: 7}
+      traits: [ambitious, combative, prolific]
+      ideology: liberal
+      conviction: 0.3
+      romantic_axis: -0.2
+      money: 400
+      prestige: 12
+    advisor_name: Jean-Baptiste Morel
+
+  - id: berlin_1834
+    name: The seminar
+    year: 1834
+    description: >
+      Berlin, 1834. A historian who believes the past should be told from the documents, as it actually
+      happened, and that students learn it best around a table with the sources in front of them.
+    founder:
+      name: Friedrich Christoph Merkel
+      birth_year: 1796
+      sex: male
+      registered_religion: protestant
+      background: pastors_son
+      origin: german
+      university_id: berlin
+      position: ordinarius
+      discipline_id: history
+      stats: {insight: 14, rigor: 15, breadth: 14, erudition: 15, sitzfleisch: 14, forbearance: 11, charm: 12, inspiration: 12, respectability: 11}
+      traits: [cautious, gregarious, stubborn]
+      ideology: conservative
+      conviction: 0.4
+      romantic_axis: 0.1
+      money: 1500
+      prestige: 28
+    advisor_name: Barthold Georg Hennings
+
+  - id: leipzig_1879
+    name: The new science
+    year: 1879
+    description: >
+      Leipzig, 1879. A physiologist turned philosopher who wants to measure the mind, with a chair, a room
+      full of chronoscopes and a stream of students from everywhere. Psychology is about to be a discipline
+      of its own; this is where it starts.
+    founder:
+      name: Gustav Reinhold Thalberg
+      birth_year: 1832
+      sex: male
+      registered_religion: protestant
+      background: pastors_son
+      origin: german
+      university_id: leipzig
+      position: ordinarius
+      discipline_id: psychology
+      stats: {insight: 14, rigor: 14, breadth: 15, erudition: 14, sitzfleisch: 16, forbearance: 10, charm: 10, inspiration: 14, respectability: 12}
+      traits: [prolific, gregarious, stubborn]
+      ideology: liberal
+      conviction: 0.2
+      romantic_axis: -0.3
+      money: 2000
+      prestige: 30
+    advisor_name: Ernst Heinrich Vollmer

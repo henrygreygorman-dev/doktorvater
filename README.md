@@ -44,7 +44,9 @@ You need [uv](https://docs.astral.sh/uv/), which installs the right Python (3.12
 
    Saves stay in that browser: it autosaves, **Save** and **Load** use one slot, and **Game ▾** saves to and loads from files.
 
-   **Or in a terminal:** `uv run python -m doktorvater.ui`. Use a terminal of at least 140 × 40 characters with a Unicode font (on Windows, Windows Terminal). Terminal saves go to `saves/quicksave.json`; the two versions' save files are the same format.
+   **Where you start:** the start screen offers five bookmarks: a mathematician at Göttingen in 1810 (the default), a philologist at the new Berlin university (1810), a chemist at Giessen (1824), a historian in Berlin (1834) and a psychologist at Leipzig (1879). The later ones play the world up to their year first; the first time, that takes a while (up to a minute natively, more in the browser).
+
+   **Or in a terminal:** `uv run python -m doktorvater.ui` (add `--bookmark leipzig_1879` to skip the start screen). Use a terminal of at least 140 × 40 characters with a Unicode font (on Windows, Windows Terminal). Terminal saves go to `saves/quicksave.json`; the two versions' save files are the same format.
 
 ### Controls
 
@@ -115,6 +117,8 @@ Dull work costs more for scholars with low *Forbearance*, and some of it quietly
 - **Finding something** gives you a choice: publish now, hold it a while (it grows in importance, but you risk being scooped), or rush an unfinished result (less sound).
 - **Importance and soundness are uncertain.** Every finding has a public importance estimate and confidence, and a hidden truth. Later work that builds on it raises confidence; failures and replications can refute it, and refutations cascade down everything resting on it. The **Literature** tab lets you replicate others' results.
 - The **Programs** tab shows each program's known questions as a tree, its health (progressive or degenerating), milestones, and your lineage's stake.
+- **Fields are born.** History is there from the start; physiology, physical chemistry and psychology split off from their parents when enough work has been done in their programs (or at the latest by the end of their window). The first chair is founded, people whose work lies mostly in the new field move over (you're asked), and more chairs follow.
+- **Fieldwork.** Problems marked ⚑ can only be worked on in the field: an archive trip in the vacation, a year in Italy or Greece, years in Egypt. Set out from the Research tab: it costs money and leave, takes you away from lectures, offices and students at home, and brings Erudition, risks and surprises. Students can come along.
 
 ### Students and succession
 
@@ -185,9 +189,12 @@ The game covers antisemitism, the exclusion of women, nationalism and war in 19t
 uv run pytest                                                   # tests, including determinism
 uv run python -m doktorvater.sim --games 100 --policy school_builder --out runs.csv
 uv run python -m doktorvater.sim --games 100 --set balance.research.noise_sd=0.4
+uv run python -m doktorvater.tools.content                      # check the content: cycles, dates, reachability
+uv run python -m doktorvater.tools.content --tree egyptology    # a program's problems as a tree
 ```
 
 - **The engine** (`doktorvater/engine/`) is a pure, seeded, deterministic library. A save plus its seed reproduces a game exactly. UIs only read `engine.view.player_view(...)` and act through `engine.commands`.
-- **Content and balance** (universities, disciplines, programs, events, paradigms, apparatus, every tunable number) live in YAML in `doktorvater/content/`.
+- **Content and balance** (universities, disciplines, programs, events, paradigms, apparatus, fieldwork places, bookmarks, every tunable number) live in YAML in `doktorvater/content/`. `doktorvater.tools.content` checks it (dependency cycles, prerequisites dated after the problem, problems unreachable before 1914, emergence triggers that can't be met) and prints program trees.
+- **Bookmarks** (`doktorvater/bookmarks.py`): a later start plays the world headless from 1810 with a fixed seed (the scenario's founder run by the `cautious` policy), caches it per bookmark and content, then seats the new founder with an old teacher, a friend and a rival.
 - **The headless simulator** (`doktorvater/sim/`) plays many games with simple policies (`career_arc`, the default, plus `null`, `max_research`, `school_builder`, `cautious`, `prodigy_hunter`) and writes summary statistics, for balance tuning. Games run in parallel, one process per core (`--jobs N` to choose); the CSV is the same either way.
 - **Design documents** are in `docs/`: start with `01_vision.md` for the full design and `08_mvp_spec.md` for what's being built. `09_open_questions.md` lists what's undecided, and [progress.md](docs/progress.md) tracks the milestones. `CLAUDE.md` is a brief for coding agents.

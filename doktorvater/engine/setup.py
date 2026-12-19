@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from .calendar import GameDate, Term
 from .characters import generate_character
-from .content import Content
+from .content import Bookmark, Content, FounderDef
 from .model import Chair, Character, Estimate, GameState, Position, Stats, University
-from .systems import awareness, knowledge, offices, problems
+from .rng import GameRng
+from .systems import awareness, disciplines, knowledge, offices, problems, relationships
 from .turn import prepare_next_term
 
 
@@ -39,8 +40,8 @@ def _build_universities(content: Content, year: int) -> dict[str, University]:
     return out
 
 
-def _make_founder(state: GameState, content: Content) -> Character:
-    f = content.scenario.founder
+def _make_founder(state: GameState, content: Content, f: FounderDef | None = None) -> Character:
+    f = f or content.scenario.founder
     stats = Stats(**f.stats)
     bg = content.backgrounds[f.background]
     return Character(
@@ -68,8 +69,13 @@ def _make_founder(state: GameState, content: Content) -> Character:
     )
 
 
-def new_game(content: Content, seed: int) -> GameState:
+def new_game(content: Content, seed: int, bookmark_id: str | None = None) -> GameState:
+    """A new game at the scenario's start. A bookmark in start_year swaps in its founder; later bookmarks need a
+    world played up to their year first (``doktorvater.bookmarks.start``, which ends in ``seat_founder``)."""
     sc = content.scenario
+    bm = sc.bookmark(bookmark_id)
+    if bm is not None and bm.year > sc.start_year:
+        raise ValueError(f"bookmark {bm.id} starts in {bm.year}: use doktorvater.bookmarks.start")
     state = GameState(
         content_fingerprint=content.fingerprint,
         seed=seed,
@@ -79,8 +85,9 @@ def new_game(content: Content, seed: int) -> GameState:
     )
     state.universities = _build_universities(content, sc.start_year)
 
-    founder = _make_founder(state, content)
+    founder = _make_founder(state, content, bm.founder if bm is not None else None)
     state.characters[founder.id] = founder
+    state.bookmark_id = bm.id if bm is not None else None
     state.player_character_id = founder.id
     state.player_history = [founder.id]
     state.lineage_root_id = founder.id
@@ -117,10 +124,83 @@ def new_game(content: Content, seed: int) -> GameState:
         kind="milestone",
         character_ids=[founder.id],
     )
+    disciplines.setup(state, content)
     problems.instantiate_programs(state, content)
     offices.setup(state, content)  # editors for the journals that exist; academies half full
     for cid in sorted(state.characters):  # established scholars know much of their field (04 "Finding problems")
         awareness.seed(state, content, state.characters[cid])
     knowledge.seed(state, content, founder)  # the founder knows their colleagues (10, M9.1)
+    prepare_next_term(state, content)
+    return state
+
+
+def _seat(state: GameState, c: Character) -> None:
+    """Give an ordinarius founder a chair at their university: an empty one, else one founded for them."""
+    if c.position != Position.ORDINARIUS or c.university_id is None:
+        return
+    uni = state.universities[c.university_id]
+    idx = next((i for i, ch in enumerate(uni.chairs)
+                if ch.discipline_id == c.discipline_id and ch.holder_id is None and ch.rank == "ordinarius"), None)
+    if idx is None:
+        uni.chairs.append(Chair(discipline_id=c.discipline_id, rank="ordinarius"))
+        idx = len(uni.chairs) - 1
+    uni.chairs[idx].holder_id = c.id
+    state.vacancies = [v for v in state.vacancies if not (v.university_id == uni.id and v.chair_index == idx)]
+
+
+def seat_founder(state: GameState, content: Content, bookmark: Bookmark, seed: int) -> GameState:
+    """A later start (10, M11.4): put the bookmark's founder into a world played up to its year.
+
+    Whoever the pre-run's player was becomes one more scholar of the world. What belonged to the player (pending
+    decisions, what they knew, their ledger) goes; the founder arrives with an old teacher, now emeritus, a friend
+    and a rival among the colleagues. From here the game runs on its own seed.
+    """
+    f = bookmark.founder or content.scenario.founder
+    if f.discipline_id in state.pending_disciplines:  # the founder starts the field: it exists from today
+        disciplines.emerge(state, content, f.discipline_id)
+    state.seed = seed
+    state.__pydantic_private__["_rng"] = GameRng(seed=seed)  # type: ignore[index]
+    rng = state.rng
+    for attr in ("pending_decisions", "interaction_queue", "month_demands", "stress_notes", "favors", "ledger",
+                 "new_discoveries", "event_hooks"):
+        setattr(state, attr, [])
+    state.knowledge = {}
+    state.nobel_nominations = {}
+
+    founder = _make_founder(state, content, f)
+    state.characters[founder.id] = founder
+    _seat(state, founder)
+    state.player_character_id = founder.id
+    state.player_history = [founder.id]
+    state.lineage_root_id = founder.id
+    state.bookmark_id = bookmark.id
+
+    uni = content.universities[f.university_id]
+    advisor = generate_character(state, content, university=uni, discipline_id=f.discipline_id,
+                                 position=Position.EMERITUS, birth_year=f.birth_year - rng.randint(26, 34))
+    if bookmark.advisor_name:
+        advisor.name = bookmark.advisor_name
+    advisor.prestige = round(rng.uniform(25.0, 45.0), 1)
+    advisor.allocation = dict(content.balance.default_allocation)
+    state.characters[advisor.id] = advisor
+    founder.advisor_ids = [advisor.id]
+    relationships.change(state, founder.id, advisor.id, 35.0)
+
+    home = state.universities[f.university_id]
+    what = f"the chair of {content.disciplines[f.discipline_id].name}" if founder.position == Position.ORDINARIUS \
+        else f"an extraordinary professorship of {content.disciplines[f.discipline_id].name}"
+    state.add_log(f"{state.date.year}: {founder.name} takes up {what} at {home.name}, a student of {advisor.name}.",
+                  kind="milestone", character_ids=[founder.id, advisor.id])
+    if bookmark.friend_and_rival:
+        year = state.date.year
+        near = {d for d in content.disciplines if content.adjacency(f.discipline_id, d, year) >= 0.5}
+        pool = sorted((c for c in state.living_in(Position.ORDINARIUS, Position.EXTRAORDINARIUS)
+                       if c.discipline_id in near and c.id not in (founder.id, advisor.id)), key=lambda c: c.id)
+        if len(pool) >= 2:
+            friend, rival = rng.sample(pool, 2)
+            relationships.change(state, founder.id, friend.id, 45.0)
+            relationships.change(state, founder.id, rival.id, -45.0)
+    awareness.seed(state, content, founder)
+    knowledge.seed(state, content, founder)
     prepare_next_term(state, content)
     return state

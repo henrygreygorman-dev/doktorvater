@@ -13,7 +13,7 @@ from .. import formulas as F
 from ..content import Content
 from ..decisions import open_decision, register_resolver
 from ..model import Authorship, Character, Decision, DecisionOption, EventHook, Finding, GameState, Position, Problem
-from . import awareness, collaboration, equipment, paradigms, stress
+from . import awareness, collaboration, equipment, fieldwork, paradigms, stress
 from .careers import research_factor
 from .problems import attemptable_by, is_open
 
@@ -34,8 +34,12 @@ def advisor_inspiration(state: GameState, c: Character) -> float | None:
     return None
 
 
-def expected_progress_per_month(state: GameState, content: Content, c: Character, p: Problem) -> float:
-    """Progress per research month without noise (also used for NPC planning)."""
+def expected_progress_per_month(state: GameState, content: Content, c: Character, p: Problem,
+                                planning: bool = False) -> float:
+    """Progress per research month without noise (also used for NPC planning: ``planning`` counts a problem
+    that needs fieldwork as if they were in the field)."""
+    if p.fieldwork is not None and not planning and fieldwork.blocks(state, c, p):
+        return 0.0  # only in the field (10, M11.3)
     disc = content.disciplines[p.discipline_id]
     s = c.stats_true
     insight, in_field = collaboration.team_insight_and_field(state, c, p)  # a team works with its best Insight
@@ -444,19 +448,29 @@ def choose_problem_for_npc(
     from .offices import prize_for
 
     pull = content.balance.offices.prize_pull
+    if any(p.fieldwork is not None for p in candidates):  # only fieldwork they could set out for now
+        candidates = [p for p in candidates if p.fieldwork is None or fieldwork.why_not(state, content, c, p) is None]
+        if not candidates:
+            return
+    willing = content.fieldwork.npc_willingness if content.fieldwork is not None else 0.0
     weights = []
     for p in candidates:
-        rate = expected_progress_per_month(state, content, c, p) * research_months  # per term
+        rate = expected_progress_per_month(state, content, c, p, planning=True) * research_months  # per term
         terms = (p.difficulty - p.progress_true.get(c.id, 0.0)) / max(rate, 1e-6)
         w = max(p.importance_estimate, 0.05) / (1.0 + terms / 6.0)
         if p.discipline_id != c.discipline_id:
             w *= F.off_discipline_multiplier(c.stats_true.breadth, content.balance) ** 2 * 0.5
         if not p.minor and prize_for(state, p.id) is not None:
             w *= pull  # a prize question pulls effort (03 "Academies and prizes")
+        if p.fieldwork is not None:
+            w *= willing  # travel is a big step
         weights.append(w)
     if sum(weights) <= 0:  # nothing they could make headway on (e.g. only far-off fields, no Breadth)
         return
-    c.current_problem_id = state.rng.weighted_choice(candidates, weights).id
+    chosen = state.rng.weighted_choice(candidates, weights)
+    c.current_problem_id = chosen.id
+    if chosen.fieldwork is not None:
+        fieldwork.start(state, content, c, chosen)
 
 
 # --- the research phase ------------------------------------------------------------

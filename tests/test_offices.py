@@ -62,7 +62,7 @@ def test_content_has_journals_academies_and_the_nobel(content):
     assert {"crelle", "annalen_physik", "hermes"} <= set(content.journals)
     assert all(j.disciplines for j in content.journals.values())
     assert {"berlin_academy", "goettingen_society"} <= set(content.academies)
-    assert content.balance.offices.nobel_disciplines == ["physics", "chemistry"]
+    assert content.balance.offices.nobel_disciplines == ["physics", "chemistry", "physiology"]
 
 
 def test_a_new_game_has_editors_and_half_full_academies(content):

@@ -203,8 +203,8 @@ def open_vacancies(state: GameState, content: Content) -> None:
 def _stake(state: GameState, content: Content, vac: Vacancy) -> bool:
     """Whether this vacancy touches the player enough to ask them (10, Phase 0.1)."""
     p = state.player
-    if not p.alive:
-        return False
+    if not p.alive or (p.fieldwork_until is not None and state.date.index <= p.fieldwork_until):
+        return False  # away in the field: no lobbying (10, M11.3)
     if p.university_id == vac.university_id and p.position in (Position.ORDINARIUS, Position.EXTRAORDINARIUS):
         if vac.discipline_id == p.discipline_id or content.adjacency(
                 p.discipline_id, vac.discipline_id, state.date.year) >= content.balance.appointments.prompt_adjacency:

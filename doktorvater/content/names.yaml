@@ -55,3 +55,27 @@
   female: [Verena, Anna, Elisabeth, Barbara, Regula, Margaretha, Susanna, Katharina]
   surnames: [Bühler, Keller, Meier, Huber, Gerber, Brunner, Frei, Steiner, Zürcher,
              Baumgartner, Wyss, Hess]
+
+# M11: local scholars met in the field (fieldwork.yaml places). No university draws from these.
+- id: italian
+  religions: [catholic]
+  male: [Giovanni, Giuseppe, Luigi, Francesco, Antonio, Carlo, Pietro, Domenico, Vincenzo, Michele,
+         Raffaele, Gaetano, Enrico, Alessandro, Filippo]
+  female: [Maria, Giulia, Teresa, Anna, Rosa, Lucia, Caterina, Elena, Francesca, Angela]
+  surnames: [Rossi, Bianchi, Romano, Colombo, Ricci, Marino, Greco, Bruno, Gallo, Conti, De Luca,
+             Mancini, Costa, Giordano, Rizzo, Lombardi, Moretti, Barbieri, Fontana, Santoro]
+
+- id: greek
+  religions: [orthodox]
+  male: [Georgios, Ioannis, Konstantinos, Dimitrios, Nikolaos, Panagiotis, Spyridon, Andreas,
+         Christos, Athanasios, Evangelos, Stavros]
+  female: [Maria, Eleni, Aikaterini, Sophia, Anastasia, Despina, Vasiliki, Kalliope]
+  surnames: [Papadopoulos, Vlachos, Antoniou, Georgiou, Nikolaidis, Karagiannis, Oikonomou,
+             Makris, Christodoulou, Stavropoulos, Pappas, Dimitriou, Angelopoulos, Kyriakou]
+
+- id: egyptian
+  religions: [muslim]
+  male: [Ahmad, Muhammad, Mahmud, Ali, Hasan, Husayn, Ibrahim, Mustafa, Yusuf, Rifaa, Abd al-Rahman, Salih]
+  female: [Fatima, Aisha, Zaynab, Khadija, Amina, Nafisa, Hafsa, Ruqayya]
+  surnames: [al-Tahtawi, Kamal, Mubarak, al-Falaki, Rashid, Sabri, Hamdi, Abu Bakr, al-Bustani, Effendi,
+             Fahmi, Shukri, Zaki, Lutfi]

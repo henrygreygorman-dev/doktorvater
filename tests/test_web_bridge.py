@@ -112,5 +112,6 @@ def test_engine_archive_holds_engine_content_and_bridge_only():
     assert "doktorvater/web/bridge.py" in names
     assert any(n.startswith("doktorvater/engine/") for n in names)
     assert any(n.startswith("doktorvater/content/") and n.endswith(".yaml") for n in names)
-    assert not any(n.startswith(("doktorvater/ui/", "doktorvater/sim/")) for n in names)
+    assert not any(n.startswith("doktorvater/ui/") for n in names)
+    assert "doktorvater/bookmarks.py" in names and "doktorvater/sim/runner.py" in names  # later starts pre-run (M11)
     assert not any("__pycache__" in n or n.endswith((".js", ".css", ".html")) for n in names)

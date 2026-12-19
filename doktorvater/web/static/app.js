@@ -362,6 +362,7 @@ function problemTip(p) {
   if (p.founds) lines.push(`Would found ${p.founds}. Too early, and you'll be taken for a crank.`);
   if (p.anomaly_of) lines.push(`An anomaly for ${p.anomaly_of}.`);
   if (p.prize) lines.push(`Prize question: ${p.prize}.`);
+  if (p.fieldwork) lines.push(`Only in the field: ${p.fieldwork}.`);
   return lines.join("\n");
 }
 
@@ -380,6 +381,7 @@ function currentProblemCard() {
     const name = f ? `${f.author_names.join(", ")}’s “${f.problem_name}”` : "a finding";
     h += `<div class="cyan">Replicating ${esc(name)}: ${num(p.replication_months_left)} research-months left (this comes first).</div>`;
   }
+  if (p.away) h += `<div class="cyan bold">${esc(p.away)}</div>`;
   if (!p.current_problem_id) {
     return h + `<div><i>Reading widely (no problem). Pick one from the table below.</i></div></div>`;
   }
@@ -395,6 +397,10 @@ function currentProblemCard() {
   if (pr.founds) h += `<div class="line magenta">This would found ${esc(pr.founds)}. Too early, and you'll be taken for a crank.</div>`;
   else if (pr.anomaly_of) h += `<div class="line magenta">An anomaly for ${esc(pr.anomaly_of)}: solving it may save the paradigm, or sink it.</div>`;
   if (pr.prize) h += `<div class="line yellow">A prize question: ${esc(pr.prize)}. A solution before then wins it; the best essay may.</div>`;
+  if (pr.fieldwork && p.away_problem_id !== pr.id) {
+    h += `<div class="line yellow">Only in the field: ${esc(pr.fieldwork)}. Nothing moves on it at home.
+      <button class="small" data-act="fieldwork" data-id="${esc(pr.id)}" ${pr.fieldwork_blocked || V.game_over ? "disabled" : ""}${tip(pr.fieldwork_blocked ? "You can't: " + pr.fieldwork_blocked : "Set out: away from lectures, offices and students at home for the whole time.")}>Set out…</button></div>`;
+  }
   if (p.team.length)
     h += `<div class="line">Working with you: <span class="cyan">${p.team.map((m) =>
       `${who(m.id, m.name)} (${m.role === "hands" ? "hands" : "colleague"}${m.same_university ? "" : ", by letter"}, ${pct(m.work_share)} of the work)`).join(", ")}</span></div>`;
@@ -434,6 +440,7 @@ function tabResearch() {
         if (p.founds) s += `<span class="tag magenta"${tip("Its solution would found " + p.founds)}>★ founds ${esc(p.founds)}</span>`;
         else if (p.anomaly_of && !p.closed) s += `<span class="tag magenta"${tip("An anomaly: it strains " + p.anomaly_of)}>◆ anomaly</span>`;
         if (p.prize && !p.closed) s += `<span class="tag yellow"${tip("Prize question: " + p.prize)}>§ prize</span>`;
+        if (p.fieldwork) s += `<span class="tag cyan"${tip("Only in the field: " + p.fieldwork)}>⚑ field</span>`;
         if (p.needs_equipment.length) s += ` <span class="dim">[needs ${esc(p.needs_equipment.join(", "))}]</span>`;
         return s;
       }, sort: (p) => p.name },
@@ -1176,7 +1183,7 @@ async function loadText(text) {
   if (r.warning) toast(r.warning);
   handlePending();
 }
-async function newGame(seed) {
+async function newGame(seed, bookmark = null) {
   UI.auto = false;
   LOG.length = 0;
   $("#log").innerHTML = "";
@@ -1185,7 +1192,7 @@ async function newGame(seed) {
   UI.drawer = null;
   $("#drawer-root").innerHTML = "";
   UI.tab = "research";
-  const v = JSON.parse(await call("new", seed));
+  const v = JSON.parse(await call("new", seed, bookmark));
   appendLog(v.log_from, v.log);
   V = v;
   render();
@@ -1290,6 +1297,17 @@ const ACT = {
   replicate: (d) => offerReplication(d.id),
   equipment: offerEquipment,
   petition: offerPetition,
+  fieldwork: async (d) => {
+    const pr = V.problems[d.id];
+    if (!pr) return;
+    const opts = [{ id: "alone", label: "Go alone" }];
+    if (V.students.length > 1) opts.push({ id: "all", label: `Take all ${V.students.length} of your students` });
+    for (const s of V.students) opts.push({ id: s.id, label: `Take ${s.name}` });
+    const c = await choose("Fieldwork", `Set out for ${pr.name}? ${pr.fieldwork}. While away you give no lectures, hold no offices and advise nobody at home; letters count for less. A professor needs leave: favor with the ministry, or it costs standing. Students who come along learn fast and grow close, and share the dangers.`, opts);
+    if (c == null) return;
+    const ids = c === "alone" ? [] : c === "all" ? V.students.map((s) => s.id) : [c];
+    command({ type: "start_fieldwork", problem_id: pr.id, student_ids: ids });
+  },
   resign: async (d) => {
     const j = V.offices.journals.find((x) => x.id === d.id);
     const c = await choose("Give up an editorship", `Give up the ${j.name}? The next best-placed colleague takes it.`, [{ id: "yes", label: `Give up the ${j.name}` }, { id: "no", label: "Keep it" }]);
@@ -1393,8 +1411,15 @@ function gameMenu(anchor) {
   m.addEventListener("click", async (e) => {
     const k = e.target.dataset.m;
     if (k === "new") {
-      const seed = prompt("Start a new game. Seed (any number; the same seed gives the same world):", String(Math.floor(Math.random() * 100000)));
-      if (seed != null && seed.trim() !== "" && !isNaN(Number(seed))) await newGame(Number(seed));
+      const marks = JSON.parse(await call("bookmarks"));
+      const b = await choose("New game", "Where do you start? (Later starts play the world up to their year first: the first time, that takes a minute or more.)",
+        marks.map((x) => ({ id: x.id, label: `${x.year}, ${x.university}: ${x.name} (${x.discipline})` })));
+      if (b == null) return;
+      const seed = prompt("Seed (any number; the same seed gives the same game):", String(Math.floor(Math.random() * 100000)));
+      if (seed != null && seed.trim() !== "" && !isNaN(Number(seed))) {
+        if (marks.find((x) => x.id === b)?.prerun) toast("Playing the world up to the start…");
+        await newGame(Number(seed), b);
+      }
     } else if (k === "download") {
       const text = await call("save");
       const a = document.createElement("a");
@@ -1496,18 +1521,26 @@ async function bootStatus(m) {
   let h = "";
   if (auto) h += `<button class="primary" data-boot="auto">Continue: ${esc(auto.name)}, ${esc(auto.date_label)}<br><span class="hint" style="color:inherit;opacity:.8">autosaved ${esc(ago(auto.saved_at))}</span></button>`;
   if (quick) h += `<button data-boot="quick">Load your save: ${esc(quick.name)}, ${esc(quick.date_label)}</button>`;
-  h += `<div class="row"><button class="${auto ? "" : "primary"}" data-boot="new">New game</button> <label class="hint">seed <input type="number" id="boot-seed" value="${Math.floor(Math.random() * 100000)}"></label></div>
+  const marks = JSON.parse(await call("bookmarks"));
+  h += `<div class="bookmarks">${marks.map((x, i) => `<label class="bookmark"${tip(x.description)}><input type="radio" name="bookmark" value="${esc(x.id)}" ${i ? "" : "checked"}>
+      <b>${x.year}, ${esc(x.university)}</b> · ${esc(x.name)} <span class="hint">${esc(x.founder)}, ${esc(x.discipline)}${x.prerun ? " · the world is played up to " + x.year + " first" : ""}</span></label>`).join("")}</div>
+    <div class="row"><button class="${auto ? "" : "primary"}" data-boot="new">New game</button> <label class="hint">seed <input type="number" id="boot-seed" value="${Math.floor(Math.random() * 100000)}"></label></div>
     <button data-boot="file">Load a save file…</button>`;
   box.innerHTML = h;
   box.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-boot]");
     if (!b) return;
+    if (!b.matches("button")) return;
     box.querySelectorAll("button").forEach((x) => (x.disabled = true));
     st.textContent = "Starting…";
     try {
       if (b.dataset.boot === "auto") await loadText(auto.text);
       else if (b.dataset.boot === "quick") await loadText(quick.text);
-      else if (b.dataset.boot === "new") await newGame(Number($("#boot-seed").value) || 1);
+      else if (b.dataset.boot === "new") {
+        const mark = box.querySelector("input[name=bookmark]:checked")?.value || null;
+        if (marks.find((x) => x.id === mark)?.prerun) st.textContent = "Playing the world up to the start (a minute or more the first time)…";
+        await newGame(Number($("#boot-seed").value) || 1, mark);
+      }
       else if (b.dataset.boot === "file") { $("#file-input").click(); box.querySelectorAll("button").forEach((x) => (x.disabled = false)); st.textContent = ""; return; }
       $("#boot").remove();
     } catch (err) {

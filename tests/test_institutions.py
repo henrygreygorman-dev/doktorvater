@@ -19,8 +19,9 @@ def test_new_chairs_are_founded_and_capped(content):
     for _ in range(10):
         institutions.year_end(state, eager)
     cap = eager.balance.institutions.max_chairs_per_discipline
+    from doktorvater.engine.systems.disciplines import active
     for u in state.universities.values():
-        for d in eager.disciplines:
+        for d in active(state, eager):  # (fields that haven't emerged get no chairs)
             assert sum(ch.discipline_id == d for ch in u.chairs) == cap
     assert any(e.kind == "institution" for e in state.log)
 

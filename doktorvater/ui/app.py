@@ -37,6 +37,7 @@ from doktorvater.engine import (
     InviteCollaborator,
     EndCollaboration,
     ResignEditorship,
+    StartFieldwork,
 )
 from doktorvater.engine.model import ActionType, Decision, DecisionOption
 from doktorvater.engine.view import LOOKED_AWAY, SEEN, SHATTERING, PlayerView
@@ -192,6 +193,7 @@ class DoktorvaterApp(App):
                     with Horizontal(id="research-buttons"):
                         yield Button("Rush publication", id="rush", variant="warning")
                         yield Button("Read widely instead", id="read")
+                        yield Button("Set out…", id="fieldwork")
                         yield Button("Equipment…", id="equipment")
                         yield Button("Petition for an institute…", id="institute")
                     yield Label("Open problems — select a row to work on it (progress on others is kept):")
@@ -354,6 +356,8 @@ class DoktorvaterApp(App):
                 name.append("  ◆ anomaly", style="magenta")
             if p.prize and not p.closed:
                 name.append("  § prize", style="yellow")
+            if p.fieldwork:
+                name.append("  ⚑ field", style="cyan")
             if p.needs_equipment:
                 name = Text(f"{p.name}  [needs {', '.join(p.needs_equipment)}]", style="dim")
             table.add_row(
@@ -631,6 +635,36 @@ class DoktorvaterApp(App):
 
         self.push_screen(ChoiceScreen(prompt, options, cancellable=True), done)
 
+    def _offer_fieldwork(self) -> None:
+        """Set out for the current problem, if it needs the field (10, M11.3)."""
+        v = self.view_
+        pr = v.problems.get(v.player.current_problem_id or "")
+        if pr is None or pr.fieldwork is None:
+            self.notify("Your current problem needs no fieldwork.", severity="warning")
+            return
+        if v.player.away_problem_id == pr.id:
+            self.notify("You are already in the field for it.", severity="warning")
+            return
+        if pr.fieldwork_blocked:
+            self.notify(f"You can't set out: {pr.fieldwork_blocked}.", severity="warning")
+            return
+        options = [DecisionOption(id="alone", label="Go alone")]
+        if len(v.students) > 1:
+            options.append(DecisionOption(id="all", label=f"Take all {len(v.students)} of your students"))
+        options += [DecisionOption(id=s.id, label=f"Take {s.name}") for s in v.students]
+        prompt = (f"Set out for {pr.name}? {pr.fieldwork[0].upper()}{pr.fieldwork[1:]}. While away you give no "
+                  f"lectures, hold no offices and advise nobody at home; letters count for less. A professor needs "
+                  f"leave: favor with the ministry, or it costs standing. Students who come along learn fast, grow "
+                  f"close and share the dangers. (Esc to cancel)")
+
+        def done(choice: str | None) -> None:
+            if choice is None:
+                return
+            ids = [] if choice == "alone" else [s.id for s in v.students] if choice == "all" else [choice]
+            self._command(StartFieldwork(problem_id=pr.id, student_ids=ids))
+
+        self.push_screen(ChoiceScreen(prompt, options, cancellable=True), done)
+
     def _offer_equipment(self) -> None:
         w = self.view_.workshop
         if w is None:
@@ -883,6 +917,9 @@ class DoktorvaterApp(App):
             cid = table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value
             self._command(InviteCollaborator(character_id=cid) if event.button.id == "invite"
                           else EndCollaboration(character_id=cid))
+            return
+        if event.button.id == "fieldwork":
+            self._offer_fieldwork()
             return
         if event.button.id == "equipment":
             self._offer_equipment()

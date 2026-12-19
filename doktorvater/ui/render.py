@@ -108,6 +108,8 @@ def current_problem_text(view: PlayerView) -> Text:
         f = view.findings.get(p.replicating_finding_id)
         name = f"{', '.join(f.author_names)}’s “{f.problem_name}”" if f else "a finding"
         t.append(f"Replicating {name}: {p.replication_months_left:.1f} research-months left (this comes first).\n", style="cyan")
+    if p.away:
+        t.append(p.away + "\n", style="bold cyan")
     if p.current_problem_id is None:
         t.append("Reading widely (no problem). Pick one from the table below.", style="italic")
         return t
@@ -117,6 +119,8 @@ def current_problem_text(view: PlayerView) -> Text:
         t.append(f"  (working on {p.joined_lead}'s problem: they lead and divide the credit)", style="cyan")
     t.append(f"\n{pr.program_name} · {pr.discipline_id} · {pr.type} · importance ≈ {pr.importance_estimate:.1f}\n")
     t.append(f"{bar(pr.player_progress, 30)} {pr.player_progress:.0%}")
+    if pr.fieldwork and p.away_problem_id != pr.id:
+        t.append(f"\nOnly in the field: {pr.fieldwork}. Nothing moves on it at home (Set out…).", style="yellow")
     if pr.needs_equipment:
         t.append(f"\nYour university lacks {', '.join(pr.needs_equipment)}: no progress here.", style="bold red")
     elif pr.equipment_multiplier > 1.0:

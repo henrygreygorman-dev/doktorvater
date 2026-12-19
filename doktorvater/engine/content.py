@@ -548,6 +548,25 @@ class StatWeights(C):
     rigor: float
 
 
+class EmergenceTrigger(C):
+    """What makes a discipline emerge inside its window (10, M11.1); with neither, it emerges at the window's start."""
+
+    findings: int = 0  # published findings in its programs (problems tagged with other disciplines, before it exists)
+    program: str | None = None  # or: this program reaches `milestones` milestones
+    milestones: int = 1
+
+
+class Emergence(C):
+    window: tuple[int, int]  # can't emerge before the first year; does at the last regardless
+    parents: list[str]  # whose members can move into it
+    trigger: EmergenceTrigger = EmergenceTrigger()
+    first_chair: str | None = None  # where the first chair is funded (else the strongest university in the parents)
+    chairs_per_decade: float = 3.0  # chairs ministries fund in it afterwards, at the strongest universities without one
+    max_universities: int = 8  # after this many have a chair, it grows like any discipline
+    migrate_share: float = 0.25  # share of one's published work in its programs that moves one into it
+    chronicle: str = ""  # the line in the chronicle
+
+
 class Discipline(C):
     id: str
     name: str
@@ -556,9 +575,22 @@ class Discipline(C):
     # How close another discipline is (0..1), by year; linear between points, flat outside them.
     # Symmetric: give each pair once. Unlisted pairs use Content.DEFAULT_ADJACENCY (04 "Disciplines are porous").
     adjacency: dict[str, list[tuple[int, float]]] = Field(default_factory=dict)
+    emerges: Emergence | None = None  # None: present from the start
 
 
 FINDING_TYPES = ("result", "method", "instrument", "corpus")
+
+
+FIELDWORK_KINDS = ("archive", "dig", "expedition", "observation")
+
+
+class FieldworkSpec(C):
+    """A problem that can only be worked on in the field (10, M11.3)."""
+
+    kind: Literal["archive", "dig", "expedition", "observation"]
+    terms: int  # how long the character is away
+    place: str  # fieldwork.yaml places
+    cost: float = 0.0  # marks, paid when setting out
 
 
 class ProblemDef(C):
@@ -572,6 +604,7 @@ class ProblemDef(C):
     discipline: str | None = None
     is_anomaly: bool = False
     min_equipment: dict[str, int] = Field(default_factory=dict)  # kind -> level needed at your university
+    fieldwork: FieldworkSpec | None = None
 
 
 class EquipmentKind(C):
@@ -612,6 +645,7 @@ class ProgramDef(C):
     milestones: list[MilestoneDef] = Field(default_factory=list)
     minor_topics: list[str]
     problems: list[ProblemDef]
+    minor_from: int | None = None  # no minor problems before this year (a field that doesn't exist yet, M11)
 
     def discipline_of(self, p: ProblemDef) -> str:
         return p.discipline or self.discipline_ids[0]
@@ -841,6 +875,7 @@ EFFECT_TYPES = frozenset({
     "students_affinity", "friendship", "trait", "dismiss", "die", "leave_academia", "flag", "ledger", "log",
     "check", "chance", "set_polity", "convert", "appoint", "lobby", "change_advisor", "vindicate", "if_sound",
     "notice", "mark", "stress", "demand_months", "reassign_students",
+    "fieldwork_progress", "end_fieldwork", "fieldwork_find",
 })
 
 
@@ -852,6 +887,7 @@ class EventTrigger(C):
     once_per_target: bool = False  # once per target character instead of once per game
     cooldown_years: int = 0
     hook: str | None = None  # fired by a system: near_tie, refutation, death, ministry_imposes, vacancy_candidate
+    data_in: dict[str, list[str]] = Field(default_factory=dict)  # hook events: the hook's data must match (M11)
 
 
 class RoleDef(C):
@@ -934,11 +970,62 @@ class FounderDef(C):
     prestige: float
 
 
+class Bookmark(C):
+    """A place to start (10, M11.4). Later starts play the world headless from start_year to the bookmark's year."""
+
+    id: str
+    name: str
+    year: int
+    description: str = ""
+    founder: FounderDef | None = None  # None: the scenario's founder
+    advisor_name: str | None = None  # the founder's old teacher, an emeritus at the start (later starts)
+    friend_and_rival: bool = True  # later starts: a friend and a rival among the colleagues
+    prerun_seed: int = 1  # the world before the bookmark is the same in every game from it
+
+
 class Scenario(C):
     start_year: int
     end_year: int  # the game ends after the vacation term of this year
     founder: FounderDef
     npc_ordinarius_age: tuple[int, int]
+    bookmarks: list[Bookmark] = []
+
+    def bookmark(self, bookmark_id: str | None) -> Bookmark | None:
+        if bookmark_id is None:
+            return None
+        for b in self.bookmarks:
+            if b.id == bookmark_id:
+                return b
+        raise KeyError(f"unknown bookmark {bookmark_id}")
+
+
+class FieldPlace(C):
+    id: str
+    name: str
+    local_origin: str | None = None  # name group of the local scholars who may join the work
+    local_religion: str | None = None
+
+
+class FieldKind(C):
+    risk: float = 0.0  # chance a term of dying in the field
+    illness: float = 0.0  # chance a term of falling ill (stress)
+    erudition_per_term: float = 0.0
+    respectability_on_return: float = 0.0
+    find_chance: float = 0.0  # a term: a new question found on the way
+    student_affinity_per_term: float = 0.0
+    student_training: float = 0.0  # Erudition a term for students who go along
+    local_collaborator_chance: float = 0.0  # at setting out, where the place has local scholars
+    event_chance: float = 0.3  # a term: something happens on the way (an event from events.yaml, hook fieldwork)
+
+
+class FieldworkDef(C):
+    places: dict[str, FieldPlace]
+    kinds: dict[str, FieldKind]
+    leave_favor: float = 1.0  # a professor's leave: this much favor with the ministry, or it costs Respectability
+    leave_respectability: float = 1.5
+    correspond_factor: float = 0.5  # letters from the field count for less
+    perks: dict[str, dict[str, float]] = {}  # background -> {risk: x, progress: y} (officers, craftsmen)
+    npc_willingness: float = 0.5  # weight an NPC gives a problem it must travel for
 
 
 class Content(C):
@@ -965,7 +1052,12 @@ class Content(C):
     interactions: Interactions = Interactions()
     stress: StressDef | None = None
     careers: Careers = Careers()
+    fieldwork: FieldworkDef | None = None
     fingerprint: str = ""
+
+    @property
+    def fieldwork_places(self) -> dict[str, FieldPlace]:
+        return self.fieldwork.places if self.fieldwork is not None else {}
 
     DEFAULT_ADJACENCY: ClassVar[float] = 0.05
     _adjacency_memo: dict = PrivateAttr(default_factory=dict)
@@ -1032,6 +1124,42 @@ class Content(C):
                         errors.append(f"paradigm {pd.id}: a challenger needs a hinge problem (got {pd.hinge})")
                 elif pd.hinge is not None:
                     errors.append(f"paradigm {pd.id}: a hinge needs a paradigm to challenge")
+        for d in self.disciplines.values():
+            em = d.emerges
+            if em is None:
+                continue
+            errors += [f"discipline {d.id}: unknown parent {x}" for x in em.parents if x not in discs or x == d.id]
+            if em.first_chair is not None and em.first_chair not in self.universities:
+                errors.append(f"discipline {d.id}: unknown first_chair university {em.first_chair}")
+            if em.trigger.program is not None and em.trigger.program not in self.programs:
+                errors.append(f"discipline {d.id}: unknown trigger program {em.trigger.program}")
+            if em.window[0] > em.window[1]:
+                errors.append(f"discipline {d.id}: emergence window is backwards")
+            if any(d.id in u.chairs for u in self.universities.values()):
+                errors.append(f"discipline {d.id}: emerges later, so no university can start with a chair in it")
+        for prog in self.programs.values():
+            for p in prog.problems:
+                fw = p.fieldwork
+                if fw is not None and (self.fieldwork is None or fw.place not in self.fieldwork.places):
+                    errors.append(f"problem {p.id}: unknown fieldwork place {fw.place}")
+                if fw is not None and self.fieldwork is not None and fw.kind not in self.fieldwork.kinds:
+                    errors.append(f"problem {p.id}: fieldwork kind {fw.kind} has no numbers in fieldwork.yaml")
+        if self.fieldwork is not None:
+            for pl in self.fieldwork.places.values():
+                if pl.local_origin is not None and pl.local_origin not in self.name_groups:
+                    errors.append(f"fieldwork place {pl.id}: unknown local_origin {pl.local_origin}")
+                if pl.local_religion is not None and pl.local_religion not in self.religions:
+                    errors.append(f"fieldwork place {pl.id}: unknown local_religion {pl.local_religion}")
+            errors += [f"fieldwork perks: unknown background {b}" for b in self.fieldwork.perks if b not in self.backgrounds]
+        ids = [b.id for b in self.scenario.bookmarks]
+        if len(ids) != len(set(ids)):
+            errors.append("scenario: bookmark ids must be unique")
+        for b in self.scenario.bookmarks:
+            f = b.founder or self.scenario.founder
+            if f.university_id not in self.universities or f.discipline_id not in discs:
+                errors.append(f"bookmark {b.id}: unknown university or discipline for the founder")
+            if not self.scenario.start_year <= b.year < self.scenario.end_year:
+                errors.append(f"bookmark {b.id}: year {b.year} is outside the game")
         for j in self.journals.values():
             errors += [f"journal {j.id}: unknown discipline {d}" for d in j.disciplines if d not in discs]
         for a in self.academies.values():
@@ -1207,7 +1335,12 @@ def load_raw_content(content_dir: Path = DEFAULT_CONTENT_DIR) -> dict[str, Any]:
         "interactions": _interactions(_read_yaml(d / "interactions.yaml")),
         "stress": _read_yaml(d / "stress.yaml"),
         "careers": _careers(_read_yaml(d / "careers.yaml")),
+        "fieldwork": _fieldwork(_read_yaml(d / "fieldwork.yaml")) if (d / "fieldwork.yaml").exists() else None,
     }
+
+
+def _fieldwork(raw: dict[str, Any]) -> dict[str, Any]:
+    return {**raw, "places": _index(raw.get("places", []), "fieldwork place")}
 
 
 def _careers(raw: dict[str, Any]) -> dict[str, Any]:

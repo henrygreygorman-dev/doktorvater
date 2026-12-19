@@ -1,0 +1,79 @@
+# Fieldwork and archives (10, M11.3). Problems name a place and a kind in programs.yaml:
+#   fieldwork: {kind: archive | dig | expedition | observation, terms, place, cost}
+# A character in the field works only on that problem: no lectures, offices, advising or lobbying,
+# and letters count for less. A professor needs leave: leave_favor with the ministry, or it costs
+# leave_respectability. Events on the way are in events.yaml (trigger hook: fieldwork, filtered by
+# data_in: {kind: [...], place: [...]}).
+#
+# Places with local_origin have scholars of their own (names.yaml), who may join the work: characters
+# with their own stats and research; the credit split for their work is the player's choice, and
+# posterity sees it. Coercive acquisition of objects is for a later stage (with empire), as a ledger matter.
+
+leave_favor: 1.0
+leave_respectability: 1.5
+correspond_factor: 0.5
+npc_willingness: 0.5   # weight an NPC gives a problem it must travel for
+
+# Officers know camps, routes and fevers; craftsmen know how to dig, survey and keep instruments working.
+perks:
+  officer: {risk: 0.5, illness: 0.6}
+  craftsman: {progress: 1.2}
+
+kinds:
+  archive:       # a vacation in an archive, or a year in Rome
+    risk: 0.0
+    illness: 0.02
+    erudition_per_term: 0.4
+    respectability_on_return: 0.0
+    find_chance: 0.3
+    student_affinity_per_term: 5
+    student_training: 0.3
+    local_collaborator_chance: 0.3
+    event_chance: 0.35
+  dig:
+    risk: 0.004
+    illness: 0.08
+    erudition_per_term: 0.3
+    respectability_on_return: 0.6
+    find_chance: 0.35
+    student_affinity_per_term: 8
+    student_training: 0.3
+    local_collaborator_chance: 0.6
+    event_chance: 0.4
+  expedition:    # years away (Lepsius's Prussian expedition to Egypt ran 1842-45)
+    risk: 0.015
+    illness: 0.15
+    erudition_per_term: 0.4
+    respectability_on_return: 1.5
+    find_chance: 0.4
+    student_affinity_per_term: 10
+    student_training: 0.4
+    local_collaborator_chance: 0.7
+    event_chance: 0.45
+  observation:   # an eclipse, a transit of Venus, a mountain station
+    risk: 0.004
+    illness: 0.05
+    erudition_per_term: 0.2
+    respectability_on_return: 0.8
+    find_chance: 0.25
+    student_affinity_per_term: 6
+    student_training: 0.2
+    local_collaborator_chance: 0.0
+    event_chance: 0.3
+
+places:
+  - {id: state_archives, name: the archives of the German courts}
+  - {id: monasteries, name: the monastery libraries of the south}
+  - {id: paris, name: the Royal Library in Paris}
+  - {id: vienna, name: the imperial archives in Vienna}
+  - {id: vatican, name: the Vatican archives, local_origin: italian}
+  - {id: venice, name: the Venetian state archives, local_origin: italian}
+  - {id: italy, name: the towns of Italy, local_origin: italian}
+  - {id: pompeii, name: Pompeii, local_origin: italian}
+  - {id: greece, name: Greece and the islands, local_origin: greek}
+  - {id: olympia, name: Olympia, local_origin: greek}
+  - {id: pergamon, name: Pergamon, local_origin: greek}
+  - {id: asia_minor, name: Asia Minor, local_origin: greek}
+  - {id: egypt, name: Egypt and Nubia, local_origin: egyptian}
+  - {id: alps, name: a station high in the Alps}
+  - {id: southern_ocean, name: a station in the southern ocean}

@@ -370,3 +370,7 @@ blockquote.epigraph .who { font-size: 11px; color: var(--faint); margin-top: 2px
 .drawer .action.locked { opacity: .6; }
 .drawer .action select { max-width: 100%; font-size: 12px; }
 ul.queued li { margin: 3px 0; }
+#boot-actions .bookmarks { display: flex; flex-direction: column; gap: 4px; text-align: left; max-width: 640px; }
+#boot-actions .bookmark { display: block; cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+#boot-actions .bookmark:hover { background: rgba(127, 127, 127, 0.12); }
+#boot-actions .bookmark input { width: auto; margin-right: 6px; }

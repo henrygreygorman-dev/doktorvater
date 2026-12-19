@@ -52,6 +52,7 @@
     - {id: cm_stellar_parallax, name: The measurement of a stellar parallax, difficulty: 7, importance: 7, discipline: physics, earliest_year: 1830, min_equipment: {astronomical_instruments: 3}}
     - {id: cm_uranus_anomaly, name: The anomalous motion of Uranus, difficulty: 8, importance: 8, requires: [cm_perturbations], earliest_year: 1835, is_anomaly: true}
     - {id: cm_tidal_friction, name: Tidal friction and the length of the day, difficulty: 7, importance: 5, discipline: physics, requires: [cm_perturbations], earliest_year: 1860}
+    - {id: cm_transit_venus, name: The solar parallax from the transit of Venus, difficulty: 8, importance: 7, type: corpus, requires: [cm_least_squares], earliest_year: 1874, fieldwork: {kind: observation, terms: 3, place: southern_ocean, cost: 1500}}
 
 - id: electromagnetism
   name: Electromagnetism
@@ -110,6 +111,7 @@
     - {id: ph_parent_language, name: Reconstruction of the parent language, difficulty: 9, importance: 8, requires: [ph_conjugation, ph_sound_shifts], earliest_year: 1850}
     - {id: ph_exceptions, name: Exceptions to the sound laws explained, difficulty: 7, importance: 7, requires: [ph_sound_shifts, ph_parent_language], is_anomaly: true}
     - {id: ph_exceptionless, name: The sound laws admit no exceptions, difficulty: 8, importance: 8, requires: [ph_exceptions], earliest_year: 1870}
+    - {id: ph_vedic_mss, name: The Vedic manuscripts of the Paris library, difficulty: 6, importance: 5, type: corpus, requires: [ph_sanskrit_grammar], earliest_year: 1820, fieldwork: {kind: archive, terms: 1, place: paris, cost: 200}}
 
 - id: textual_criticism
   name: Textual Criticism and Ancient History
@@ -128,6 +130,7 @@
     - {id: tc_chronicles, name: An edition of the medieval German chronicles, difficulty: 10, importance: 6, type: corpus, requires: [tc_palaeography]}
     - {id: tc_inscriptions, name: A corpus of Latin inscriptions, difficulty: 12, importance: 8, type: corpus, earliest_year: 1850, min_equipment: {manuscript_collections: 2}}
     - {id: tc_roman_history, name: Roman history from the sources, difficulty: 9, importance: 7, requires: [tc_inscriptions]}
+    - {id: tc_monastery_mss, name: Lost texts in the monastery libraries, difficulty: 6, importance: 6, requires: [tc_palaeography], fieldwork: {kind: archive, terms: 1, place: monasteries, cost: 100}}
 
 # --- challengers' programs (paradigms.yaml): their problems need the hinge -----
 
@@ -143,6 +146,11 @@
     - {id: em_energy_flow, name: The flow of energy in the field, difficulty: 8, importance: 7, requires: [em_field_theory], earliest_year: 1880}
     - {id: em_cathode, name: The nature of cathode rays, difficulty: 8, importance: 8, requires: [em_field_theory], earliest_year: 1890}
     - {id: em_moving_bodies, name: The electrodynamics of moving bodies, difficulty: 11, importance: 10, requires: [em_light_theory], earliest_year: 1895}
+    - {id: em_hall, name: A magnet deflects the current inside a conductor, difficulty: 6, importance: 6, requires: [em_field_theory], earliest_year: 1879}
+    - {id: em_x_rays, name: A new kind of rays, difficulty: 7, importance: 9, requires: [em_cathode], earliest_year: 1895}
+    - {id: em_electron, name: The electron and its charge, difficulty: 9, importance: 9, requires: [em_cathode], earliest_year: 1896}
+    - {id: em_zeeman, name: Spectral lines split in a magnetic field, difficulty: 7, importance: 7, requires: [em_light_theory], earliest_year: 1896}
+    - {id: em_wireless, name: Wireless signals over great distances, difficulty: 7, importance: 5, type: instrument, requires: [em_waves], earliest_year: 1895}
 
 - id: structural_chemistry
   name: Structural Chemistry
@@ -155,6 +163,12 @@
     - {id: ch_dyestuffs, name: Synthetic dyestuffs, difficulty: 6, importance: 5, type: method, requires: [ch_benzene]}
     - {id: ch_stereo, name: "The tetrahedral carbon atom: chemistry in space", difficulty: 8, importance: 8, requires: [ch_valence], earliest_year: 1874}
     - {id: ch_sugars, name: The constitution of the sugars, difficulty: 9, importance: 7, requires: [ch_stereo], earliest_year: 1885}
+    - {id: ch_ring_positions, name: Positions on the benzene ring, difficulty: 6, importance: 6, requires: [ch_benzene], earliest_year: 1866}
+    - {id: ch_alizarin, name: Synthetic alizarin, difficulty: 6, importance: 5, type: method, requires: [ch_dyestuffs], earliest_year: 1868}
+    - {id: ch_indigo, name: The synthesis of indigo, difficulty: 8, importance: 6, requires: [ch_dyestuffs], earliest_year: 1878}
+    - {id: ch_terpenes, name: The constitution of the terpenes, difficulty: 7, importance: 5, requires: [ch_benzene], earliest_year: 1885}
+    - {id: ch_purines, name: The purine bodies, difficulty: 8, importance: 6, requires: [ch_sugars], earliest_year: 1890}
+    - {id: ch_proteins, name: The constitution of the proteins, difficulty: 10, importance: 8, requires: [ch_purines], earliest_year: 1899}
 
 - id: neogrammarian_linguistics
   name: Neogrammarian Linguistics
@@ -167,3 +181,436 @@
     - {id: ph_analogy, name: Analogy as a force in the change of language, difficulty: 7, importance: 7, requires: [ph_exceptionless], earliest_year: 1878}
     - {id: ph_vowel_system, name: The primitive vowel system of Indo-European, difficulty: 8, importance: 9, requires: [ph_exceptionless], earliest_year: 1879}
     - {id: ph_principles, name: Principles of the history of language, difficulty: 9, importance: 8, requires: [ph_analogy], earliest_year: 1880}
+    - {id: ph_dialect_atlas, name: A linguistic atlas of the German dialects, difficulty: 9, importance: 6, type: corpus, requires: [ph_exceptionless], earliest_year: 1876}
+    - {id: ph_sonant_coefficients, name: Lost sounds of the parent language, difficulty: 9, importance: 8, requires: [ph_vowel_system], earliest_year: 1879}
+    - {id: ph_ablaut, name: Accent and ablaut in Indo-European, difficulty: 7, importance: 7, requires: [ph_vowel_system], earliest_year: 1880}
+    - {id: ph_experimental_phonetics, name: Experimental phonetics, difficulty: 6, importance: 5, type: method, requires: [ph_phonetics], earliest_year: 1890}
+    - {id: ph_syntax, name: Comparative syntax of the Indo-European languages, difficulty: 9, importance: 7, requires: [ph_principles], earliest_year: 1893}
+    - {id: ph_semantics, name: The history of word meanings, difficulty: 6, importance: 5, requires: [ph_principles], earliest_year: 1897}
+
+# --- M11 (10, 11.2): more to work on. Every discipline has at least four programs. ----------------
+# Programs of emerging disciplines (disciplines.yaml) tag their early problems with a parent discipline,
+# so the work that makes the field emerge can be done before it exists. minor_from: no minor problems
+# before that year. fieldwork: see fieldwork.yaml.
+
+- id: function_theory
+  name: Analysis and Complex Functions
+  discipline_ids: [mathematics]
+  paradigm_id: classical_analysis
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [a definite integral, the convergence of a series, a hypergeometric function, a theta series,
+                 an elliptic modular function, the residue of a function, a differential equation, Bernoulli numbers]
+  problems:
+    - {id: fa_rigor_limits, name: Rigorous foundations of limits and continuity, difficulty: 5, importance: 7, type: method, earliest_year: 1821}
+    - {id: fa_complex_integration, name: Integration in the complex plane, difficulty: 6, importance: 7, earliest_year: 1825}
+    - {id: fa_elliptic, name: The inversion of elliptic integrals, difficulty: 7, importance: 8, earliest_year: 1827}
+    - {id: fa_fourier_series, name: The convergence of trigonometric series, difficulty: 6, importance: 7, earliest_year: 1829}
+    - {id: fa_uniform_convergence, name: Uniform convergence, difficulty: 5, importance: 6, type: method, requires: [fa_fourier_series], earliest_year: 1840}
+    - {id: fa_abelian, name: The Abelian functions, difficulty: 9, importance: 8, requires: [fa_elliptic], earliest_year: 1850}
+    - {id: fa_riemann_surfaces, name: Many-valued functions on surfaces, difficulty: 8, importance: 8, requires: [fa_complex_integration], earliest_year: 1851}
+    - {id: fa_real_numbers, name: A construction of the real numbers, difficulty: 7, importance: 7, type: method, requires: [fa_rigor_limits], earliest_year: 1858}
+    - {id: fa_nowhere_differentiable, name: A continuous function differentiable nowhere, difficulty: 6, importance: 6, requires: [fa_uniform_convergence], earliest_year: 1860}
+    - {id: fa_dirichlet_principle, name: The Dirichlet principle justified, difficulty: 10, importance: 7, requires: [fa_riemann_surfaces], earliest_year: 1870}
+    - {id: fa_set_theory, name: Infinite sets and their powers, difficulty: 9, importance: 9, requires: [fa_real_numbers], earliest_year: 1872}
+    - {id: fa_entire_functions, name: The factorization of entire functions, difficulty: 7, importance: 6, requires: [fa_complex_integration], earliest_year: 1875}
+
+- id: geometry
+  name: Geometry
+  discipline_ids: [mathematics]
+  paradigm_id: classical_analysis
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [a cubic surface, the conic sections, a ruled surface, a geodesic line, a configuration of points,
+                 an involution, a curve of the fourth order, a polyhedron]
+  problems:
+    - {id: ge_projective, name: Projective properties of figures, difficulty: 5, importance: 6, earliest_year: 1822}
+    - {id: ge_duality, name: The principle of duality, difficulty: 5, importance: 6, requires: [ge_projective], earliest_year: 1825}
+    - {id: ge_barycentric, name: The barycentric calculus, difficulty: 4, importance: 5, type: method, earliest_year: 1827}
+    - {id: ge_parallel, name: Geometry without the parallel postulate, difficulty: 8, importance: 9, earliest_year: 1829}
+    - {id: ge_n_dimensions, name: Geometry of n dimensions, difficulty: 7, importance: 7, earliest_year: 1844}
+    - {id: ge_foundations, name: The hypotheses that lie at the foundations of geometry, difficulty: 9, importance: 9, requires: [ge_parallel, ge_n_dimensions], earliest_year: 1854}
+    - {id: ge_line_geometry, name: Line geometry, difficulty: 6, importance: 5, requires: [ge_duality], earliest_year: 1865}
+    - {id: ge_model, name: A model of the non-Euclidean plane, difficulty: 7, importance: 8, requires: [ge_parallel], earliest_year: 1868}
+    - {id: ge_erlangen, name: Geometries classified by their groups, difficulty: 8, importance: 8, requires: [ge_model], earliest_year: 1872}
+    - {id: ge_continuous_groups, name: Continuous groups of transformations, difficulty: 9, importance: 8, requires: [ge_erlangen], earliest_year: 1873}
+    - {id: ge_axioms, name: Complete axioms for geometry, difficulty: 8, importance: 8, requires: [ge_erlangen], earliest_year: 1899}
+
+- id: heat_and_energy
+  name: Heat and Energy
+  discipline_ids: [physics]
+  paradigm_id: newtonian_mechanics
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the expansion of a gas, a thermometer scale, the latent heat of steam, radiant heat,
+                 the conduction of heat in crystals, the efficiency of an engine, the specific heat of a metal, a vapour pressure]
+  problems:
+    - {id: he_specific_heats, name: The specific heats of gases, difficulty: 5, importance: 6}
+    - {id: he_heat_conduction, name: The analytical theory of heat conduction, difficulty: 6, importance: 7, earliest_year: 1815}
+    - {id: he_motive_power, name: The motive power of heat, difficulty: 6, importance: 8, earliest_year: 1824}
+    - {id: he_mechanical_equivalent, name: The mechanical equivalent of heat, difficulty: 6, importance: 8, requires: [he_specific_heats], earliest_year: 1840, min_equipment: {heat_laboratory: 1}}
+    - {id: he_second_law, name: The second law of thermodynamics, difficulty: 8, importance: 9, requires: [he_motive_power, he_mechanical_equivalent], earliest_year: 1850}
+    - {id: he_kinetic_gases, name: The kinetic theory of gases, difficulty: 7, importance: 8, requires: [he_mechanical_equivalent], earliest_year: 1856}
+    - {id: he_entropy, name: Entropy, difficulty: 8, importance: 8, requires: [he_second_law], earliest_year: 1860}
+    - {id: he_velocity_distribution, name: The distribution of molecular velocities, difficulty: 8, importance: 8, requires: [he_kinetic_gases], earliest_year: 1860}
+    - {id: he_statistical_entropy, name: Entropy as probability, difficulty: 10, importance: 9, requires: [he_entropy, he_velocity_distribution], earliest_year: 1872}
+    - {id: he_liquefaction, name: The liquefaction of the permanent gases, difficulty: 7, importance: 6, type: instrument, requires: [he_kinetic_gases], earliest_year: 1877}
+    - {id: he_black_body, name: The spectrum of a black body, difficulty: 9, importance: 9, requires: [he_second_law], earliest_year: 1880, min_equipment: {heat_laboratory: 3}}
+    - {id: he_quanta, name: Energy in discrete quanta, difficulty: 11, importance: 10, requires: [he_black_body, he_statistical_entropy], earliest_year: 1898}
+
+- id: agricultural_chemistry
+  name: Agricultural Chemistry
+  discipline_ids: [chemistry]
+  paradigm_id: dualism
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the ash of a crop, a field trial, the analysis of a soil, a manure, the yield of beet sugar,
+                 the feeding of cattle, the composition of milk, a brewer's yeast]
+  problems:
+    - {id: ag_sugar_beet, name: Sugar from beet improved, difficulty: 5, importance: 4, type: method, earliest_year: 1820}
+    - {id: ag_humus, name: Against the humus theory of plant food, difficulty: 5, importance: 6, requires: [ch_plant_nutrition]}
+    - {id: ag_fermentation, name: "Fermentation: chemistry or life?", difficulty: 7, importance: 8, earliest_year: 1837}
+    - {id: ag_animal_nutrition, name: Animal nutrition by chemical analysis, difficulty: 6, importance: 6, earliest_year: 1840}
+    - {id: ag_fertilizer, name: An artificial fertilizer, difficulty: 6, importance: 6, type: method, requires: [ch_plant_nutrition], earliest_year: 1840}
+    - {id: ag_field_trials, name: Long-term field trials, difficulty: 7, importance: 5, type: corpus, requires: [ag_fertilizer], earliest_year: 1843}
+    - {id: ag_superphosphate, name: Superphosphate from bones and rock, difficulty: 5, importance: 5, type: method, requires: [ag_fertilizer], earliest_year: 1845}
+    - {id: ag_meat_extract, name: A meat extract for hospitals and the poor, difficulty: 4, importance: 3, type: method, requires: [ag_animal_nutrition], earliest_year: 1847}
+    - {id: ag_soil_absorption, name: The soil holds plant food, difficulty: 5, importance: 5, earliest_year: 1850}
+    - {id: ag_nitrogen_fixation, name: Legumes take nitrogen from the air, difficulty: 8, importance: 7, requires: [ag_field_trials], earliest_year: 1886}
+
+- id: egyptology
+  name: Egyptology and the Ancient East
+  discipline_ids: [philology, history]
+  paradigm_id: altertumswissenschaft
+  minor_from: 1822
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [a hieratic papyrus, a royal name, a temple inscription, a Coptic manuscript, a cuneiform tablet,
+                 a scarab, the titles of an official, a Ptolemaic decree]
+  problems:
+    - {id: eg_hieroglyphs, name: The decipherment of the hieroglyphs, difficulty: 8, importance: 9, earliest_year: 1822}
+    - {id: eg_coptic, name: Coptic as the key to Egyptian, difficulty: 5, importance: 5, requires: [eg_hieroglyphs]}
+    - {id: eg_grammar, name: An Egyptian grammar, difficulty: 7, importance: 7, type: corpus, requires: [eg_hieroglyphs], earliest_year: 1836}
+    - {id: eg_expedition, name: The monuments of Egypt and Nubia recorded, difficulty: 10, importance: 8, type: corpus, requires: [eg_grammar], earliest_year: 1842, fieldwork: {kind: expedition, terms: 9, place: egypt, cost: 3000}}
+    - {id: eg_book_of_dead, name: The Book of the Dead edited, difficulty: 6, importance: 5, type: corpus, requires: [eg_grammar], earliest_year: 1842}
+    - {id: eg_chronology, name: A chronology of the pharaohs, difficulty: 8, importance: 7, discipline: history, requires: [eg_expedition]}
+    - {id: eg_demotic, name: Reading demotic, difficulty: 7, importance: 6, requires: [eg_grammar], earliest_year: 1850, fieldwork: {kind: archive, terms: 1, place: paris, cost: 200}}
+    - {id: eg_cuneiform, name: The decipherment of Babylonian cuneiform, difficulty: 9, importance: 8, earliest_year: 1850}
+    - {id: eg_assyrian_annals, name: Assyrian history from the royal annals, difficulty: 7, importance: 6, discipline: history, requires: [eg_cuneiform], earliest_year: 1860}
+    - {id: eg_tombs, name: The royal tombs of Thebes, difficulty: 7, importance: 6, discipline: history, requires: [eg_expedition], earliest_year: 1870, fieldwork: {kind: expedition, terms: 3, place: egypt, cost: 1500}}
+    - {id: eg_amarna, name: The Amarna letters, difficulty: 6, importance: 6, discipline: history, requires: [eg_cuneiform], earliest_year: 1888}
+    - {id: eg_dictionary, name: A dictionary of the Egyptian language, difficulty: 11, importance: 6, type: corpus, requires: [eg_grammar], earliest_year: 1897}
+
+- id: medieval_sources
+  name: Medieval History and its Sources
+  discipline_ids: [history]
+  paradigm_id: source_criticism
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}, {n_findings: 250, reward: 100}]
+  minor_topics: [a monastic chronicle, the itinerary of an emperor, a town charter, an episcopal register,
+                 a royal seal, a necrology, the annals of a monastery, a letter collection]
+  problems:
+    - {id: hi_diplomatics, name: The criticism of charters, difficulty: 6, importance: 7, type: method}
+    - {id: hi_monumenta, name: A great edition of the medieval sources, difficulty: 12, importance: 8, type: corpus, requires: [hi_diplomatics], earliest_year: 1819}
+    - {id: hi_saxon_charters, name: The charters of the Saxon emperors, difficulty: 6, importance: 5, type: corpus, requires: [hi_diplomatics], fieldwork: {kind: archive, terms: 1, place: state_archives, cost: 150}}
+    - {id: hi_regesta, name: Regesta of the imperial charters, difficulty: 8, importance: 6, type: corpus, requires: [hi_saxon_charters], earliest_year: 1829}
+    - {id: hi_investiture, name: The investiture contest from its letters, difficulty: 7, importance: 6, requires: [hi_monumenta], earliest_year: 1840}
+    - {id: hi_constitutional, name: A constitutional history of Germany, difficulty: 9, importance: 8, requires: [hi_regesta], earliest_year: 1844}
+    - {id: hi_towns, name: The origins of the German towns, difficulty: 7, importance: 6, requires: [hi_diplomatics], earliest_year: 1850}
+    - {id: hi_forgeries, name: Forgeries among the imperial charters, difficulty: 6, importance: 6, requires: [hi_regesta], earliest_year: 1860}
+    - {id: hi_hanseatic, name: The records of the Hanseatic League, difficulty: 8, importance: 5, type: corpus, requires: [hi_towns], earliest_year: 1870, fieldwork: {kind: archive, terms: 1, place: state_archives, cost: 150}}
+    - {id: hi_papal_registers, name: The papal registers for German history, difficulty: 8, importance: 7, requires: [hi_regesta], earliest_year: 1881, fieldwork: {kind: archive, terms: 3, place: vatican, cost: 1200}}
+
+- id: political_history
+  name: Modern Political History
+  discipline_ids: [history]
+  paradigm_id: source_criticism
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}, {n_findings: 250, reward: 100}]
+  minor_topics: [an ambassador's dispatch, a peace treaty, the papers of a minister, a war of succession,
+                 a court intrigue, a diet of the Empire, a state budget, the memoirs of a general]
+  problems:
+    - {id: po_critique, name: A critique of the modern historians, difficulty: 5, importance: 7, type: method, earliest_year: 1824}
+    - {id: po_relazioni, name: The reports of the Venetian ambassadors, difficulty: 6, importance: 6, type: corpus, requires: [po_critique], earliest_year: 1827, fieldwork: {kind: archive, terms: 1, place: venice, cost: 300}}
+    - {id: po_seminar, name: The historical seminar as a school, difficulty: 5, importance: 6, type: method, requires: [po_critique], earliest_year: 1833}
+    - {id: po_popes, name: The Roman popes in the sixteenth and seventeenth centuries, difficulty: 8, importance: 7, requires: [po_relazioni], earliest_year: 1834, fieldwork: {kind: archive, terms: 3, place: italy, cost: 900}}
+    - {id: po_reformation, name: German history in the age of the Reformation, difficulty: 8, importance: 7, requires: [po_critique], earliest_year: 1839}
+    - {id: po_vienna_congress, name: The diplomacy of the Congress of Vienna, difficulty: 7, importance: 6, requires: [po_critique], earliest_year: 1850, fieldwork: {kind: archive, terms: 1, place: vienna, cost: 300}}
+    - {id: po_revolution, name: The French Revolution from the Paris archives, difficulty: 8, importance: 7, requires: [po_critique], earliest_year: 1853, fieldwork: {kind: archive, terms: 1, place: paris, cost: 300}}
+    - {id: po_national_history, name: A history of Germany for the nation, difficulty: 7, importance: 5, requires: [po_reformation], earliest_year: 1855}
+    - {id: po_world_history, name: A world history from the sources, difficulty: 11, importance: 7, requires: [po_popes, po_reformation], earliest_year: 1875}
+    - {id: po_frederick, name: The political correspondence of Frederick the Great, difficulty: 9, importance: 5, type: corpus, requires: [po_seminar], earliest_year: 1879}
+
+- id: classical_archaeology
+  name: Classical Archaeology
+  discipline_ids: [history, philology]
+  paradigm_id: altertumswissenschaft
+  minor_from: 1829
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [a painted vase, a votive relief, a temple's foundations, a Roman villa, a bronze statuette,
+                 a sarcophagus, the plan of a theatre, a hoard of coins]
+  problems:
+    - {id: ar_vase_painting, name: The chronology of Greek vase painting, difficulty: 6, importance: 6, earliest_year: 1830}
+    - {id: ar_athens, name: The topography of Athens, difficulty: 7, importance: 6, earliest_year: 1835, fieldwork: {kind: expedition, terms: 3, place: greece, cost: 1200}}
+    - {id: ar_italian_inscriptions, name: Copying the inscriptions of the Italian towns, difficulty: 8, importance: 6, type: corpus, discipline: philology, earliest_year: 1847, fieldwork: {kind: archive, terms: 3, place: italy, cost: 900}}
+    - {id: ar_pompeii_styles, name: The four styles of Pompeian wall painting, difficulty: 6, importance: 5, requires: [ar_vase_painting], earliest_year: 1860, fieldwork: {kind: dig, terms: 3, place: pompeii, cost: 900}}
+    - {id: ar_olympia, name: The excavation of Olympia, difficulty: 10, importance: 8, type: corpus, earliest_year: 1875, fieldwork: {kind: dig, terms: 6, place: olympia, cost: 2500}}
+    - {id: ar_pergamon, name: The great altar of Pergamon, difficulty: 9, importance: 8, earliest_year: 1878, fieldwork: {kind: dig, terms: 6, place: pergamon, cost: 2500}}
+    - {id: ar_stratigraphy, name: Dating a site by its layers, difficulty: 6, importance: 7, type: method, requires: [ar_olympia], earliest_year: 1880}
+    - {id: ar_asia_inscriptions, name: The inscriptions of Asia Minor, difficulty: 8, importance: 6, type: corpus, requires: [ar_italian_inscriptions], earliest_year: 1880, fieldwork: {kind: expedition, terms: 3, place: asia_minor, cost: 1500}}
+    - {id: ar_greek_coins, name: A corpus of Greek coins, difficulty: 8, importance: 5, type: corpus, requires: [ar_vase_painting], earliest_year: 1888}
+    - {id: ar_limes, name: The Roman frontier in Germany, difficulty: 8, importance: 6, type: corpus, requires: [ar_stratigraphy], earliest_year: 1892}
+
+- id: cultural_history
+  name: Cultural and Economic History
+  discipline_ids: [history]
+  paradigm_id: source_criticism
+  minor_from: 1840
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the price of grain, a guild's statutes, a peasant revolt, a city's festivals, a merchant house,
+                 a monastery's estates, a sumptuary law, the book trade]
+  problems:
+    - {id: cu_economic_stages, name: Stages of economic development, difficulty: 7, importance: 6, earliest_year: 1848}
+    - {id: cu_renaissance, name: The civilization of the Renaissance, difficulty: 7, importance: 8, earliest_year: 1855}
+    - {id: cu_prices, name: A history of prices and wages, difficulty: 8, importance: 5, type: corpus, earliest_year: 1860}
+    - {id: cu_guilds, name: The medieval guilds, difficulty: 6, importance: 5, earliest_year: 1860}
+    - {id: cu_daily_life, name: The German Middle Ages as they were lived, difficulty: 7, importance: 5, requires: [cu_guilds], earliest_year: 1870}
+    - {id: cu_agrarian, name: The agrarian constitution of the German east, difficulty: 8, importance: 6, requires: [cu_economic_stages], earliest_year: 1880}
+    - {id: cu_dogma, name: The history of dogma, difficulty: 8, importance: 7, earliest_year: 1886}
+    - {id: cu_population, name: Historical population figures, difficulty: 7, importance: 5, type: corpus, requires: [cu_prices], earliest_year: 1886}
+    - {id: cu_method_dispute, name: Culture against politics in history, difficulty: 6, importance: 6, requires: [cu_renaissance], earliest_year: 1891}
+    - {id: cu_capitalism, name: The origins of capitalism, difficulty: 9, importance: 8, requires: [cu_economic_stages, cu_dogma], earliest_year: 1902}
+
+- id: nerve_and_muscle
+  name: Nerve and Muscle
+  discipline_ids: [physiology, physics]
+  paradigm_id: physicalist_physiology
+  minor_from: 1835
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [a frog's sciatic nerve, the fatigue of a muscle, a reflex arc, the heat of contraction,
+                 an electric fish, the effect of curare, a spinal frog, the tetanus of a muscle]
+  problems:
+    - {id: nm_animal_electricity, name: The current in the frog confirmed, difficulty: 5, importance: 6, discipline: physics, earliest_year: 1827}
+    - {id: nm_muscle_current, name: The current of resting muscle, difficulty: 5, importance: 6, discipline: physics, requires: [nm_animal_electricity], earliest_year: 1840}
+    - {id: nm_negative_variation, name: The negative variation of the nerve current, difficulty: 6, importance: 6, discipline: physics, requires: [nm_muscle_current], earliest_year: 1843}
+    - {id: nm_conduction_speed, name: The speed of the nerve impulse, difficulty: 6, importance: 8, requires: [nm_muscle_current], earliest_year: 1849}
+    - {id: nm_myograph, name: A recording myograph, difficulty: 5, importance: 5, type: instrument, requires: [nm_conduction_speed], earliest_year: 1850}
+    - {id: nm_electrotonus, name: Electrotonus, difficulty: 7, importance: 6, requires: [nm_negative_variation], earliest_year: 1858}
+    - {id: nm_inhibition, name: The inhibition of reflexes, difficulty: 6, importance: 6, earliest_year: 1863}
+    - {id: nm_all_or_none, name: The all-or-none law of the heart muscle, difficulty: 7, importance: 6, requires: [nm_myograph], earliest_year: 1871}
+    - {id: nm_neuron, name: The nerve cell and its fibres as one unit, difficulty: 8, importance: 8, earliest_year: 1887, min_equipment: {physiological_laboratory: 2}}
+    - {id: nm_synapse, name: The junction between nerve cells, difficulty: 9, importance: 8, requires: [nm_neuron, nm_inhibition], earliest_year: 1897}
+    - {id: nm_conditioned, name: Conditioned reflexes, difficulty: 8, importance: 8, requires: [nm_inhibition], earliest_year: 1902}
+
+- id: sense_physiology
+  name: The Physiology of the Senses
+  discipline_ids: [physiology, physics]
+  paradigm_id: physicalist_physiology
+  minor_from: 1835
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [an after-image, the blind spot, colour blindness, the sense of temperature, binocular vision,
+                 the limits of hearing, the sense of smell, the muscles of the eye]
+  problems:
+    - {id: se_specific_energies, name: The specific energies of the senses, difficulty: 5, importance: 7, earliest_year: 1826}
+    - {id: se_colour_mixture, name: The laws of colour mixing, difficulty: 5, importance: 6, discipline: physics, earliest_year: 1830}
+    - {id: se_ophthalmoscope, name: An instrument to see into the living eye, difficulty: 5, importance: 6, type: instrument, discipline: physics, earliest_year: 1850}
+    - {id: se_three_colours, name: The three-colour theory of vision, difficulty: 7, importance: 8, requires: [se_colour_mixture], earliest_year: 1852}
+    - {id: se_accommodation, name: How the eye accommodates, difficulty: 6, importance: 6, requires: [se_ophthalmoscope], earliest_year: 1853}
+    - {id: se_tone, name: The sensations of tone, difficulty: 8, importance: 8, earliest_year: 1856}
+    - {id: se_space, name: "How we see space: inborn or learned?", difficulty: 8, importance: 7, requires: [se_accommodation], earliest_year: 1860}
+    - {id: se_resonators, name: The ear as a set of resonators, difficulty: 7, importance: 7, requires: [se_tone], earliest_year: 1863}
+    - {id: se_opponent_colours, name: Opponent colours, difficulty: 7, importance: 6, requires: [se_three_colours], earliest_year: 1874}
+    - {id: se_visual_purple, name: The visual purple of the retina, difficulty: 6, importance: 6, earliest_year: 1876}
+
+- id: circulation_respiration
+  name: Circulation and Respiration
+  discipline_ids: [physiology, chemistry]
+  paradigm_id: physicalist_physiology
+  minor_from: 1840
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the pulse wave, the pressure in a vein, the oxygen of arterial blood, the frog's heart,
+                 the breathing of a dog, the spleen, the capillaries, the work of the heart]
+  problems:
+    - {id: cr_blood_gases, name: The gases of the blood, difficulty: 6, importance: 7, discipline: chemistry, earliest_year: 1837}
+    - {id: cr_heart_nerves, name: The nerves that slow the heart, difficulty: 6, importance: 7, earliest_year: 1845}
+    - {id: cr_kymograph, name: "The kymograph: blood pressure recorded", difficulty: 5, importance: 6, type: instrument, earliest_year: 1847}
+    - {id: cr_vasomotor, name: Nerves that narrow the vessels, difficulty: 6, importance: 6, requires: [cr_kymograph], earliest_year: 1852}
+    - {id: cr_respiration_chamber, name: A chamber to measure respiration, difficulty: 6, importance: 6, type: instrument, discipline: chemistry, earliest_year: 1860}
+    - {id: cr_haemoglobin, name: Haemoglobin and the carriage of oxygen, difficulty: 7, importance: 7, requires: [cr_blood_gases], earliest_year: 1862}
+    - {id: cr_altitude, name: The body at high altitude, difficulty: 7, importance: 6, requires: [cr_haemoglobin], earliest_year: 1875, fieldwork: {kind: observation, terms: 1, place: alps, cost: 400}}
+    - {id: cr_breathing_control, name: Carbon dioxide and the control of breathing, difficulty: 7, importance: 6, requires: [cr_haemoglobin], earliest_year: 1885}
+    - {id: cr_lymph, name: The formation of lymph, difficulty: 6, importance: 5, earliest_year: 1890}
+    - {id: cr_heart_conduction, name: How the heartbeat spreads through the heart, difficulty: 7, importance: 6, requires: [cr_heart_nerves], earliest_year: 1893}
+
+- id: metabolism
+  name: Metabolism and Nutrition
+  discipline_ids: [physiology, chemistry]
+  paradigm_id: physicalist_physiology
+  minor_from: 1840
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the urea of a fasting dog, the fat of milk, a bile acid, the digestion of starch,
+                 the nitrogen balance of a soldier, a ferment of the pancreas, the sugar of the blood, a diet for prisoners]
+  problems:
+    - {id: me_digestion, name: Gastric juice and digestion, difficulty: 5, importance: 6, discipline: chemistry, earliest_year: 1834}
+    - {id: me_urine_bile, name: The chemistry of urine and bile, difficulty: 5, importance: 5, type: corpus, discipline: chemistry, earliest_year: 1835}
+    - {id: me_animal_heat, name: The source of animal heat, difficulty: 6, importance: 7, discipline: chemistry, earliest_year: 1842}
+    - {id: me_glycogen, name: Sugar made in the liver, difficulty: 7, importance: 8, earliest_year: 1848}
+    - {id: me_protein_nitrogen, name: Protein measured by its nitrogen, difficulty: 6, importance: 6, requires: [me_animal_heat], earliest_year: 1860}
+    - {id: me_energy_balance, name: The energy balance of the whole animal, difficulty: 8, importance: 8, requires: [me_protein_nitrogen, cr_respiration_chamber], earliest_year: 1885}
+    - {id: me_internal_secretion, name: Internal secretions, difficulty: 7, importance: 8, earliest_year: 1889}
+    - {id: me_pancreas, name: The pancreas and diabetes, difficulty: 7, importance: 7, requires: [me_internal_secretion], earliest_year: 1889}
+    - {id: me_cell_free_ferments, name: Fermentation without living cells, difficulty: 8, importance: 8, requires: [me_digestion], earliest_year: 1897}
+    - {id: me_accessory_factors, name: Accessory factors in food, difficulty: 8, importance: 8, requires: [me_energy_balance], earliest_year: 1906}
+
+- id: chemical_thermodynamics
+  name: Chemical Thermodynamics
+  discipline_ids: [physical_chemistry, chemistry, physics]
+  paradigm_id: thermodynamic_chemistry
+  minor_from: 1860
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the heat of a reaction, an equilibrium in solution, a vapour pressure curve, a eutectic mixture,
+                 the solubility of a salt, a dissociating gas, the boiling point of a solution, a transition point]
+  problems:
+    - {id: ct_thermochemistry, name: Heats of reaction measured, difficulty: 6, importance: 6, discipline: chemistry, earliest_year: 1840}
+    - {id: ct_mass_action, name: The law of mass action, difficulty: 6, importance: 8, discipline: chemistry, earliest_year: 1864}
+    - {id: ct_free_energy, name: Free energy and the direction of reactions, difficulty: 8, importance: 8, discipline: physics, requires: [he_second_law], earliest_year: 1873}
+    - {id: ct_phase_rule, name: The phase rule, difficulty: 7, importance: 7, discipline: physics, requires: [ct_free_energy], earliest_year: 1876}
+    - {id: ct_freezing_points, name: Freezing points and molecular weights, difficulty: 6, importance: 6, discipline: chemistry, earliest_year: 1882}
+    - {id: ct_le_chatelier, name: Equilibria displaced by constraint, difficulty: 6, importance: 6, discipline: chemistry, requires: [ct_mass_action], earliest_year: 1884}
+    - {id: ct_osmotic_pressure, name: Osmotic pressure obeys the gas laws, difficulty: 7, importance: 8, requires: [ct_mass_action], earliest_year: 1885}
+    - {id: ct_vapour_pressure, name: The vapour pressure of solutions, difficulty: 5, importance: 5, requires: [ct_freezing_points], earliest_year: 1886}
+    - {id: ct_heat_theorem, name: The heat theorem at absolute zero, difficulty: 9, importance: 9, requires: [ct_free_energy], earliest_year: 1905}
+    - {id: ct_activity, name: Activities in real solutions, difficulty: 7, importance: 6, requires: [ct_osmotic_pressure], earliest_year: 1907}
+
+- id: electrochemistry
+  name: Electrochemistry and Ions
+  discipline_ids: [physical_chemistry, chemistry, physics]
+  paradigm_id: thermodynamic_chemistry
+  minor_from: 1870
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the conductivity of an acid, a concentration cell, an electrode of platinum, the transport number of an ion,
+                 the electrolysis of a melt, a standard cell, the decomposition voltage of a salt, a hydrated ion]
+  problems:
+    - {id: ec_faraday_laws, name: The quantitative laws of electrolysis, difficulty: 6, importance: 8, discipline: physics, earliest_year: 1833}
+    - {id: ec_ion_migration, name: The migration of ions, difficulty: 6, importance: 6, discipline: chemistry, requires: [ec_faraday_laws], earliest_year: 1853}
+    - {id: ec_conductivity, name: The conductivity of electrolytes measured, difficulty: 6, importance: 6, type: method, discipline: physics, requires: [ec_ion_migration], earliest_year: 1869}
+    - {id: ec_cell_emf, name: A cell's voltage from thermodynamics, difficulty: 7, importance: 7, requires: [ct_free_energy], earliest_year: 1882}
+    - {id: ec_dissociation, name: Electrolytic dissociation, difficulty: 8, importance: 9, requires: [ec_conductivity], earliest_year: 1884}
+    - {id: ec_dilution_law, name: The dilution law, difficulty: 6, importance: 6, requires: [ec_dissociation], earliest_year: 1888}
+    - {id: ec_electrode_potentials, name: Electrode potentials and concentration, difficulty: 7, importance: 8, requires: [ec_dissociation], earliest_year: 1889}
+    - {id: ec_overvoltage, name: Overvoltage at the electrodes, difficulty: 6, importance: 5, requires: [ec_electrode_potentials], earliest_year: 1898}
+    - {id: ec_strong_electrolytes, name: The trouble with strong electrolytes, difficulty: 8, importance: 7, requires: [ec_dilution_law], earliest_year: 1900}
+    - {id: ec_hydrogen_ions, name: Hydrogen ion concentration measured, difficulty: 6, importance: 6, type: method, requires: [ec_electrode_potentials], earliest_year: 1909}
+
+- id: kinetics_catalysis
+  name: Reaction Rates and Catalysis
+  discipline_ids: [physical_chemistry, chemistry]
+  paradigm_id: thermodynamic_chemistry
+  minor_from: 1870
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the inversion of cane sugar, a contact poison, the decomposition of a peroxide, the rate of an esterification,
+                 a platinum catalyst, an induction period, a reaction in the gas phase, the saponification of an ester]
+  problems:
+    - {id: ki_rates, name: The rate of a reaction measured, difficulty: 6, importance: 7, discipline: chemistry, earliest_year: 1850}
+    - {id: ki_order, name: Reactions of the first and second order, difficulty: 6, importance: 6, requires: [ki_rates], earliest_year: 1884}
+    - {id: ki_temperature, name: How temperature speeds reactions, difficulty: 7, importance: 8, requires: [ki_order], earliest_year: 1889}
+    - {id: ki_catalysis, name: Catalysis as a change of rate, difficulty: 6, importance: 7, requires: [ki_rates], earliest_year: 1894}
+    - {id: ki_explosions, name: The course of an explosion, difficulty: 6, importance: 4, requires: [ki_rates], earliest_year: 1895}
+    - {id: ki_contact_process, name: Sulphuric acid by contact catalysis, difficulty: 6, importance: 5, type: method, requires: [ki_catalysis], earliest_year: 1898}
+    - {id: ki_nitric_acid, name: Nitric acid from ammonia, difficulty: 6, importance: 5, type: method, requires: [ki_catalysis], earliest_year: 1902}
+    - {id: ki_enzymes, name: Enzymes as catalysts, difficulty: 7, importance: 7, requires: [ki_catalysis], earliest_year: 1902}
+    - {id: ki_ammonia, name: Ammonia from the elements, difficulty: 10, importance: 9, requires: [ki_catalysis, ct_le_chatelier], earliest_year: 1904}
+    - {id: ki_chain_reactions, name: Chain reactions, difficulty: 8, importance: 6, requires: [ki_temperature], earliest_year: 1912}
+
+- id: photochemistry
+  name: Light, Colloids and Surfaces
+  discipline_ids: [physical_chemistry, physics]
+  paradigm_id: thermodynamic_chemistry
+  minor_from: 1880
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [a gold sol, the bleaching of a dye, a soap film, a silver halide emulsion, the adsorption of a gas on charcoal,
+                 the coagulation of a colloid, the fluorescence of a solution, a monolayer of oil]
+  problems:
+    - {id: lc_photographic, name: The chemistry of the photographic plate, difficulty: 6, importance: 5, discipline: physics, earliest_year: 1850}
+    - {id: lc_colloids, name: Colloids and crystalloids, difficulty: 5, importance: 6, discipline: physics, earliest_year: 1861}
+    - {id: lc_adsorption, name: Adsorption at surfaces, difficulty: 6, importance: 6, requires: [lc_colloids], earliest_year: 1890}
+    - {id: lc_surface_films, name: Films one molecule thick, difficulty: 7, importance: 6, requires: [lc_adsorption], earliest_year: 1891}
+    - {id: lc_gels, name: The structure of gels, difficulty: 6, importance: 4, requires: [lc_colloids], earliest_year: 1896}
+    - {id: lc_ultramicroscope, name: The ultramicroscope, difficulty: 6, importance: 6, type: instrument, requires: [lc_colloids], earliest_year: 1903}
+    - {id: lc_brownian, name: Brownian motion and the reality of molecules, difficulty: 9, importance: 9, discipline: physics, requires: [he_kinetic_gases], earliest_year: 1905}
+    - {id: lc_avogadro, name: Avogadro's number by several roads, difficulty: 8, importance: 8, requires: [lc_brownian], earliest_year: 1908}
+    - {id: lc_photochemical_equivalence, name: One quantum for one molecule, difficulty: 8, importance: 7, requires: [he_quanta], earliest_year: 1908}
+    - {id: lc_crystal_xrays, name: Crystals and X-rays, difficulty: 9, importance: 9, discipline: physics, requires: [em_x_rays], earliest_year: 1912}
+
+- id: psychophysics
+  name: Psychophysics
+  discipline_ids: [psychology, physiology]
+  paradigm_id: experimental_psychology
+  minor_from: 1855
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the threshold of pressure, the discrimination of weights, the brightness of a light, the pitch of tones,
+                 the error of time estimation, a series of lifted weights, the threshold of taste, a judgment of length]
+  problems:
+    - {id: pp_weber_law, name: The just noticeable difference grows with the stimulus, difficulty: 5, importance: 7, discipline: physiology, earliest_year: 1834}
+    - {id: pp_two_points, name: The two-point threshold of the skin, difficulty: 4, importance: 5, discipline: physiology, earliest_year: 1834}
+    - {id: pp_fechner_law, name: Sensation as the logarithm of the stimulus, difficulty: 7, importance: 8, discipline: physiology, requires: [pp_weber_law], earliest_year: 1858}
+    - {id: pp_methods, name: The methods of psychophysics, difficulty: 6, importance: 7, type: method, discipline: physiology, requires: [pp_fechner_law], earliest_year: 1860}
+    - {id: pp_thresholds, name: The absolute thresholds of the senses, difficulty: 5, importance: 5, discipline: physiology, earliest_year: 1862}
+    - {id: pp_magnitude, name: "Does a sensation have a magnitude?", difficulty: 7, importance: 6, requires: [pp_fechner_law], earliest_year: 1875}
+    - {id: pp_attention_span, name: The span of attention, difficulty: 6, importance: 6, requires: [pp_methods], earliest_year: 1880}
+    - {id: pp_adaptation, name: Adaptation and contrast, difficulty: 6, importance: 5, requires: [pp_thresholds], earliest_year: 1880}
+    - {id: pp_constant_stimuli, name: The method of constant stimuli refined, difficulty: 5, importance: 5, type: method, requires: [pp_methods], earliest_year: 1883}
+    - {id: pp_mental_tests, name: Mental tests and individual differences, difficulty: 7, importance: 7, requires: [pp_methods], earliest_year: 1890}
+
+- id: mental_chronometry
+  name: Mental Chronometry
+  discipline_ids: [psychology, physiology]
+  paradigm_id: experimental_psychology
+  minor_from: 1860
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the reaction to a sound, a choice between two lights, the time of reading a word, practice and reaction,
+                 the reaction of a trained observer, the time of naming a colour, fatigue in an afternoon, the effect of alcohol]
+  problems:
+    - {id: mc_personal_equation, name: The personal equation of astronomers, difficulty: 4, importance: 5, discipline: physiology, earliest_year: 1823}
+    - {id: mc_reaction_time, name: Simple reaction times measured, difficulty: 5, importance: 6, discipline: physiology, requires: [mc_personal_equation], earliest_year: 1850}
+    - {id: mc_subtraction, name: The time of a mental act by subtraction, difficulty: 6, importance: 7, discipline: physiology, requires: [mc_reaction_time], earliest_year: 1868}
+    - {id: mc_chronoscope, name: A chronoscope accurate to the thousandth, difficulty: 5, importance: 5, type: instrument, earliest_year: 1879}
+    - {id: mc_apperception, name: Apperception and the complication experiment, difficulty: 7, importance: 6, requires: [mc_subtraction], earliest_year: 1880}
+    - {id: mc_association, name: The time of an association, difficulty: 6, importance: 6, requires: [mc_chronoscope], earliest_year: 1883}
+    - {id: mc_sensory_muscular, name: Sensory and muscular reactions, difficulty: 5, importance: 5, requires: [mc_reaction_time], earliest_year: 1888}
+    - {id: mc_fatigue, name: Mental work and fatigue, difficulty: 6, importance: 5, earliest_year: 1890}
+    - {id: mc_decision, name: The time of a decision, difficulty: 7, importance: 6, requires: [mc_apperception], earliest_year: 1895}
+    - {id: mc_imageless_thought, name: Thought without images, difficulty: 8, importance: 7, requires: [mc_decision], earliest_year: 1901}
+
+- id: memory_and_learning
+  name: Memory and Learning
+  discipline_ids: [psychology]
+  paradigm_id: experimental_psychology
+  minor_from: 1880
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [a list of syllables, a poem learned by heart, a cat in a puzzle box, the memory of schoolchildren,
+                 a rhythm in learning, the recall of pictures, the learning of a skill, retroactive forgetting]
+  problems:
+    - {id: ml_child_mind, name: The development of the child's mind, difficulty: 7, importance: 6, earliest_year: 1882}
+    - {id: ml_nonsense_syllables, name: Memory measured with nonsense syllables, difficulty: 6, importance: 8, earliest_year: 1885}
+    - {id: ml_forgetting_curve, name: The curve of forgetting, difficulty: 5, importance: 7, requires: [ml_nonsense_syllables], earliest_year: 1885}
+    - {id: ml_savings, name: The method of savings, difficulty: 4, importance: 5, type: method, requires: [ml_nonsense_syllables], earliest_year: 1885}
+    - {id: ml_spacing, name: Spaced repetition, difficulty: 5, importance: 6, requires: [ml_forgetting_curve], earliest_year: 1887}
+    - {id: ml_animal_learning, name: Learning by trial and error in animals, difficulty: 6, importance: 7, earliest_year: 1898}
+    - {id: ml_interference, name: Interference between things learned, difficulty: 6, importance: 6, requires: [ml_spacing], earliest_year: 1900}
+    - {id: ml_consolidation, name: Memories that settle with time, difficulty: 6, importance: 5, requires: [ml_interference], earliest_year: 1900}
+    - {id: ml_testimony, name: The reliability of testimony, difficulty: 6, importance: 6, earliest_year: 1902}
+    - {id: ml_intelligence_scale, name: A scale of intelligence, difficulty: 7, importance: 8, earliest_year: 1905}
+
+- id: perception
+  name: Perception and the Whole
+  discipline_ids: [psychology]
+  paradigm_id: experimental_psychology
+  minor_from: 1880
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [an optical illusion, the grouping of dots, the perception of a melody, the localization of a sound,
+                 the reading of a word at a glance, the size of the moon at the horizon, a reversible figure, touch and the blind]
+  problems:
+    - {id: pe_illusions, name: The geometric illusions, difficulty: 5, importance: 6, earliest_year: 1855}
+    - {id: pe_touch_space, name: Space by touch, difficulty: 5, importance: 5, earliest_year: 1880}
+    - {id: pe_tachistoscope, name: The tachistoscope and reading, difficulty: 5, importance: 5, type: instrument, earliest_year: 1885}
+    - {id: pe_size_constancy, name: Size constancy, difficulty: 6, importance: 6, earliest_year: 1889}
+    - {id: pe_form_qualities, name: Form qualities, difficulty: 6, importance: 7, earliest_year: 1890}
+    - {id: pe_colour_constancy, name: Colour constancy, difficulty: 6, importance: 6, requires: [se_opponent_colours], earliest_year: 1890}
+    - {id: pe_rhythm, name: Rhythm and the grouping of sounds, difficulty: 5, importance: 5, earliest_year: 1894}
+    - {id: pe_folk_psychology, name: Language and myth as the mind of a people, difficulty: 8, importance: 6, earliest_year: 1900}
+    - {id: pe_figure_ground, name: Figure and ground, difficulty: 6, importance: 6, requires: [pe_form_qualities], earliest_year: 1910}
+    - {id: pe_apparent_movement, name: Apparent movement, difficulty: 7, importance: 8, requires: [pe_form_qualities], earliest_year: 1912}

@@ -35,6 +35,7 @@ def _person(state, content, uni_id, discipline, position, *, prestige=10.0, age=
         position=position, birth_year=state.date.year - age,
     )
     c.prestige = prestige
+    c.registered_religion, c.origin = "protestant", "german"  # no formal bar or prejudice: these tests are about stakes
     state.characters[c.id] = c
     return c
 

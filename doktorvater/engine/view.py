@@ -20,8 +20,8 @@ from .calendar import TERMS_PER_YEAR, GameDate, Term
 from .content import Content
 from .model import HIDDEN_STATS, STAT_NAMES, ActionType, Decision, GameState, LogEntry, Position
 from .systems import (
-    awareness, collaboration, economy, equipment, interactions, knowledge, lineage, offices, paradigms, problems,
-    programs, research, stress, students,
+    awareness, collaboration, economy, equipment, fieldwork, interactions, knowledge, lineage, offices, paradigms,
+    problems, programs, research, stress, students,
     testing,
 )
 from .systems.budget import compute_budget
@@ -103,6 +103,8 @@ class PlayerCharacterView(CharacterView):
     stress_word: str = ""
     episode_terms_left: int = 0
     stress_notes: list["StressNoteView"] = []  # recent reasons, newest first
+    away: str | None = None  # M11: in the field, e.g. "In Egypt and Nubia until the vacation of 1845, for ..."
+    away_problem_id: str | None = None
 
 
 class StressNoteView(V):
@@ -370,8 +372,11 @@ class ProblemView(V):
     anomaly_of: str | None = None  # the paradigm this open anomaly strains
     prize: str | None = None  # an open prize question on it, e.g. "Prussian Academy of Sciences, deadline 1840"
     player_progress: float  # fraction 0..1
-    player_months_left: float | None  # research-months at the player's current rate
+    player_months_left: float | None  # research-months at the player's current rate (in the field, for fieldwork)
     rumors: dict[str, float]  # other character id -> fraction of the way, as heard
+    # M11: only in the field, e.g. "an archive trip: the Royal Library in Paris, 1 term, 200 marks"
+    fieldwork: str | None = None
+    fieldwork_blocked: str | None = None  # why the player can't set out for it now (None: they can)
 
 
 class ProgramProblemView(V):
@@ -831,7 +836,7 @@ class _Parts:
             own = pr.progress_true.get(p.joined_id if p.joined_id and pid == p.current_problem_id else p.id, 0.0)
             months_left = None
             if not pr.closed and p.alive:
-                rate = research.expected_progress_per_month(state, content, p, pr)
+                rate = research.expected_progress_per_month(state, content, p, pr, planning=True)
                 months_left = round((pr.difficulty - own) / rate, 1) if rate > 0 else None
             out[pid] = ProblemView(
                 id=pr.id,
@@ -855,6 +860,8 @@ class _Parts:
                 player_progress=round(own / pr.difficulty, 4),
                 player_months_left=months_left,
                 rumors={cid: v for cid, v in sorted(pr.progress_rumor.items()) if cid != p.id and cid in visible},
+                fieldwork=None if pr.closed or pr.fieldwork is None else fieldwork.describe(content, pr),
+                fieldwork_blocked=None if pr.closed or pr.fieldwork is None else fieldwork.why_not(state, content, p, pr),
             )
         return out
 
@@ -997,6 +1004,8 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
         replication_months_left=round(p.replication_months_left, 2),
         team=_team(state),
         joined_lead=state.characters[p.joined_id].name if p.joined_id in state.characters else None,
+        away=fieldwork.away_label(state, content, p),
+        away_problem_id=p.fieldwork_problem_id if fieldwork.in_field(p, now) else None,
         stress=round(p.stress, 1),
         stress_level=stress.level(content, p),
         stress_word=stress.word(content, p),

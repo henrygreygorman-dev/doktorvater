@@ -71,3 +71,20 @@ paradigms:
   - id: altertumswissenschaft
     name: Altertumswissenschaft
     disciplines: [philology]
+
+  # M11: the new fields' ruling ways of working (no challengers yet)
+  - id: source_criticism
+    name: Critical history from the sources
+    disciplines: [history]
+
+  - id: physicalist_physiology
+    name: Physiology as physics and chemistry
+    disciplines: [physiology]
+
+  - id: thermodynamic_chemistry
+    name: Chemistry by energy and equilibrium
+    disciplines: [physical_chemistry]
+
+  - id: experimental_psychology
+    name: The psychology of the laboratory
+    disciplines: [psychology]

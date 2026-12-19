@@ -14,8 +14,10 @@ from ..model import Chair, GameState
 
 
 def chair_growth_chance(state: GameState, content: Content, uid: str, discipline_id: str) -> float:
+    from .disciplines import active
+
     ib = content.balance.institutions
-    discs = sorted(content.disciplines)
+    discs = active(state, content)
     rep = {d: state.discipline_reputation.get(d, 0.0) + ib.reputation_smoothing for d in discs}
     rep_factor = rep[discipline_id] / (sum(rep.values()) / len(discs))
     unis = sorted(state.universities)
@@ -56,12 +58,15 @@ def found_and_rename(state: GameState, content: Content) -> None:
 
 def year_end(state: GameState, content: Content) -> None:
     """New chairs, then the yearly decay of disciplines' public reputation."""
+    from .disciplines import active
+
     found_and_rename(state, content)
+    discs = active(state, content)
     ib = content.balance.institutions
     ab = content.balance.appointments
     for uid in sorted(state.universities):
         uni = state.universities[uid]
-        for d in sorted(content.disciplines):
+        for d in discs:
             if sum(1 for ch in uni.chairs if ch.discipline_id == d) >= ib.max_chairs_per_discipline:
                 continue
             if state.rng.bernoulli(chair_growth_chance(state, content, uid, d)):
@@ -78,7 +83,9 @@ def catch_up(state: GameState, content: Content) -> None:
     """A ministry whose universities fall behind in a field funds a full chair at its strongest one."""
     ab = content.balance.appointments
     ib = content.balance.institutions
-    for d in sorted(content.disciplines):
+    from .disciplines import active
+
+    for d in active(state, content):
         leader = max(u.prestige_by_discipline.get(d, 0.0) for u in state.universities.values())
         if leader <= 0:
             continue

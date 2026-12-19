@@ -234,6 +234,12 @@ class Character(Model):
     career_term: int | None = None
     contract_until: int | None = None  # year; a firm's contract (chemistry, from the 1860s)
     contract_firm: str | None = None
+    # M11 fieldwork: away until this term (inclusive), working only on this problem, with this leader (themself,
+    # or the one whose party they joined: a student along as hands, a local scholar).
+    fieldwork_problem_id: str | None = None
+    fieldwork_until: int | None = None
+    fieldwork_leader_id: str | None = None
+    fieldwork_terms: int = 0  # terms spent in the field, all told
 
     def __setattr__(self, name: str, value: object) -> None:
         if name in _POS_FIELDS:
@@ -413,6 +419,7 @@ class Problem(Model):
     progress_rumor: dict[str, float] = Field(default_factory=dict)  # character id -> fraction, as heard
     is_anomaly: bool = False
     min_equipment: dict[str, int] = Field(default_factory=dict)  # kind -> level needed at the researcher's university
+    fieldwork: dict[str, Any] | None = None  # M11: kind, terms, place, cost; only solvable in the field
     team_work: dict[str, dict[str, float]] = Field(default_factory=dict)  # lead id -> contributor id -> progress
     opened_year: int | None = None  # first year it was open (anomalies strain more the longer they stay open)
     closed: bool = False
@@ -656,6 +663,9 @@ class GameState(Model):
     # resumed game makes the same choice.
     background: list[str] = Field(default_factory=list)
     background_year: int | None = None
+    pending_disciplines: list[str] = Field(default_factory=list)  # M11: disciplines that haven't emerged yet
+    emerged: dict[str, int] = Field(default_factory=dict)  # M11: discipline -> the year it emerged
+    bookmark_id: str | None = None  # M11: where this game started
     problems: dict[str, Problem] = Field(default_factory=dict)
     findings: dict[str, Finding] = Field(default_factory=dict)
     relationships: dict[str, Relationship] = Field(default_factory=dict)

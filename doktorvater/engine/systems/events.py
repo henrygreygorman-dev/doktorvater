@@ -564,6 +564,18 @@ def _apply(state: GameState, content: Content, e: dict[str, Any], ctx: Ctx) -> N
                 s.affinity_to_advisor = float(e.get("affinity", 30.0))
                 s.chosen_by_player = to.id == state.player_character_id
                 state.add_log(f"{s.name} goes on with {to.name}.", kind="student", character_ids=[s.id, to.id])
+    elif t in ("fieldwork_progress", "end_fieldwork", "fieldwork_find"):
+        from . import fieldwork
+
+        if c.fieldwork_until is None:
+            return
+        if t == "fieldwork_progress":
+            fieldwork.add_progress(state, c, float(e["share"]))
+        elif t == "fieldwork_find":
+            fieldwork.find(state, content, c, anomaly=bool(e.get("anomaly", False)))
+        else:
+            lead = state.characters.get(c.fieldwork_leader_id or "") or c
+            fieldwork.end(state, content, lead, fmt(state, content, e.get("why", ""), ctx) or None)
     elif t == "change_advisor":
         to = _char(state, ctx, e["to"])
         if to is not None and to.alive:
@@ -865,6 +877,8 @@ def run_events(state: GameState, content: Content) -> None:
 
     for h in hooks:
         for ev in by_hook.get(h.kind, []):
+            if any(str(h.data.get(k)) not in want for k, want in ev.trigger.data_in.items()):
+                continue  # e.g. a fieldwork event for another kind of trip or another place
             if _eligible_now(state, ev):
                 try_fire(state, content, ev, h.roles, h.data)
 

@@ -466,7 +466,7 @@
 
 - id: frank_opinion
   title: A letter in confidence
-  trigger: {hook: vacancy_candidate, chance: 0.6, once: false}
+  trigger: {hook: vacancy_candidate, chance: 0.6, once: false, cooldown_years: 1}  # at most one a year (M11: more chairs, more letters)
   roles:
     candidate: {select: lineage, where: {origin: [german_jewish]}}
   text: >
@@ -1033,3 +1033,168 @@
     - id: leave
       label: Keep it light, and leave as planned
       effects: []
+
+# --- M11: on the way (10, 11.3). Fired by the fieldwork system for the player and the lineage; filtered by
+# the trip's kind and place (trigger data_in). {place_name} and {problem} come from the trip.
+
+- id: field_fever
+  title: Fever
+  trigger: {hook: fieldwork, data_in: {kind: [dig, expedition]}, chance: 0.5, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    A fever runs through the camp at {place_name}. {traveller} is laid low for weeks, and the work on
+    {problem} waits.
+  options:
+    - id: rest
+      label: Rest until it passes, and lose the weeks
+      effects:
+        - {type: fieldwork_progress, share: -0.08}
+    - id: press_on
+      label: Work through it
+      effects:
+        - {type: stress, amount: 2.5, reason: "working through a fever"}
+        - {type: chance, p: 0.03, then: [{type: die, cause: "dies of fever in {place_name}"}]}
+
+- id: field_manuscript
+  title: A manuscript nobody had catalogued
+  trigger: {hook: fieldwork, data_in: {kind: [archive]}, chance: 0.4, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    In {place_name}, a bundle mislabelled a century ago turns out to hold exactly what {problem} needs.
+  notice: true
+  effects:
+    - {type: fieldwork_progress, share: 0.25}
+    - {type: stat, stat: erudition, amount: 0.5}
+
+- id: field_local_scholar
+  title: Someone who knows more than you
+  trigger: {hook: fieldwork, data_in: {place: [vatican, venice, italy, pompeii, greece, olympia, pergamon, asia_minor, egypt]}, chance: 0.4, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    At {place_name}, {traveller} meets a scholar of the place who has spent years on the same sources and
+    knows where everything is, and what was taken away.
+  options:
+    - id: learn
+      label: Ask for their help and say so in print
+      effects:
+        - {type: fieldwork_progress, share: 0.15}
+        - {type: stat, stat: erudition, amount: 0.5}
+        - {type: stat, stat: respectability, amount: 0.3}
+    - id: alone
+      label: Thank them, and keep to your own way
+      effects:
+        - {type: fieldwork_progress, share: 0.05}
+
+- id: field_funds_run_out
+  title: The money runs out
+  trigger: {hook: fieldwork, data_in: {kind: [dig, expedition]}, chance: 0.3, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    The ministry's second instalment for the work at {place_name} has not come, and the letters say it will
+    not. The workmen want paying.
+  options:
+    - id: pay
+      label: Pay from your own pocket (600 marks)
+      requires: {money: 600}
+      effects:
+        - {type: money, amount: -600}
+    - id: home
+      label: Close the work and come home
+      effects:
+        - {type: end_fieldwork, why: "the money ran out"}
+
+- id: field_find
+  title: A find that changes the question
+  trigger: {hook: fieldwork, data_in: {kind: [dig, expedition, observation]}, chance: 0.3, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    At {place_name} something turns up that nobody expected and that the program's settled views do not
+    explain.
+  notice: true
+  effects:
+    - {type: fieldwork_find, anomaly: true}
+    - {type: prestige, amount: 3}
+
+- id: field_robbed
+  title: Robbed on the road
+  trigger: {hook: fieldwork, data_in: {kind: [expedition, archive]}, chance: 0.2, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    On the road to {place_name} the coach is stopped. Money, instruments and a trunk of notes are gone.
+  notice: true
+  effects:
+    - {type: money, amount: -300}
+    - {type: fieldwork_progress, share: -0.1}
+
+- id: field_archive_closed
+  title: The archive's doors close
+  trigger: {hook: fieldwork, data_in: {place: [vatican]}, years: [1810, 1880], chance: 0.7, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    The prefect of the archives regrets that the registers are not open to scholars, and certainly not to a
+    Protestant university's envoy. (The Vatican archives open in 1881.)
+  options:
+    - id: petition
+      label: Petition through the legation (favor)
+      requires: {favor: 1}
+      effects:
+        - {type: favor, amount: -1}
+        - {type: fieldwork_progress, share: 0.05}
+    - id: home
+      label: Go home with what the libraries of Rome could give
+      effects:
+        - {type: end_fieldwork, why: "the archives stayed closed"}
+
+- id: field_war_italy
+  title: War
+  trigger: {hook: fieldwork, data_in: {place: [vatican, venice, italy, pompeii]}, years: [1848, 1849], chance: 0.8, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    Revolution in the Italian states: the archives close, the roads are full of soldiers, and the consul
+    advises foreigners to leave.
+  notice: true
+  effects:
+    - {type: end_fieldwork, why: "revolution closed the archives"}
+
+- id: field_war_1866
+  title: War
+  trigger: {hook: fieldwork, data_in: {place: [venice, vienna, italy]}, years: [1866, 1866], chance: 0.8, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    Prussia, Austria and Italy are at war. Archives are sealed, and a Prussian subject in {place_name} is
+    not welcome.
+  notice: true
+  effects:
+    - {type: end_fieldwork, why: "the war of 1866"}
+
+- id: field_war_1870
+  title: War
+  trigger: {hook: fieldwork, data_in: {place: [paris]}, years: [1870, 1871], chance: 0.9, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    France has declared war. German scholars in Paris are given days to leave; the library is closed to them.
+  notice: true
+  effects:
+    - {type: end_fieldwork, why: "the war with France"}
+
+- id: field_war_1897
+  title: War
+  trigger: {hook: fieldwork, data_in: {place: [greece, olympia, pergamon, asia_minor]}, years: [1897, 1897], chance: 0.6, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    War between Greece and the Ottoman Empire. The work at {place_name} is suspended until the fighting ends.
+  notice: true
+  effects:
+    - {type: fieldwork_progress, share: -0.05}
+    - {type: end_fieldwork, why: "war between Greece and the Ottoman Empire"}

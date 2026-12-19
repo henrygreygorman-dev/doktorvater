@@ -28,7 +28,8 @@ ARCHIVE = "engine.zip"
 
 
 def engine_archive() -> bytes:
-    """The package as the page needs it: engine, content and the bridge (no terminal UI, no sim)."""
+    """The package as the page needs it: engine, content, the bridge and the sim (later bookmarks pre-run the
+    world with a sim policy, 10 M11.4); no terminal UI."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for p in sorted(PACKAGE.rglob("*")):
@@ -36,7 +37,7 @@ def engine_archive() -> bytes:
             parts = rel.parts
             if not p.is_file() or "__pycache__" in parts or p.suffix not in (".py", ".yaml"):
                 continue
-            if len(parts) > 2 and parts[1] not in ("engine", "content", "web"):
+            if len(parts) > 2 and parts[1] not in ("engine", "content", "web", "sim"):
                 continue
             z.write(p, rel.as_posix())
     return buf.getvalue()

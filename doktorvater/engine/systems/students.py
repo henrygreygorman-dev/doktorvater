@@ -86,9 +86,12 @@ def generate_pools(state: GameState, content: Content) -> None:
     for x in state.living_characters():
         if x.university_id is not None and x.position in (Position.ORDINARIUS, Position.EXTRAORDINARIUS):
             profs.setdefault(x.university_id, []).append(x.id)
+    from .disciplines import active
+
+    discs = active(state, content)  # no one recruits in a discipline that doesn't exist yet
     for uid in sorted(state.universities):
         uni = state.universities[uid]
-        for disc in sorted(content.disciplines):
+        for disc in discs:
             prestige = uni.prestige_by_discipline.get(disc, 0.0)
             n = sb.pool_min + prestige / sb.pool_prestige_divisor + rng.normal(0.0, 1.0)
             n = int(max(sb.pool_min, min(sb.pool_max, round(n))))

@@ -55,8 +55,9 @@ def test_new_game_opens_with_a_problem_choice(content):
 
 
 def test_problem_pool_is_topped_up(content):
+    from doktorvater.engine.systems.disciplines import active
     state = new_game(content, 1)
-    for d in content.disciplines:
+    for d in active(state, content):  # (fields that haven't emerged have no open problems yet)
         assert len(P.open_problems(state, d)) >= content.balance.problems.open_min_per_discipline
 
 

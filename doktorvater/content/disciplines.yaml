@@ -1,4 +1,4 @@
-# Disciplines for the MVP. stat_weights decide which stats drive research
+# Disciplines. stat_weights decide which stats drive research
 # progress: mathematics leans on Insight, philology on Erudition.
 #
 # adjacency: how close two fields are, by year (04 "Disciplines are porous"):
@@ -30,3 +30,73 @@
   name: Philology
   stat_weights: {insight: 0.2, erudition: 0.6, rigor: 0.2}
   experimental: false
+
+- id: history
+  name: History
+  stat_weights: {insight: 0.25, erudition: 0.55, rigor: 0.2}
+  experimental: false
+  adjacency:
+    philology: [[1810, 0.7], [1870, 0.5], [1914, 0.4]]   # Niebuhr and Mommsen worked both sides
+
+# M11 (10, 11.1): disciplines that emerge. Until then their problems are closed and nobody recruits in them;
+# their programs hold problems tagged with the parent disciplines, which can be worked on from the start.
+#   window       can't emerge before the first year; does at the last regardless
+#   trigger      findings: published findings in its programs; or program + milestones
+#   first_chair  where the first chair is funded; chairs_per_decade more follow, up to max_universities
+#   migrate_share  share of one's published work in its programs that moves one into it (chair holders stay)
+# No medicine or philosophy discipline yet: physiology comes from physics and chemistry, psychology from physiology.
+
+- id: physiology
+  name: Physiology
+  stat_weights: {insight: 0.35, erudition: 0.15, rigor: 0.5}
+  experimental: true
+  adjacency:
+    physics: [[1830, 0.35], [1860, 0.45], [1914, 0.3]]   # Helmholtz's generation measured nerves like wires
+    chemistry: [[1830, 0.45], [1914, 0.4]]
+  emerges:
+    window: [1840, 1860]
+    parents: [physics, chemistry]
+    trigger: {findings: 20}
+    first_chair: berlin
+    chairs_per_decade: 3
+    max_universities: 10
+    chronicle: >-
+      Physiology becomes a discipline of its own: experiment and the laboratory, not anatomy and the old
+      vital forces, now decide its questions.
+
+- id: physical_chemistry
+  name: Physical Chemistry
+  stat_weights: {insight: 0.4, erudition: 0.15, rigor: 0.45}
+  experimental: true
+  adjacency:
+    chemistry: [[1870, 0.7], [1914, 0.6]]
+    physics: [[1870, 0.6], [1914, 0.6]]
+  emerges:
+    window: [1880, 1900]
+    parents: [chemistry, physics]
+    trigger: {program: chemical_thermodynamics, milestones: 2}
+    first_chair: leipzig
+    chairs_per_decade: 2
+    max_universities: 6
+    chronicle: >-
+      Physical chemistry becomes a discipline of its own, with its own journal and institute: the laws of
+      solutions, equilibria and electrolytes need chemists who think like physicists.
+
+- id: psychology
+  name: Psychology
+  stat_weights: {insight: 0.4, erudition: 0.2, rigor: 0.4}
+  experimental: true
+  adjacency:
+    physiology: [[1860, 0.6], [1914, 0.45]]
+    philology: [[1860, 0.2], [1914, 0.15]]
+    history: [[1860, 0.15]]
+  emerges:
+    window: [1875, 1895]
+    parents: [physiology]
+    trigger: {findings: 28}
+    first_chair: leipzig
+    chairs_per_decade: 1.5
+    max_universities: 5
+    chronicle: >-
+      Psychology becomes a laboratory science: the mind measured by thresholds and reaction times. Philosophers
+      and physiologists both claim it, and neither faculty quite wants its chairs.

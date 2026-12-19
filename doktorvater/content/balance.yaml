@@ -446,7 +446,7 @@ offices:
   accessit: 0.5                    # an essay prize (no solution) pays this share
   # the Nobel Prize (03 "Academies and prizes")
   nobel_start: 1901
-  nobel_disciplines: [physics, chemistry]
+  nobel_disciplines: [physics, chemistry, physiology]   # Physiology or Medicine from 1901
   nobel_prestige: 150
   nobel_money: 30000
   nobel_respectability: 2

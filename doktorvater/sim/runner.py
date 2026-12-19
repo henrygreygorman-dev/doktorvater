@@ -171,8 +171,9 @@ class Trace:
 
 
 def play_game(content: Content, seed: int, policy: Policy, max_terms: int | None = None,
-              trace: Trace | None = None) -> GameState:
-    state = new_game(content, seed)
+              trace: Trace | None = None, state: GameState | None = None) -> GameState:
+    """Play a game with a policy. ``state``: carry on from there (a bookmark start) instead of a new game."""
+    state = state if state is not None else new_game(content, seed)
     session = Session(content, state)
     terms = 0
     while state.game_over is None and (max_terms is None or terms < max_terms):
