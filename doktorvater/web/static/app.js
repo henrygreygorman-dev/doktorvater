@@ -368,7 +368,7 @@ function problemTip(p) {
 
 function canRush() {
   const id = V.player.current_problem_id;
-  if (!id || V.game_over || V.player.joined_lead) return false;
+  if (!id || V.game_over || V.player.joined_lead || !V.problems[id]) return false;
   return V.problems[id].player_progress >= META.rush_threshold;
 }
 
@@ -386,6 +386,7 @@ function currentProblemCard() {
     return h + `<div><i>Reading widely (no problem). Pick one from the table below.</i></div></div>`;
   }
   const pr = V.problems[p.current_problem_id];
+  if (!pr) return h + `<div><i>Your problem can't be worked on for now. Pick another from the table below.</i></div></div>`;
   h += `<div class="title"${tip(problemTip(pr))}>${esc(pr.name)}</div>`;
   if (p.joined_lead) h += `<div class="cyan">Working on ${esc(p.joined_lead)}'s problem: they lead and divide the credit.</div>`;
   h += `<div class="muted">${esc(pr.program_name)} · ${esc(pr.discipline_id)} · ${esc(pr.type)} · importance ≈ ${num(pr.importance_estimate)}</div>

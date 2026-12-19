@@ -113,7 +113,10 @@ def current_problem_text(view: PlayerView) -> Text:
     if p.current_problem_id is None:
         t.append("Reading widely (no problem). Pick one from the table below.", style="italic")
         return t
-    pr = view.problems[p.current_problem_id]
+    pr = view.problems.get(p.current_problem_id)
+    if pr is None:
+        t.append("Your problem can't be worked on for now. Pick another from the table below.", style="italic")
+        return t
     t.append(pr.name, style="bold")
     if p.joined_lead:
         t.append(f"  (working on {p.joined_lead}'s problem: they lead and divide the credit)", style="cyan")

@@ -208,3 +208,37 @@ def test_milestone_rewards_contributors(content):
     reached = sum(ps.milestones_reached for ps in state.programs.values())
     assert reached >= 1
     assert any(e.kind == "milestone" and "milestone" in e.text for e in state.log)
+
+
+def test_a_problem_whose_foundation_is_refuted_is_set_aside(content):
+    """A refuted prerequisite reopens; the player's problem resting on it is set aside with a notice, its progress
+    kept, and the view never names a current problem it doesn't show (the web UI crashed on that)."""
+    from doktorvater.engine.systems import testing
+    from doktorvater.engine.turn import prepare_next_term
+    from doktorvater.engine.view import player_view
+
+    state = new_game(content, 1)
+    resolve_all(state, content)
+    pl = state.player
+    dep = next(p for p in state.problems.values() if len(p.requires) == 1 and not p.minor
+               and p.discipline_id == pl.discipline_id and p.earliest_year is None)
+    req = state.problems[dep.requires[0]]
+    other = next(x for x in state.living_characters() if x.id != pl.id and x.discipline_id == pl.discipline_id)
+    req.progress_true[other.id] = req.difficulty
+    f = R.create_finding(state, content, other, req)
+    R.publish(state, content, f)
+    assert P.is_open(state, dep)
+    pl.current_problem_id = dep.id
+    dep.progress_true[pl.id] = dep.difficulty * 0.5
+
+    testing.refute(state, content, f)
+    assert not P.is_open(state, dep)
+    state.pending_decisions.clear()
+    prepare_next_term(state, content)
+    assert pl.current_problem_id is None
+    assert dep.progress_true[pl.id] == dep.difficulty * 0.5  # kept
+    kinds = [d.kind for d in state.pending_decisions]
+    assert "notice" in kinds and R.CHOOSE_PROBLEM in kinds
+    assert any("set aside" in d.prompt for d in state.pending_decisions)
+    v = player_view(state, content)
+    assert v.player.current_problem_id is None or v.player.current_problem_id in v.problems

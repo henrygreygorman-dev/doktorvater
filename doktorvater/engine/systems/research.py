@@ -300,6 +300,32 @@ def _check_milestones(state: GameState, content: Content, program_id: str) -> No
 # --- decisions -----------------------------------------------------------------
 
 
+def set_aside_closed_problem(state: GameState, content: Content) -> None:
+    """If the player's current problem is no longer open (what it rests on was refuted, say), set it aside.
+
+    Progress on it is kept for when it opens again. Without this the player would be working on a problem nobody
+    can attempt until the next research phase dropped it silently (and the UI has nothing to show for it).
+    """
+    c = state.player
+    p = state.problems.get(c.current_problem_id or "")
+    if not c.alive or p is None or is_open(state, p):
+        return
+    if c.joined_id is not None:  # working on someone else's problem: just leave their team
+        collaboration.leave(state, c)
+        c.current_problem_id = None
+        return
+    if fieldwork.in_field(c, state.date.index) and c.fieldwork_problem_id == p.id:
+        fieldwork.end(state, content, c, "the question the work served is in doubt")
+    collaboration.leave(state, c)
+    c.current_problem_id = None
+    if p.closed:
+        return  # solved by someone: the finding's own notices say so
+    unmet = [state.problems[r].name for r in p.requires if state.problems[r].finding_id is None]
+    why = (f"It rests on {', '.join(f'“{n}”' for n in unmet)}, which is open again" if unmet
+           else "It can't be worked on for now")
+    _notice(state, f"You set aside “{p.name}”. {why}. Your progress on it is kept for when it can be taken up again.")
+
+
 def _notice(state: GameState, text: str, epigraph: str | None = None) -> None:
     open_decision(state, NOTICE, text, [DecisionOption(id="ok", label="Noted")], character_id=state.player_character_id,
                   epigraph=epigraph)
