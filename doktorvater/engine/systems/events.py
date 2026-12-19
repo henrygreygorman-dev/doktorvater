@@ -136,6 +136,8 @@ def matches(state: GameState, content: Content, c: Character, where: dict[str, A
             return False
         if key == "max_terms_enrolled" and (c.enrolled_term is None or state.date.index - c.enrolled_term > want):
             return False
+        if key == "player_student" and (state.player_character_id in c.advisor_ids) != want:
+            return False
         if key == "is_player" and (c.id == state.player_character_id) != want:
             return False
         if key == "in_lineage" and (c.id in _lineage_ids(state)) != want:
@@ -434,6 +436,8 @@ def _apply(state: GameState, content: Content, e: dict[str, Any], ctx: Ctx) -> N
     if t == "flag":
         if "set" in e:
             state.add_flag(e["set"])
+        if "set_data" in e and ctx.data.get(e["set_data"]):  # a flag named by the hook, e.g. per candidate
+            state.add_flag(str(ctx.data[e["set_data"]]))
         if "clear" in e:
             state.clear_flag(e["clear"])
         return

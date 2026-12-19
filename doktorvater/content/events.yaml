@@ -466,20 +466,25 @@
 
 - id: frank_opinion
   title: A letter in confidence
-  trigger: {hook: vacancy_candidate, chance: 0.6, once: false, cooldown_years: 1}  # at most one a year (M11: more chairs, more letters)
+  # Only from someone with a real connection to the candidate (appointments.letter_connection): the hiring
+  # department, the candidate's own department, a friend or rival, their teacher, a fellow student. At most one
+  # letter about a person for each rank of post (extraordinary professorship, chair), and one such letter a year.
+  trigger: {hook: vacancy_candidate, chance: 0.6, once: false, cooldown_years: 1}
   roles:
-    candidate: {select: lineage, where: {origin: [german_jewish]}}
+    candidate: {select: any, where: {origin: [german_jewish]}}
   text: >
-    The faculty at {university_name} writes in confidence. {candidate} is on its list for {chair},
-    and they would value your frank opinion. They add that, given the present climate, they must
-    think of the faculty's peace.
+    {asker} in confidence. {candidate} is on the list for {chair}, and your frank opinion would be
+    valued. They add that, given the present climate, they must think of the faculty's peace.
+  effects:
+    - {type: flag, set_data: asked_flag}
   options:
     - id: warm
       label: Write a warm letter for {candidate}
       npc_mods: {"trait:generous": 2, "trait:courageous": 2}
       effects:
         - {type: lobby, role: candidate, amount: 15}
-        - {type: affinity, role: candidate, amount: 5}
+        - {type: affinity, role: candidate, amount: 5, where: {player_student: true}}
+        - {type: friendship, with_role: candidate, amount: 5}
     - id: climate
       label: Write that, given the climate, {candidate} might not suit
       npc_mods: {"trait:antisemite": 10, "trait:cautious": 1.5}
@@ -493,7 +498,8 @@
         - type: chance
           p: 0.3
           then:
-            - {type: affinity, role: candidate, amount: -30}
+            - {type: affinity, role: candidate, amount: -30, where: {player_student: true}}
+            - {type: friendship, with_role: candidate, amount: -30}
             - {type: log, role: candidate, text: "{candidate} learns what {player} wrote to {university_name}."}
     - id: decline
       label: Decline to write

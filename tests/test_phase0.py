@@ -296,3 +296,104 @@ def test_a_death_brings_its_epigraph(content):
 def test_the_page_gets_the_epigraphs(content):
     meta = json.loads(WebGame(content).meta())
     assert meta["epigraphs"]["title"]["german"].startswith("Habe nun, ach! Philosophie")
+
+
+# --- a letter in confidence: only with a real connection (after M11) ----------------------------------------------
+
+
+def _letters(state):
+    return [h for h in state.event_hooks if h.kind == "vacancy_candidate"]
+
+
+def _candidate_elsewhere(state, content):
+    c = _person(state, content, "berlin", "chemistry", Position.PRIVATDOZENT, prestige=30)
+    c.origin = "german_jewish"
+    return c
+
+
+def test_no_letter_about_a_stranger(quiet):
+    state = new_game(quiet, 1)
+    c = _candidate_elsewhere(state, quiet)
+    _vacate(state, quiet, "heidelberg", "chemistry")
+    _open(state, quiet)
+    vac = next(v for v in state.vacancies if v.university_id == "heidelberg")
+    assert c.id in vac.candidate_ids
+    assert AP.letter_connection(state, quiet, c, vac) is None
+    assert _letters(state) == []
+
+
+@pytest.mark.parametrize("how", ["teacher", "friend", "rival", "fellow_student", "department"])
+def test_a_letter_comes_only_with_a_connection_and_once_per_candidate(quiet, how, monkeypatch):
+    monkeypatch.setattr(AP, "_maybe_open_lobbying", lambda *a: None)  # (a lobbying prompt would replace the letter)
+    state = new_game(quiet, 1)
+    p = state.player
+    d = p.discipline_id if how == "department" else "chemistry"
+    uni = p.university_id if how == "department" else "berlin"
+    c = _person(state, quiet, uni, d, Position.PRIVATDOZENT, prestige=30)
+    c.origin = "german_jewish"
+    if how == "teacher":
+        c.months_advised_by_player = 2.0
+    elif how == "friend":
+        relationships.change(state, p.id, c.id, 60.0)
+    elif how == "rival":
+        relationships.change(state, p.id, c.id, -60.0)
+    elif how == "fellow_student":
+        teacher = _person(state, quiet, "berlin", "physics", Position.EMERITUS, age=80)
+        p.advisor_ids = [teacher.id]
+        c.advisor_ids = [teacher.id]
+    _vacate(state, quiet, "heidelberg", d)
+    _vacate(state, quiet, "breslau", d)  # on two lists at once
+    state.pending_decisions.clear()
+    AP.open_vacancies(state, quiet)
+    lists = [v for v in state.vacancies if c.id in v.candidate_ids and not v.prompted]
+    assert lists
+    assert all(AP.letter_connection(state, quiet, c, v) == how for v in lists)
+    letters = [h for h in _letters(state) if h.roles["candidate"] == c.id]
+    assert len(letters) == 1 and letters[0].data["connection"] == how  # one, however many lists they are on
+    assert "in confidence" not in letters[0].data["asker"] and letters[0].data["asker"].startswith("The faculty at")
+
+
+def test_the_hiring_department_is_asked_too(quiet):
+    state = new_game(quiet, 1)
+    p = state.player
+    c = _person(state, quiet, "berlin", p.discipline_id, Position.PRIVATDOZENT, prestige=30)
+    idx = next(i for i, ch in enumerate(state.universities[p.university_id].chairs)
+               if ch.discipline_id != p.discipline_id or ch.holder_id != p.id)
+    from doktorvater.engine.model import Vacancy
+    vac = Vacancy(id="vx", university_id=p.university_id, chair_index=idx, discipline_id=p.discipline_id,
+                  rank="ordinarius", opened_term=state.date.index, candidate_ids=[c.id])
+    assert AP.letter_connection(state, quiet, c, vac) == "hiring"
+
+
+def test_no_letter_when_already_asked_to_lobby(quiet):
+    state = new_game(quiet, 1)
+    c = _candidate_elsewhere(state, quiet)
+    c.months_advised_by_player = 2.0
+    _vacate(state, quiet, "heidelberg", "chemistry")
+    prompts = _open(state, quiet)
+    assert len(prompts) == 1  # asked to lobby for them...
+    assert [h for h in _letters(state) if h.roles["candidate"] == c.id] == []  # ...so no letter as well
+
+
+def test_one_letter_about_a_person_for_each_rank(quiet, monkeypatch):
+    monkeypatch.setattr(AP, "_maybe_open_lobbying", lambda *a: None)
+    state = new_game(quiet, 1)
+    p = state.player
+    c = _person(state, quiet, p.university_id, p.discipline_id, Position.PRIVATDOZENT, prestige=30)
+    c.origin = "german_jewish"
+    _vacate(state, quiet, "heidelberg", p.discipline_id)
+    state.pending_decisions.clear()
+    AP.open_vacancies(state, quiet)
+    hook = next(h for h in _letters(state) if h.roles["candidate"] == c.id)
+    ev = quiet.events["frank_opinion"]
+    from doktorvater.engine.systems import events as EV
+    sure = ev.model_copy(update={"trigger": ev.trigger.model_copy(update={"chance": 1.0})})
+    assert EV.try_fire(state, quiet, sure, hook.roles, hook.data)
+    vac = next(v for v in state.vacancies if v.id == hook.data["vacancy_id"])
+    assert state.has_flag(AP.letter_flag(c.id, vac))  # written: not again for a post of this rank
+    state.event_hooks.clear()
+    state.vacancies.clear()
+    _vacate(state, quiet, "breslau", p.discipline_id)
+    AP.open_vacancies(state, quiet)
+    assert not any(h.roles["candidate"] == c.id for h in _letters(state)
+                   if next(v for v in state.vacancies if v.id == h.data["vacancy_id"]).rank == vac.rank)

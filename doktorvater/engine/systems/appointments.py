@@ -189,15 +189,24 @@ def open_vacancies(state: GameState, content: Content) -> None:
             vac.candidate_ids = candidates_for(state, content, vac)
             state.vacancies.append(vac)
             _maybe_open_lobbying(state, content, vac)
-            # Elsewhere, someone may write to ask the player's frank opinion of a candidate close to them.
-            if state.player.alive and state.player.university_id != uid:
+            # A faculty may write to ask the player's frank opinion of a candidate they're connected to.
+            if state.player.alive and not vac.prompted:  # (asked to lobby already: no letter as well)
+                asked = {h.roles.get("candidate") for h in state.event_hooks if h.kind == "vacancy_candidate"}
                 for cid in vac.candidate_ids:
-                    c = state.characters[cid]
-                    if cid != state.player_character_id and matters_to_player(state, content, c):
-                        state.event_hooks.append(EventHook(
-                            kind="vacancy_candidate", roles={"candidate": cid},
-                            data={"vacancy_id": vac.id, "university": uid, "chair": chair_title(content, state, vac)},
-                        ))
+                    if cid in asked or cid == state.player_character_id or state.has_flag(letter_flag(cid, vac)):
+                        continue  # asked about them this term, or once already for a post of this rank
+                    how = letter_connection(state, content, state.characters[cid], vac)
+                    if how is None:
+                        continue
+                    asked.add(cid)  # one letter about a candidate a term, however many lists they're on
+                    uni_name = state.universities[uid].name
+                    asker = ("Your colleagues on the appointment commission write" if how == "hiring"
+                             else f"The faculty at {uni_name} writes")
+                    state.event_hooks.append(EventHook(
+                        kind="vacancy_candidate", roles={"candidate": cid},
+                        data={"vacancy_id": vac.id, "university": uid, "chair": chair_title(content, state, vac),
+                              "asker": asker, "connection": how, "asked_flag": letter_flag(cid, vac)},
+                    ))
 
 
 def _stake(state: GameState, content: Content, vac: Vacancy) -> bool:
@@ -223,6 +232,39 @@ def _stake(state: GameState, content: Content, vac: Vacancy) -> bool:
         -visible_standing(state, content, vac, state.characters[cid], work=work), cid))
     top = set(ranked[: content.balance.appointments.prompt_top_candidates])
     return any(cid in top for cid in close)
+
+
+def letter_flag(candidate_id: str, vac: Vacancy) -> str:
+    """Set when a letter about the candidate is written: one per person for each rank of post."""
+    return f"letter_asked:{candidate_id}:{vac.rank}"
+
+
+def letter_connection(state: GameState, content: Content, c: Character, vac: Vacancy) -> str | None:
+    """Why a faculty would ask the player about candidate ``c`` in confidence, or None: nobody would.
+
+    Only someone with a real connection is asked: a member of the hiring department, a colleague in the candidate's
+    own department, a friend or rival, their teacher, or someone who shared a teacher with them.
+    """
+    p = state.player
+    if p.university_id is not None and p.position in _ACADEMIC_POSTS:
+        if p.university_id == vac.university_id and p.discipline_id == vac.discipline_id:
+            return "hiring"
+        if p.university_id == c.university_id and p.discipline_id == c.discipline_id:
+            return "department"
+    if p.id in c.advisor_ids or c.months_advised_by_player > 0:
+        return "teacher"
+    ab = content.balance.appointments
+    f = friendship(state, p.id, c.id)
+    if f >= ab.prompt_friendship:
+        return "friend"
+    if f <= ab.prompt_rivalry:
+        return "rival"
+    if set(c.advisor_ids) & set(p.advisor_ids):
+        return "fellow_student"
+    return None
+
+
+_ACADEMIC_POSTS = (Position.PRIVATDOZENT, Position.EXTRAORDINARIUS, Position.ORDINARIUS, Position.EMERITUS)
 
 
 def _expected_to_have_a_view(state: GameState, content: Content, discipline_id: str) -> bool:
