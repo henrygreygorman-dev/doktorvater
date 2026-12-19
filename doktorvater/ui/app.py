@@ -305,7 +305,14 @@ class DoktorvaterApp(App):
             self._showed_reckoning = True
             self.call_after_refresh(lambda: setattr(self.query_one("#tabs", TabbedContent), "active", "tab-reckoning"))
         self.sub_title = f"{v.date_label}" + (f" — game over ({v.game_over})" if v.game_over else "")
-        self.query_one("#character", Static).update(render.character_panel(v))
+        panel = self.query_one("#character", Static)
+        panel.update(render.character_panel(v))
+        from doktorvater.engine import background_text, trait_text
+
+        c = self.session.content  # hover: what the background and traits do
+        panel.tooltip = "\n\n".join(
+            [f"{v.player.background.replace('_', ' ').capitalize()}: {background_text(c, v.player.background)}"]
+            + [f"{c.traits[t].name if t in c.traits else t}: {trait_text(c, t)}" for t in v.player.traits])
         self.query_one("#current-problem", Static).update(render.current_problem_text(v))
         self.query_one("#budget", Static).update(render.budget_text(v))
         rush = self.query_one("#rush", Button)

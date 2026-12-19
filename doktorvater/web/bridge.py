@@ -16,6 +16,7 @@ from doktorvater import bookmarks as bm
 from doktorvater.engine import Session
 from doktorvater.engine.commands import Command, CommandError
 from doktorvater.engine.content import Content, load_content
+from doktorvater.engine.glossary import glossary
 from doktorvater.engine.save import SaveError, from_json
 
 _COMMAND = TypeAdapter(Command)
@@ -71,6 +72,7 @@ class WebGame:
         r = self.content.balance.research
         return json.dumps({
             "rush_threshold": r.rush_threshold,
+            "glossary": glossary(self.content),  # hover text for traits and backgrounds
             "epigraphs": {k: e.model_dump() for k, e in self.content.epigraphs.items()},
         }, ensure_ascii=False)
 

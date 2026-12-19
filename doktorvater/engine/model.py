@@ -679,6 +679,10 @@ class GameState(Model):
     # Posts someone was called to and declined: character id -> ["university:discipline:rank"]. That department
     # doesn't call them to that post again.
     declined_posts: dict[str, list[str]] = Field(default_factory=dict)
+    # The player's friends and rivals as last told to them (other id -> "friend" | "rival"), and whose they are:
+    # a change between terms is announced (relationships.bond_news). None: not yet taken (nothing to announce).
+    player_bonds: dict[str, str] | None = None
+    player_bonds_of: str | None = None
     appointment_record: list[AppointmentRecord] = Field(default_factory=list)
     ledger: list[LedgerEntry] = Field(default_factory=list)
     event_hooks: list[EventHook] = Field(default_factory=list)  # cleared every term by the events phase

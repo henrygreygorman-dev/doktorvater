@@ -173,3 +173,52 @@ def test_the_stay_ends_when_the_work_is_done_or_the_player_comes_home(content):
     assert "until the work is done or the money runs out" in player_view(state, content).player.away
     apply_command(state, content, ComeHome())
     assert not fieldwork.in_field(pl, state.date.index) and pl.fieldwork_until is None
+
+
+# --- hover text for traits, backgrounds and choices; news of friends and rivals --------------------------------
+
+def test_traits_and_backgrounds_say_which_way_they_push(content):
+    from doktorvater.engine.glossary import glossary
+    g = glossary(content)
+    assert "Stress \u2191 when you rush a publication" in g["traits"]["perfectionist"]
+    assert "Stress \u2193 when you keep your head down" in g["traits"]["cautious"]
+    assert g["backgrounds"]["prodigy"].startswith("Gifts: Insight \u2191\u2191")
+    assert "\u2193\u2193" in g["backgrounds"]["prodigy"]  # Forbearance -3
+    assert set(g["traits"]) == set(content.traits) and set(g["backgrounds"]) == set(content.backgrounds)
+
+
+def test_event_choices_show_which_way_they_move_stats_and_friendships(content):
+    from doktorvater.engine.systems import events as E
+    state = _game(content)
+    pl = state.player
+    pl.traits = ["cautious"]
+    ev = content.events["revolution_1848"]
+    ctx = E.Ctx(event=ev, roles={}, data={}, target_id=pl.id)
+    tips = {o.id: E._stress_tip(state, content, o, pl, ctx) for o in ev.options}
+    assert "Stress +" in tips["liberal"] and "friendship with liberal scholars \u2191" in tips["liberal"]
+    assert "friendship with conservative scholars \u2193" in tips["liberal"]
+    assert "Sitzfleisch \u2193" in tips["quiet"]
+
+
+def test_new_friends_and_rivals_are_announced_once(content):
+    from doktorvater.engine.systems import relationships as RL
+    from doktorvater.engine.turn import prepare_next_term
+    state = _game(content)
+    p = state.player
+    a, b = [c for c in state.living_characters() if c.id != p.id][:2]
+    state.pending_decisions.clear()
+    prepare_next_term(state, content)  # takes stock silently the first time
+    assert not any("Friends and rivals" in d.prompt for d in state.pending_decisions)
+    RL.change(state, p.id, a.id, 60.0)
+    RL.change(state, p.id, b.id, -40.0)
+    state.pending_decisions.clear()
+    prepare_next_term(state, content)
+    note = next(d for d in state.pending_decisions if "Friends and rivals" in d.prompt)
+    assert f"You and {a.name}" in note.prompt and f"{b.name}" in note.prompt and "rival" in note.prompt
+    state.pending_decisions.clear()
+    RL.change(state, p.id, a.id, -25.0)  # still within the slack: no news
+    prepare_next_term(state, content)
+    assert not any("Friends and rivals" in d.prompt for d in state.pending_decisions)
+    RL.change(state, p.id, a.id, -20.0)
+    prepare_next_term(state, content)
+    assert any("has cooled" in d.prompt for d in state.pending_decisions)

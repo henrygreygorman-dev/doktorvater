@@ -321,3 +321,15 @@ Add to this list as decisions come up during implementation. When something is d
   question"), until the money for the next term isn't there, or until they come home (`ComeHome`). The salary
   goes on; lecture fees stop. NPCs still go for the usual length, coming home early if the problem closes.
 - **Dark pages by default** in the browser; the Game menu switches to light ones (kept in localStorage).
+- **Trait and background hover** (`engine/glossary.py`): a trait's text is its description, its `effects` lines
+  (new in traits.yaml: a few words with a direction, written by hand since trait mechanics live in code), and what
+  stress.yaml says costs or relieves it (named by stress.yaml `choice_names`). A background's is its gifts as
+  arrows (two for 3 points or more), its Romantic or Rationalist lean, and its means. Directions only, no numbers.
+  Effects that touch only NPCs say "In others:".
+- **Choices show which way they move things.** Event options' hover adds, as arrows: stats, prestige, favor,
+  influence, money, conviction, Romantic lean, friendships (groups named by their filter, e.g. "liberal scholars"),
+  a student's affinity, a candidate's chances, traits gained, leaving the university; "Perhaps:" for chance and
+  check branches. Hidden things (the ledger) stay hidden.
+- **Friends and rivals.** Once a term, a notice lists friendships and rivalries made or ended since the last
+  (`relationships.bond_news`, against `state.player_bonds`). A bond already told of lasts until the friendship moves
+  10 points back past the line, so it doesn't flicker. The first look, and a new player, are silent.

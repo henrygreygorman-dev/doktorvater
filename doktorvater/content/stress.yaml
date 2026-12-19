@@ -48,6 +48,25 @@ choices:
   keep_head_down: {courageous: 15, cautious: -5}
   take_a_stand: {cautious: 15, courageous: -5}
 
+# What each choice is called in hover text (traits list what costs or relieves them).
+choice_names:
+  credit_self_serving: take the lion's share of credit
+  credit_generous: give a collaborator the credit
+  share_result: show a result before publishing
+  rush: rush a publication
+  publish_at_once: publish at once
+  hold: hold a result back
+  gracious_letter: write graciously to someone who beat you
+  reconcile: make peace with a rival
+  lobby_against: lobby against someone
+  refute_friend: refute a friend
+  refute_rival: refute a rival
+  decline_call: decline a call
+  passed_over: are passed over for a chair
+  accept_call: accept a call
+  keep_head_down: keep your head down
+  take_a_stand: take a stand
+
 # An event choice that cuts against the character's ideology costs this x conviction.
 # Event options say which ideologies they cut against (against_ideologies).
 against_conviction: 30

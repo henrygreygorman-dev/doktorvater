@@ -35,6 +35,7 @@ from .commands import (
     apply_command,
 )
 from .content import Content, load_content
+from .glossary import background_text, glossary, trait_text
 from .model import GameState
 from .save import load_game, save_game, to_json
 from .session import AdvanceResult, Session
@@ -43,6 +44,9 @@ from .turn import TurnError, advance_term
 from .view import PlayerView, player_view
 
 __all__ = [
+    "background_text",
+    "glossary",
+    "trait_text",
     "AdvanceResult",
     "AssignStudentProblem",
     "ChooseProblem",

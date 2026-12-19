@@ -752,6 +752,7 @@ class StressDef(C):
     vulnerability: dict[str, float]
     temperament: dict[str, dict[str, Any]]
     choices: dict[str, dict[str, float]]
+    choice_names: dict[str, str] = {}  # for hover text: "rush a publication"
     against_conviction: float
     circumstance: dict[str, Any]
     recovery: dict[str, float]
@@ -855,6 +856,7 @@ class Trait(C):
     excluded_origins: list[str] = []
     bigotry: Bigotry | None = None
     acquired: bool = False  # never rolled at birth; only acquired in play (coping traits, 10 M9.3)
+    effects: list[str] = []  # what it does, in a few words with a direction, for hover text
 
 
 class RulePenalty(C):

@@ -231,6 +231,7 @@ def prepare_next_term(state: GameState, content: Content) -> None:
     """Top up the problem pool and prompt the player if they have nothing to work on."""
     problems.ensure_minimum_problems(state, content)
     awareness.flush_notice(state)
+    relationships.bond_news(state, content)  # friendships and rivalries made or ended this term
     research.set_aside_closed_problem(state, content)  # e.g. what it rested on was refuted this term
     p = state.player
     if p.alive and p.current_problem_id is None and not state.has_flag(research.reading_flag(p.id)):

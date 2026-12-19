@@ -1,5 +1,7 @@
 # Personality traits (docs/02). Opposed pairs must name each other.
 # hidden_chance: probability the trait starts hidden until a crisis reveals it.
+# effects: what it does, in a few words with a direction (shown on hover with the stress it brings, which comes
+# from stress.yaml).
 #
 # Bigotry traits (05 "Bigotry as a relationship mechanic"). They are rolled on
 # their own (independent_chance), may start hidden, and work only through
@@ -8,32 +10,32 @@
 # text for them. Racial antisemitism outlived baptism, so the filter is on
 # origin, not confession.
 
-- {id: generous, name: Generous, opposite: possessive, description: "Shares ideas and credit."}
-- {id: possessive, name: Possessive, opposite: generous, description: "Guards ideas and credit."}
-- {id: courageous, name: Courageous, opposite: cautious, hidden_chance: 0.7, description: "Stands up when it costs something."}
-- {id: cautious, name: Cautious, opposite: courageous, hidden_chance: 0.3, description: "Avoids risk in petitions and paradigms."}
-- {id: combative, name: Combative, opposite: conciliatory, description: "Wins priority disputes."}
-- {id: conciliatory, name: Conciliatory, opposite: combative, description: "Holds institutes together."}
-- {id: perfectionist, name: Perfectionist, opposite: prolific, description: "Holds results to raise their value."}
+- {id: generous, name: Generous, opposite: possessive, description: "Shares ideas and credit.", effects: ["Your students' affinity grows faster ↑", "Credit splits lean generous"]}
+- {id: possessive, name: Possessive, opposite: generous, description: "Guards ideas and credit.", effects: ["Your students' affinity grows slower ↓", "Guarded about your work in letters"]}
+- {id: courageous, name: Courageous, opposite: cautious, hidden_chance: 0.7, description: "Stands up when it costs something.", effects: ["Leans toward new paradigms ↑", "Takes up questions others think premature"]}
+- {id: cautious, name: Cautious, opposite: courageous, hidden_chance: 0.3, description: "Avoids risk in petitions and paradigms.", effects: ["Leans toward the old paradigm ↓"]}
+- {id: combative, name: Combative, opposite: conciliatory, description: "Wins priority disputes.", effects: ["Hard to reconcile with ↓"]}
+- {id: conciliatory, name: Conciliatory, opposite: combative, description: "Holds institutes together.", effects: ["Reconciliations come easier ↑"]}
+- {id: perfectionist, name: Perfectionist, opposite: prolific, description: "Holds results to raise their value.", effects: ["A held result: value ↑, risk of being scooped ↑"]}
 - {id: prolific, name: Prolific, opposite: perfectionist, description: "Publishes more, with more errors."}
-- {id: stubborn, name: Stubborn, opposite: flexible, description: "Carries an idea for decades, good or bad."}
-- {id: flexible, name: Flexible, opposite: stubborn, description: "Changes course readily."}
-- {id: ambitious, name: Ambitious, opposite: contented, description: "Chases chairs and titles."}
-- {id: contented, name: Contented, opposite: ambitious, description: "Happy to stay where they are."}
-- {id: honest, name: Honest, opposite: vain, hidden_chance: 0.4, description: "Admits errors."}
-- {id: vain, name: Vain, opposite: honest, hidden_chance: 0.4, description: "Defends and embellishes."}
-- {id: gregarious, name: Gregarious, opposite: solitary, description: "Builds schools and networks."}
-- {id: solitary, name: Solitary, opposite: gregarious, description: "Protects research time."}
+- {id: stubborn, name: Stubborn, opposite: flexible, description: "Carries an idea for decades, good or bad.", effects: ["Hard to reconcile with ↓"]}
+- {id: flexible, name: Flexible, opposite: stubborn, description: "Changes course readily.", effects: ["Changes course readily"]}
+- {id: ambitious, name: Ambitious, opposite: contented, description: "Chases chairs and titles.", effects: ["In others: more ready to sign an industry contract ↑", "Resents a lion's share taken by a collaborator"]}
+- {id: contented, name: Contented, opposite: ambitious, description: "Happy to stay where they are.", effects: ["Happy to stay put: a call costs stress to accept"]}
+- {id: honest, name: Honest, opposite: vain, hidden_chance: 0.4, description: "Admits errors.", effects: ["In others: less ready to sign an industry contract ↓"]}
+- {id: vain, name: Vain, opposite: honest, hidden_chance: 0.4, description: "Defends and embellishes.", effects: ["Refutation hurts twice as much ↑", "Resents a lion's share taken by a collaborator"]}
+- {id: gregarious, name: Gregarious, opposite: solitary, description: "Builds schools and networks.", effects: ["In others: takes on more students ↑"]}
+- {id: solitary, name: Solitary, opposite: gregarious, description: "Protects research time.", effects: ["In others: takes on fewer students ↓"]}
 
-- {id: melancholic, name: Melancholic, rare: true, hidden_chance: 0.5}
+- {id: melancholic, name: Melancholic, rare: true, hidden_chance: 0.5, effects: ["Stress at the top level turns into an episode more readily ↑"]}
 - {id: eccentric, name: Eccentric, rare: true}
-- {id: jealous, name: Jealous, rare: true, hidden_chance: 0.5}
-- {id: drinker, name: Drinker, rare: true, hidden_chance: 0.6}
+- {id: jealous, name: Jealous, rare: true, hidden_chance: 0.5, effects: ["Guarded about your work; may race you to print a result you share"]}
+- {id: drinker, name: Drinker, rare: true, hidden_chance: 0.6, effects: ["Stress ↓ each term", "Rigor ↓ each year"]}
 - {id: devoted, name: Devoted, rare: true}
 
 # Acquired under stress (10, M9.3), never rolled at birth.
-- {id: recluse, name: Recluse, rare: true, acquired: true, description: "Finds relief in solitary work; friendships fade faster."}
-- {id: irascible, name: Irascible, rare: true, acquired: true, description: "Finds relief in a fight; falls out more easily."}
+- {id: recluse, name: Recluse, rare: true, acquired: true, description: "Finds relief in solitary work; friendships fade faster.", effects: ["Stress ↓ in mostly solitary terms", "Friendships at a distance fade faster ↓"]}
+- {id: irascible, name: Irascible, rare: true, acquired: true, description: "Finds relief in a fight; falls out more easily.", effects: ["Falls out with people more easily ↓"]}
 
 - id: antisemite
   name: Antisemite

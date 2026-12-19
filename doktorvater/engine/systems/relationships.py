@@ -163,3 +163,55 @@ def program_multipliers(state: GameState, content: Content, research_months: dic
                 + min(rb.friend_research_cap, friends * rb.friend_research_bonus)
             )
     return out
+
+
+def bond_news(state: GameState, content: Content) -> None:
+    """Once a term: tell the player of friendships and rivalries made or ended since the last time."""
+    p = state.player
+    rb = content.balance.relationships
+    before = state.player_bonds
+    held = before or {}
+    slack = 10.0  # a bond already told of lasts until the friendship moves this far back (no flicker at the line)
+    now: dict[str, str] = {}
+    for oid, rel in state.relations_of(p.id):
+        o = state.characters.get(oid)
+        if o is None or not o.alive:
+            continue
+        f = rel.friendship
+        if f >= rb.friend_threshold - (slack if held.get(oid) == "friend" else 0.0):
+            now[oid] = "friend"
+        elif f <= rb.rival_threshold + (slack if held.get(oid) == "rival" else 0.0):
+            now[oid] = "rival"
+    if before is None or state.player_bonds_of != p.id or not p.alive:
+        state.player_bonds, state.player_bonds_of = now, p.id  # a new start, or a new player: nothing to tell
+        return
+    lines: list[str] = []
+    for oid in sorted(set(now) | set(before)):
+        o = state.characters.get(oid)
+        if o is None or not o.alive:
+            continue
+        was, is_ = before.get(oid), now.get(oid)
+        if was == is_:
+            continue
+        rel = state.relationship(p.id, oid)
+        why = f" ({rel.history[-1]})" if rel.history else ""
+        who = f"{o.name}, {_where(state, o)}"
+        if is_ == "friend":
+            lines.append(f"You and {who}, have become friends{why}.")
+        elif is_ == "rival":
+            lines.append(f"{who}, is now your rival{why}.")
+        elif was == "friend":
+            lines.append(f"Your friendship with {o.name} has cooled.")
+        else:
+            lines.append(f"{o.name} is no longer your rival.")
+    state.player_bonds, state.player_bonds_of = now, p.id
+    if lines:
+        from .research import _notice
+
+        _notice(state, "Friends and rivals:\n" + "\n".join(f"\u2022 {x}" for x in lines))
+        state.add_log(" ".join(lines), kind="relationship", character_ids=[p.id] + sorted(set(now) ^ set(before)))
+
+
+def _where(state: GameState, c: Character) -> str:
+    uni = state.universities.get(c.university_id or "")
+    return f"{c.position.value} at {uni.name}" if uni is not None else "outside the universities"

@@ -686,34 +686,126 @@ def _option_stress(state: GameState, content: Content, o: EventOptionDef, c: Cha
         stress.against_conviction(state, content, c, o.against_ideologies)
 
 
+_STAT_WORDS = {"prestige": "prestige", "favor": "favor", "influence": "influence", "money": "money",
+               "conviction": "conviction"}
+
+
+def _arrow(amount: float, big: float) -> str:
+    a = "\u2191" if amount > 0 else "\u2193"
+    return a * 2 if abs(amount) >= big else a
+
+
 def _stress_tip(state: GameState, content: Content, o: EventOptionDef, target: Character, ctx: Ctx) -> str | None:
-    """The hover text for an event option: its felt price, and any stress its effects bring to anyone."""
+    """The hover text for an event option: its felt price, the stress its effects bring to anyone, and which way
+    it moves stats, standing, friendships and students (directions only: the numbers are the game's to know)."""
     from . import stress
 
     parts = stress.price_parts(content, target, o.stress_choice, o.against_ideologies)
     others: list[str] = []
+    sure: list[str] = []
+    maybe: list[str] = []
 
-    def walk(effects: list[dict[str, Any]], maybe: bool) -> None:
+    def whose(c: Character | None) -> str:
+        return "your" if c is None or c.id == target.id else f"{c.name}\u2019s"
+
+    def walk(effects: list[dict[str, Any]], chance: bool) -> None:
         for e in effects:
-            if e.get("type") == "chance":
+            t = e.get("type")
+            who = _char(state, ctx, e["role"]) if "role" in e else target
+            out = maybe if chance else sure
+            if "where" in e and t != "students_affinity" and (who is None or not matches(state, content, who, e["where"])):
+                continue  # (the effect wouldn't apply to them)
+            if t in ("chance", "check", "if_sound"):
                 walk(e.get("then", []), True)
                 walk(e.get("else", []), True)
-            elif e.get("type") == "stress":
-                who = _char(state, ctx, e["role"]) if "role" in e else target
+            elif t == "stress":
                 amount = _amount(e, ctx, who)
                 if who is None or round(amount) == 0:
                     continue
                 why = fmt(state, content, e.get("reason", ""), ctx) or "this"
-                if who.id == target.id and not maybe:
+                if who.id == target.id and not chance:
                     parts.append((amount, why))
                 else:
                     name = "Your" if who.id == target.id else f"{who.name}\u2019s"
-                    others.append(f"{name} stress {stress._signed(amount)}{' perhaps' if maybe else ''}: {why}.")
+                    others.append(f"{name} stress {stress._signed(amount)}{' perhaps' if chance else ''}: {why}.")
+            elif t == "stat" and who is not None:
+                amount = _amount(e, ctx, who)
+                if amount:
+                    out.append(f"{whose(who)} {e['stat'].capitalize()} {_arrow(amount, 3)}")
+            elif t in _STAT_WORDS and who is not None:
+                amount = _amount(e, ctx, who)
+                if amount:
+                    big = {"money": 500, "prestige": 10}.get(t, 1e9)
+                    out.append(f"{whose(who)} {_STAT_WORDS[t]} {_arrow(amount, big)}")
+            elif t == "romantic":
+                amount = _amount(e, ctx, who)
+                if amount:
+                    out.append(f"{whose(who)} leaning {'Romantic' if amount > 0 else 'Rationalist'}")
+            elif t == "friendship":
+                amount = _amount(e, ctx, who)
+                if not amount:
+                    continue
+                with_ = []
+                if "with_role" in e and (x := _char(state, ctx, e["with_role"])) is not None:
+                    with_.append(x.name if x.id != state.player_character_id else "you")
+                if "with" in e:
+                    with_.append(_group_words(content, e["with"]))
+                between = (f"{whose(who)} friendship with {' and '.join(with_)}" if who is not None and who.id != target.id
+                           else f"friendship with {' and '.join(with_) or 'others'}")
+                out.append(f"{between} {_arrow(amount, 20)}")
+            elif t == "affinity" and who is not None:
+                amount = _amount(e, ctx, who)
+                if amount and who.id != target.id:
+                    to = "you" if target.id in who.advisor_ids else "their teacher"
+                    out.append(f"{who.name}\u2019s affinity to {to} {_arrow(amount, 20)}")
+            elif t == "students_affinity":
+                amount = _amount(e, ctx, who)
+                if amount:
+                    out.append(f"{whose(who)} students\u2019 affinity {_arrow(amount, 20)}")
+            elif t == "trait" and who is not None:
+                if "add" in e and e["add"] in content.traits:
+                    out.append(f"{'you' if who.id == target.id else who.name} may become {content.traits[e['add']].name}"
+                               if chance else f"{'you become' if who.id == target.id else who.name + ' becomes'} "
+                               f"{content.traits[e['add']].name}")
+            elif t == "lobby" and who is not None:
+                amount = _amount(e, ctx, who)
+                if amount:
+                    out.append(f"{who.name}\u2019s chances for the post {_arrow(amount, 20)}")
+            elif t in ("dismiss", "leave_academia"):
+                out.append(f"{'you leave' if who is None or who.id == target.id else who.name + ' leaves'} the university")
 
     walk(o.effects, False)
     lines = [stress.describe_parts(parts)] if parts else []
     lines += others
+    if sure:
+        lines.append(_sentence(sure))
+    if maybe:
+        s = _sentence(maybe)
+        lines.append("Perhaps: " + (s[0].lower() + s[1:] if s.split()[0] in ("Your", "You", "Friendship") else s))
     return " ".join(lines) if lines else "No effect on your stress."
+
+
+def _group_words(content: Content, spec: dict[str, Any]) -> str:
+    """"liberal scholars", "conservative colleagues": a group named by its filter, for a tooltip."""
+    where = spec.get("where", {})
+    adj: list[str] = []
+    for i in where.get("ideology", []):
+        adj.append((content.ideologies[i].name.lower() if i in content.ideologies else i.replace("_", " "))
+                   .replace("catholic", "Catholic"))
+    for r in where.get("religion", []):
+        adj.append(r.capitalize())
+    for o in where.get("origin", []):
+        adj.append({"german_jewish": "Jewish"}.get(o, o.replace("_", " ").title()))
+    if "trait" in where:
+        tr = where["trait"]
+        adj.append((content.traits[tr].name if tr in content.traits else tr).lower())
+    noun = "colleagues" if spec.get("select") == "colleague" else "scholars"
+    return " ".join(adj + [noun])
+
+
+def _sentence(items: list[str]) -> str:
+    s = "; ".join(dict.fromkeys(items))
+    return s[:1].upper() + s[1:] + "."
 
 
 def option_price(content: Content, o: EventOptionDef, c: Character) -> float:

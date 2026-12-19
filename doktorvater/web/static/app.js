@@ -149,7 +149,9 @@ const LOG_ROUTINE = new Set(["info", "research", "student", "near_tie", "vacancy
 // State
 // ---------------------------------------------------------------------------------------------
 let V = null; // the latest player view
-let META = { rush_threshold: 0.8, epigraphs: {} };
+let META = { rush_threshold: 0.8, epigraphs: {}, glossary: { traits: {}, backgrounds: {} } };
+const traitTip = (id) => META.glossary?.traits?.[id] || "";
+const traitSpan = (id, label) => `<span class="has-tip"${tip(traitTip(id))}>${esc(label)}</span>`;
 
 // A Faust line for a turning point (content/epigraphs.yaml): Goethe's German first, our own gloss below.
 function epigraphHtml(id) {
@@ -265,9 +267,9 @@ function renderCharacter() {
   let h = `<div class="char-name">${esc(p.name)}</div>
     <div class="char-sub">${p.career ? `${esc(p.career)} (${esc(cap(p.discipline_id))})` : p.position === "none" ? `Without a post (${esc(cap(p.discipline_id))})` : `<span${tip(POSITION_TIP[p.position])}>${cap(p.position)}</span> of ${cap(p.discipline_id)}`},
       ${esc(uni ? uni.name : "no university")}<br>
-      Age ${p.age}${p.alive ? "" : ` (died ${p.death_year})`} · ${esc(nice(p.background))} · ${esc(p.registered_religion)}<br>
+      Age ${p.age}${p.alive ? "" : ` (died ${p.death_year})`} · <span class="has-tip"${tip(META.glossary?.backgrounds?.[p.background] || "")}>${esc(nice(p.background))}</span> · ${esc(p.registered_religion)}<br>
       <span${tip("Political ideology, and how firmly held. It colours how officials and colleagues see you, and which petitions you'll sign.")}>${esc(cap(nice(p.ideology)))} (conviction ${pct(p.conviction)})</span> · ${lean}<br>
-      Traits: ${p.traits.map((t) => esc(cap(t))).join(", ") || "—"}${p.contract_firm ? `<br><span${tip("A contract with industry: money each year for a share of your research months; what you find under it appears later, and the firm may hire your students away.")}>Under contract with ${esc(p.contract_firm)}</span>` : ""}</div>
+      Traits: ${p.traits.map((t) => traitSpan(t, cap(t))).join(", ") || "—"}${p.contract_firm ? `<br><span${tip("A contract with industry: money each year for a share of your research months; what you find under it appears later, and the firm may hire your students away.")}>Under contract with ${esc(p.contract_firm)}</span>` : ""}</div>
     <table class="stats">`;
   for (const [k, label, t] of STATS) {
     const v = p.stats[k];
@@ -788,7 +790,7 @@ function tabColleagues() {
       { label: "Ideology", cell: (c) => esc(nice(c.ideology)) },
       { label: "Insight≈", tip: G.insightEst, num: true, cell: (c) => estText(c.estimates.insight), sort: (c) => c.estimates.insight?.mean ?? 0 },
       { label: "Rigor≈", tip: G.rigorEst, num: true, cell: (c) => estText(c.estimates.rigor), sort: (c) => c.estimates.rigor?.mean ?? 0 },
-      { label: "Traits", wrap: true, cell: (c) => esc(c.traits.join(", ")) },
+      { label: "Traits", wrap: true, cell: (c) => c.traits.map((t) => traitSpan(t, t)).join(", ") },
       { label: "", cell: (c) => V.game_over ? "" : team.has(c.id)
         ? `<button class="small" data-act="end-collab" data-id="${esc(c.id)}">End</button>`
         : `<button class="small" data-act="invite" data-id="${esc(c.id)}"${tip("Invite onto your current problem")}>Invite</button>` },
@@ -987,7 +989,7 @@ function personHtml(c) {
   h += `<h3>Character</h3>`;
   if (!c.traits.length) h += `<p class="muted">You know nothing yet of what they are like.</p>`;
   else h += `<ul class="facts">${c.traits.map((f) =>
-    `<li><b>${esc(f.name)}</b>${rel(f.reliability)}${f.evidence ? `: <span class="muted">${esc(f.evidence)}</span>` : ""}
+    `<li><b class="has-tip"${tip(traitTip(f.key))}>${esc(f.name)}</b>${rel(f.reliability)}${f.evidence ? `: <span class="muted">${esc(f.evidence)}</span>` : ""}
      <span class="src"${tip(SOURCE_TIP[f.source] || f.source)}>${esc(f.source)}${f.via_name ? `, via ${esc(f.via_name)}` : ""}</span></li>`).join("")}</ul>`;
 
   // Work
