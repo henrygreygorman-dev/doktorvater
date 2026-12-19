@@ -6,8 +6,11 @@ from doktorvater.engine.content import Content, apply_overrides, fingerprint, lo
 
 def test_content_loads(content):
     assert set(content.disciplines) == {"mathematics", "physics", "chemistry", "philology",
-                                        "history", "physiology", "physical_chemistry", "psychology"}  # M11
-    assert len(content.universities) == 15  # 10, M10.1
+                                        "history", "physiology", "physical_chemistry", "psychology",  # M11
+                                        "natural_history", "philosophy", "political_economy", "engineering"}  # D6
+    unis = [u for u in content.universities.values() if u.kind == "university"]
+    assert len(unis) >= 15  # 10, M10.1 (and D7's German-speaking world)
+    assert sum(u.kind == "technische_hochschule" for u in content.universities.values()) == 4  # D6.5
     assert content.scenario.founder.university_id == "goettingen"
     assert content.fingerprint
 

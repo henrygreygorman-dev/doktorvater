@@ -152,6 +152,8 @@ def matches(state: GameState, content: Content, c: Character, where: dict[str, A
             return False
         if key == "same_discipline_as_player" and (c.discipline_id == state.player.discipline_id) != want:
             return False
+        if key == "in_field" and (c.fieldwork_until is not None) != want:  # D5.4
+            return False
         if key == "min_romantic" and c.romantic_axis < want:
             return False
         if key == "max_romantic" and c.romantic_axis > want:
@@ -487,6 +489,12 @@ def _apply(state: GameState, content: Content, e: dict[str, Any], ctx: Ctx) -> N
             for prog in e.get("programs", [e.get("program")]):
                 if prog in content.programs:
                     fodder(state, content, who, prog, int(e.get("n", 2)))
+        return
+    if t == "chain":  # D5.2: the next step, some terms later, for the same people
+        from .dyads import schedule
+
+        if rng.bernoulli(float(e.get("p", 1.0))):
+            schedule(state, e["event"], int(e.get("terms", 1)), ctx.roles, ctx.data)
         return
     if t == "heat":  # D1: an event warms (or cools) a current
         cid = ctx.data.get("current") if e["current"] == "$current" else e["current"]
@@ -1009,6 +1017,8 @@ def try_fire(state: GameState, content: Content, ev: EventDef, preset: dict[str,
             return False
         state.event_history[ev.id] = state.date.index
     state.event_history[key] = state.date.index
+    if ev.trigger.hook in ("dyad", "bond", "chain"):  # D5: counted for the balance reads
+        state.tier_counts[ev.trigger.hook] = state.tier_counts.get(ev.trigger.hook, 0) + 1
     fire(state, content, ev, ctx)
     return True
 
@@ -1107,6 +1117,9 @@ def _resolve_shattering(state: GameState, content: Content, d, option_id: str) -
 # --- the phase ------------------------------------------------------------------------------------------------
 
 
+ONE_PER_HOOK = frozenset({"dyad", "bond"})  # D5: an occasion fires at most one event
+
+
 def run_events(state: GameState, content: Content) -> None:
     hooks, state.event_hooks = state.event_hooks, []
     by_hook: dict[str, list[EventDef]] = {}
@@ -1116,12 +1129,24 @@ def run_events(state: GameState, content: Content) -> None:
         (by_hook.setdefault(ev.trigger.hook, []) if ev.trigger.hook else scheduled).append(ev)
 
     by_hook.pop("encounter", None)  # D2: chosen and fired by the circles (culture.encounter)
+    by_hook.pop("chain", None)  # D5.2: fired when due, below
+    from .dyads import due_chains
+
+    for step in due_chains(state):
+        ev = content.events.get(step.event_id)
+        if ev is not None and all(r in state.characters and state.characters[r].alive
+                                  for r in step.roles.values() if r.startswith("c")):
+            try_fire(state, content, ev, step.roles, step.data, force=True)
     for h in hooks:
-        for ev in by_hook.get(h.kind, []):
+        evs = by_hook.get(h.kind, [])
+        one = h.kind in ONE_PER_HOOK
+        if one:  # D5: the occasion brings one event, whichever fits (in random order)
+            evs = state.rng.shuffled(list(evs))
+        for ev in evs:
             if any(str(h.data.get(k)) not in want for k, want in ev.trigger.data_in.items()):
                 continue  # e.g. a fieldwork event for another kind of trip or another place
-            if _eligible_now(state, ev):
-                try_fire(state, content, ev, h.roles, h.data)
+            if _eligible_now(state, ev) and try_fire(state, content, ev, h.roles, h.data) and one:
+                break
 
     random_left = content.balance.events.max_random_per_term
     for ev in scheduled:

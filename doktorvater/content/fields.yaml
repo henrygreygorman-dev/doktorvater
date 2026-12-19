@@ -1,0 +1,63 @@
+# The mechanics of the D6 disciplines (12, D6). Numbers are first guesses for the simulator to tune.
+
+# Natural history: a collection is stored time (equipment kind `collection` in equipment.yaml).
+collections:
+  kind: collection
+  disciplines: [natural_history]
+  care_per_naturalist: 0.15    # a year, per natural historian with a post at the university
+  per_find: 0.3                # what an expedition's find ships home
+  per_windfall: 0.5
+  gift_chance: 0.02            # a year, per university with naturalists: a bequest of a private cabinet
+  fire_chance: 0.004           # a year, per university with a collection: half of it burns
+  neglect: 0.25                # a year, with no naturalist to look after it
+  sigma_per_level: 0.08        # re-examining the type specimen: reading noise / (1 + this x level)
+
+# Philosophy: systems (problem type `system`) and their reception cycles.
+reception:
+  disciplines: [philosophy]
+  start: 0.4
+  rate: 0.25                   # a year, toward the target
+  noise: 0.04
+  w_fit: 0.35                  # fit with the hottest of its program's currents
+  w_chairs: 0.4                # share of philosophy chairs held by its school (a quarter counts as all)
+  w_disciples: 0.25            # the disciples' mean prestige / 100
+  chair_scale: 4.0
+  ministry_favor: 0.1          # the author's ideology among the polity's favored ones
+  coherence_base: 0.1          # the weight of hidden coherence at first, growing a year by 1/60, up to 0.7
+  coherence_years: 60
+  coherence_max: 0.7
+  prestige: 0.6                # a year, to its living authors: x (reception - 0.4) x importance x credit
+  neutral: 0.4
+
+# Political economy: policy influence. A seat pays, brings standing and takes research months off the top.
+commissions:
+  offer_chance: 0.15           # a year, per open seat, to one of the three most eminent eligible
+  min_prestige: 25
+  share: 0.2
+  npc_accept: 0.7
+  commissions:
+    - {id: customs_union, name: the commission on the customs union, years: [1828, 1853], polities: [prussia, hesse_darmstadt, bavaria, wuerttemberg, saxony, baden],
+       money: 1200, prestige: 3, currents: {national: 0.6, liberal_conservative: 0.3}}
+    - {id: poor_relief, name: the commission on poor relief and the trades, years: [1834, 1848], money: 800, prestige: 2,
+       currents: {social_question: 0.4}}
+    - {id: statistical_bureau, name: the board of the Prussian statistical bureau, years: [1860, 1914], polities: [prussia], seats: 1,
+       money: 1500, prestige: 3, term_years: 8}
+    - {id: currency, name: the commission on the gold currency, years: [1871, 1876], money: 1500, prestige: 4,
+       currents: {liberal_conservative: 0.4}}
+    - {id: tariff, name: the tariff commission, years: [1878, 1880], money: 1200, prestige: 3,
+       currents: {national: 0.5, liberal_conservative: -0.4}}
+    - {id: workers_inquiry, name: the inquiry into the condition of the workers, years: [1872, 1890], seats: 3, money: 600, prestige: 3,
+       currents: {social_question: 0.7, liberal_conservative: -0.2}}
+    - {id: insurance, name: the commission on workers' insurance, years: [1881, 1891], money: 1200, prestige: 4,
+       currents: {social_question: 0.5, liberal_conservative: -0.4}}
+
+# Engineering: the Technische Hochschulen (world.yaml kind: technische_hochschule).
+technical:
+  doctorates_from: 1899        # the right to grant the Dr.-Ing.
+  call_factor: 0.7             # a TH professor in a university's call, before then
+  prestige_factor: 0.85        # what a TH professor's publications bring, before then
+
+# Policy-relevant work is read harder (doubt scrutiny x this).
+contest:
+  political_economy: 1.6
+  philosophy: 1.2

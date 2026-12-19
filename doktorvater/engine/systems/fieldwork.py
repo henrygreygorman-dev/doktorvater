@@ -22,7 +22,7 @@ place). Explorers come home with Respectability. Officers and craftsmen have per
 from __future__ import annotations
 
 from ..content import Content, FieldKind, UniversityDef
-from ..model import Character, EventHook, GameState, Position, Problem
+from ..model import Character, EventHook, GameState, Position, Problem, Trip
 from . import awareness, collaboration
 
 _PROFESSORS = (Position.ORDINARIUS, Position.EXTRAORDINARIUS, Position.PRIVATDOZENT)
@@ -99,9 +99,31 @@ def away_label(state: GameState, content: Content, c: Character) -> str | None:
 
 
 def perk(content: Content, c: Character, what: str) -> float:
+    """Background (officers, craftsmen) and, D5.4, traits: how a kind of trip suits someone."""
     if content.fieldwork is None:
         return 1.0
-    return float(content.fieldwork.perks.get(c.background, {}).get(what, 1.0))
+    x = float(content.fieldwork.perks.get(c.background, {}).get(what, 1.0))
+    tp = content.fieldwork.trait_perks
+    if tp:
+        for t in (*c.traits, *c.hidden_traits):
+            if t in tp:
+                x *= float(tp[t].get(what, 1.0))
+    return x
+
+
+def fit(content: Content, c: Character) -> float:
+    """One number for how well someone suits the rougher trips: finds and windfalls up, risk and illness down."""
+    return perk(content, c, "find") * perk(content, c, "windfall") / (perk(content, c, "risk") * perk(content, c, "illness")) ** 0.5
+
+
+ROUGH = ("dig", "expedition")
+
+
+def _trip(state: GameState, lead: Character) -> Trip | None:
+    for t in reversed(state.trips):
+        if t.lead_id == lead.id and t.end is None:
+            return t
+    return None
 
 
 def why_not(state: GameState, content: Content, c: Character, p: Problem) -> str | None:
@@ -169,6 +191,9 @@ def start(state: GameState, content: Content, c: Character, p: Problem, party: l
         local = _local_scholar(state, content, c, p, pl)
         _set_away(local, p.id, now + terms - 1, c.id)
         collaboration.join(state, local, c)
+    if p.fieldwork["kind"] in ROUGH:  # D5.4: a record of the trip
+        state.trips.append(Trip(lead_id=c.id, kind=p.fieldwork["kind"], start=now, prestige_before=round(c.prestige, 2),
+                                fit=round(fit(content, c), 3)))
     with_ = f", with {', '.join(members)}" if members else ""
     span = "" if player else " for the vacation" if terms == 1 else f" for {terms} terms"
     text = f"{c.name} sets out for {where}{span}{with_}, to work on {p.name}. {how}".strip()
@@ -207,6 +232,14 @@ def _local_scholar(state: GameState, content: Content, lead: Character, p: Probl
 def end(state: GameState, content: Content, lead: Character, why: str | None = None) -> None:
     """Everyone in ``lead``'s party comes home (or, for a local scholar, stays home and goes their own way)."""
     p = state.problems.get(lead.fieldwork_problem_id or "")
+    t = _trip(state, lead)
+    if t is not None:
+        t.end = state.date.index
+        t.died = t.died or not lead.alive
+        if lead.alive:
+            from . import collections
+
+            collections.on_trip_end(state, content, lead, t.finds, t.windfalls)  # D6.2: specimens shipped home
     party = [x for x in state.living_characters() if x.fieldwork_leader_id == lead.id and x.id != lead.id]
     for x in [lead, *party]:
         if x.fieldwork_problem_id is None:
@@ -263,16 +296,35 @@ def term_update(state: GameState, content: Content) -> None:
         if risk and rng.bernoulli(risk):
             lifecycle.die(state, content, c, cause=f"dies in {place_name(content, p)}")
             if c is lead:
+                t = _trip(state, lead)
+                if t is not None:
+                    t.died = True
                 end(state, content, lead, None)
+            elif student and lead.id == state.player_character_id:
+                student_died(state, content, lead, c, place_name(content, p))
             continue
         ill = kind.illness * perk(content, c, "illness")
         if ill and rng.bernoulli(ill):
             stress.add(state, content, c, 1.5, f"fever in {place_name(content, p)}")
         if c is lead:
-            if kind.find_chance and rng.bernoulli(kind.find_chance):
+            t = _trip(state, lead)
+            if kind.find_chance and rng.bernoulli(min(0.95, kind.find_chance * perk(content, c, "find"))):
                 prog = content.programs[p.program_id]
                 q = generate_minor_problem(state, content, prog, p.discipline_id)
                 awareness.learn(state, c, q, how=f"found in {place_name(content, p)}")
+                if t is not None:
+                    t.finds += 1
+            if kind.windfall_chance and rng.bernoulli(min(0.9, kind.windfall_chance * perk(content, c, "windfall"))):
+                add_progress(state, c, kind.windfall_share)  # D5.4: a stroke of luck
+                c.prestige = round(c.prestige + kind.windfall_prestige, 2)
+                c.stats_true.set("inspiration", min(20.0, c.stats_true.inspiration + 0.5))
+                if t is not None:
+                    t.windfalls += 1
+                if c.id == state.player_character_id:
+                    from .research import _notice
+
+                    _notice(state, f"In {place_name(content, p)}, luck: the work on “{p.name}” leaps ahead, and the "
+                                   f"letters home are read aloud in the faculty.")
             if (c.id == state.player_character_id or c.id in lineage) and rng.bernoulli(kind.event_chance):
                 state.event_hooks.append(EventHook(
                     kind="fieldwork", roles={"traveller": c.id},
@@ -294,6 +346,24 @@ def term_update(state: GameState, content: Content) -> None:
             c.fieldwork_problem_id = c.fieldwork_until = c.fieldwork_leader_id = None
             collaboration.leave(state, c)
             c.current_problem_id = None
+
+
+def student_died(state: GameState, content: Content, lead: Character, s: Character, where: str) -> None:
+    """D5.4: a student who went along dies in the field: a ledger entry and grief for the one who took them."""
+    from . import events, stress
+
+    events.add_ledger(state, lead, "act", f"Took {s.name} to {where}, where they died, {state.date.year}.", [s.id],
+                      magnitude=1.0, source="student_died_in_field")
+    stress.add(state, content, lead, 4.0, f"{s.name}'s death in {where}")
+
+
+def year_end(state: GameState, content: Content) -> None:
+    """D5.4: three years after a trip, what it brought (for the balance reads)."""
+    now = state.date.index
+    for t in state.trips:
+        if t.end is not None and t.prestige_after is None and now - t.end >= 9:
+            c = state.characters.get(t.lead_id)
+            t.prestige_after = round(c.prestige, 2) if c is not None and c.alive else 0.0
 
 
 def _another_term(state: GameState, content: Content, c: Character, p: Problem) -> None:

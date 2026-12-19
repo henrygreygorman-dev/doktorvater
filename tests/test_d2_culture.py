@@ -48,6 +48,9 @@ def test_at_least_twenty_documented_encounters_across_the_century(content):
 def test_choosing_a_circle_and_what_its_months_bring(content):
     state = _game(content)  # Göttingen, 1810
     p = state.player
+    for a in state.academies.values():  # not an academician (whatever the first elections did)
+        if p.id in a.member_ids:
+            a.member_ids.remove(p.id)
     opts = {c.id: why for c, why in culture.available(state, content, p)}
     assert "salon" in opts and opts["salon"] is None
     assert opts.get("academy") is not None  # not an academician yet

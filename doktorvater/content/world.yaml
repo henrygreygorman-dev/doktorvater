@@ -33,47 +33,47 @@ universities:
   - id: goettingen
     name: Göttingen
     state: hanover
-    prestige_by_discipline: {mathematics: 30, physics: 15, chemistry: 10, philology: 25, history: 20}
+    prestige_by_discipline: {mathematics: 30, physics: 15, chemistry: 10, philology: 25, history: 20, philosophy: 20, natural_history: 12, political_economy: 10}
     funding: 30000
     equipment: {astronomical_instruments: 3, galvanic_apparatus: 1, analytical_laboratory: 1, seminar_library: 2}
-    chairs: [mathematics, physics, chemistry, philology, philology, history]
+    chairs: [mathematics, physics, chemistry, philology, philology, history, philosophy, natural_history, political_economy]
     catchment_religion: {protestant: 8, catholic: 1}
     catchment_origin: {german: 80, german_jewish: 4, scandinavian: 6, dutch: 4, swiss: 4, polish: 2}
 
   - id: berlin
     name: Berlin
     state: prussia
-    prestige_by_discipline: {mathematics: 15, physics: 15, chemistry: 15, philology: 25, history: 20}
+    prestige_by_discipline: {mathematics: 15, physics: 15, chemistry: 15, philology: 25, history: 20, philosophy: 20, natural_history: 12, political_economy: 10}
     funding: 45000
     equipment: {astronomical_instruments: 2, galvanic_apparatus: 2, analytical_laboratory: 2, seminar_library: 3}
-    chairs: [mathematics, physics, chemistry, philology, philology, history]
+    chairs: [mathematics, physics, chemistry, philology, philology, history, philosophy, natural_history, political_economy]
     catchment_religion: {protestant: 8, catholic: 1}
     catchment_origin: {german: 84, german_jewish: 8, polish: 4, scandinavian: 2, swiss: 2}
 
   - id: heidelberg
     name: Heidelberg
     state: baden
-    prestige_by_discipline: {mathematics: 10, physics: 10, chemistry: 15, philology: 20, history: 15}
+    prestige_by_discipline: {mathematics: 10, physics: 10, chemistry: 15, philology: 20, history: 15, philosophy: 16, natural_history: 10, political_economy: 8}
     funding: 25000
     equipment: {astronomical_instruments: 1, galvanic_apparatus: 1, analytical_laboratory: 2, seminar_library: 2}
-    chairs: [mathematics, physics, chemistry, philology, history]
+    chairs: [mathematics, physics, chemistry, philology, history, philosophy, natural_history, political_economy]
     catchment_religion: {protestant: 5, catholic: 4}
     catchment_origin: {german: 84, german_jewish: 5, swiss: 6, dutch: 3, polish: 2}
 
   - id: leipzig
     name: Leipzig
     state: saxony
-    prestige_by_discipline: {mathematics: 12, physics: 12, chemistry: 12, philology: 30, history: 10}
+    prestige_by_discipline: {mathematics: 12, physics: 12, chemistry: 12, philology: 30, history: 10, philosophy: 24, natural_history: 15, political_economy: 12}
     funding: 30000
     equipment: {astronomical_instruments: 1, galvanic_apparatus: 2, analytical_laboratory: 1, seminar_library: 2}
-    chairs: [mathematics, physics, chemistry, philology, philology, history]
+    chairs: [mathematics, physics, chemistry, philology, philology, history, philosophy, natural_history]
     catchment_religion: {protestant: 9, catholic: 1}
     catchment_origin: {german: 86, german_jewish: 5, polish: 5, scandinavian: 2, swiss: 2}
 
   - id: marburg
     name: Marburg
     state: hesse_kassel
-    prestige_by_discipline: {mathematics: 6, physics: 6, chemistry: 6, philology: 8, history: 4}
+    prestige_by_discipline: {mathematics: 6, physics: 6, chemistry: 6, philology: 8, history: 4, philosophy: 6, natural_history: 4, political_economy: 3}
     funding: 12000
     equipment: {galvanic_apparatus: 1, analytical_laboratory: 1, seminar_library: 1}
     chairs: [mathematics, physics, chemistry, philology]
@@ -84,10 +84,10 @@ universities:
   - id: halle
     name: Halle
     state: prussia
-    prestige_by_discipline: {mathematics: 8, physics: 8, chemistry: 8, philology: 15, history: 8}
+    prestige_by_discipline: {mathematics: 8, physics: 8, chemistry: 8, philology: 15, history: 8, philosophy: 12, natural_history: 8, political_economy: 6}
     funding: 22000
     equipment: {galvanic_apparatus: 1, analytical_laboratory: 1, seminar_library: 2}
-    chairs: [mathematics, physics, chemistry, philology, philology, history]
+    chairs: [mathematics, physics, chemistry, philology, philology, history, philosophy, natural_history]
     catchment_religion: {protestant: 9, catholic: 1}
     catchment_origin: {german: 90, german_jewish: 6, polish: 2, scandinavian: 2}
     catchment_background: {pastors_son: 1.5}
@@ -95,20 +95,20 @@ universities:
   - id: koenigsberg
     name: Königsberg
     state: prussia
-    prestige_by_discipline: {mathematics: 12, physics: 8, chemistry: 5, philology: 10, history: 6}
+    prestige_by_discipline: {mathematics: 12, physics: 8, chemistry: 5, philology: 10, history: 6, philosophy: 8, natural_history: 5, political_economy: 4}
     funding: 16000
     equipment: {astronomical_instruments: 2, galvanic_apparatus: 1, seminar_library: 1}
-    chairs: [mathematics, physics, chemistry, philology, history]
+    chairs: [mathematics, physics, chemistry, philology, history, philosophy]
     catchment_religion: {protestant: 9, catholic: 1}
     catchment_origin: {german: 82, german_jewish: 8, polish: 8, scandinavian: 2}
 
   - id: breslau
     name: Breslau
     state: prussia
-    prestige_by_discipline: {mathematics: 6, physics: 6, chemistry: 8, philology: 10, history: 6}
+    prestige_by_discipline: {mathematics: 6, physics: 6, chemistry: 8, philology: 10, history: 6, philosophy: 8, natural_history: 5, political_economy: 4}
     funding: 18000
     equipment: {galvanic_apparatus: 1, analytical_laboratory: 1, seminar_library: 1}
-    chairs: [mathematics, physics, chemistry, philology, history]
+    chairs: [mathematics, physics, chemistry, philology, history, natural_history]
     catchment_religion: {protestant: 5, catholic: 5}
     catchment_origin: {german: 78, german_jewish: 10, polish: 12}
 
@@ -116,20 +116,20 @@ universities:
     name: Bonn
     state: prussia
     founded: 1818
-    prestige_by_discipline: {mathematics: 6, physics: 6, chemistry: 8, philology: 12, history: 12}
+    prestige_by_discipline: {mathematics: 6, physics: 6, chemistry: 8, philology: 12, history: 12, philosophy: 10, natural_history: 6, political_economy: 5}
     funding: 24000
     equipment: {galvanic_apparatus: 1, analytical_laboratory: 1, seminar_library: 1}
-    chairs: [mathematics, physics, chemistry, philology, history]
+    chairs: [mathematics, physics, chemistry, philology, history, philosophy, natural_history]
     catchment_religion: {protestant: 5, catholic: 5}
     catchment_origin: {german: 88, german_jewish: 4, dutch: 6, swiss: 2}
 
   - id: jena
     name: Jena
     state: saxe_weimar
-    prestige_by_discipline: {mathematics: 5, physics: 5, chemistry: 6, philology: 10, history: 5}
+    prestige_by_discipline: {mathematics: 5, physics: 5, chemistry: 6, philology: 10, history: 5, philosophy: 8, natural_history: 5, political_economy: 4}
     funding: 9000
     equipment: {galvanic_apparatus: 1, seminar_library: 1}
-    chairs: [mathematics, physics, chemistry, philology]
+    chairs: [mathematics, physics, chemistry, philology, philosophy]
     catchment_religion: {protestant: 9, catholic: 1}
     catchment_origin: {german: 92, german_jewish: 3, swiss: 3, scandinavian: 2}
     catchment_background: {peasant: 1.5, craftsman: 1.5, aristocrat: 0.5}
@@ -137,10 +137,10 @@ universities:
   - id: tuebingen
     name: Tübingen
     state: wuerttemberg
-    prestige_by_discipline: {mathematics: 5, physics: 5, chemistry: 5, philology: 14, history: 6}
+    prestige_by_discipline: {mathematics: 5, physics: 5, chemistry: 5, philology: 14, history: 6, philosophy: 11, natural_history: 7, political_economy: 6}
     funding: 14000
     equipment: {seminar_library: 2}
-    chairs: [mathematics, physics, chemistry, philology, philology, history]
+    chairs: [mathematics, physics, chemistry, philology, philology, history, philosophy, political_economy]
     catchment_religion: {protestant: 8, catholic: 2}
     catchment_origin: {german: 94, german_jewish: 2, swiss: 4}
     catchment_background: {pastors_son: 2.0}
@@ -149,17 +149,17 @@ universities:
     name: Landshut
     later_names: {1826: Munich}
     state: bavaria
-    prestige_by_discipline: {mathematics: 6, physics: 8, chemistry: 8, philology: 10, history: 8}
+    prestige_by_discipline: {mathematics: 6, physics: 8, chemistry: 8, philology: 10, history: 8, philosophy: 8, natural_history: 5, political_economy: 4}
     funding: 22000
     equipment: {astronomical_instruments: 1, galvanic_apparatus: 1, analytical_laboratory: 1, seminar_library: 1}
-    chairs: [mathematics, physics, chemistry, philology, history]
+    chairs: [mathematics, physics, chemistry, philology, history, philosophy, natural_history, political_economy]
     catchment_religion: {protestant: 1, catholic: 9}
     catchment_origin: {german: 92, german_jewish: 4, swiss: 4}
 
   - id: wuerzburg
     name: Würzburg
     state: bavaria
-    prestige_by_discipline: {mathematics: 4, physics: 5, chemistry: 5, philology: 6, history: 3}
+    prestige_by_discipline: {mathematics: 4, physics: 5, chemistry: 5, philology: 6, history: 3, philosophy: 5, natural_history: 3, political_economy: 2}
     funding: 11000
     equipment: {galvanic_apparatus: 1, seminar_library: 1}
     chairs: [mathematics, physics, chemistry, philology]
@@ -169,7 +169,7 @@ universities:
   - id: giessen
     name: Giessen
     state: hesse_darmstadt
-    prestige_by_discipline: {mathematics: 4, physics: 4, chemistry: 6, philology: 6, history: 3}
+    prestige_by_discipline: {mathematics: 4, physics: 4, chemistry: 6, philology: 6, history: 3, philosophy: 5, natural_history: 3, political_economy: 2}
     funding: 9000
     equipment: {analytical_laboratory: 1, seminar_library: 1}
     chairs: [mathematics, physics, chemistry, philology]
@@ -180,9 +180,65 @@ universities:
     name: Strasbourg
     state: reichsland
     founded: 1872
-    prestige_by_discipline: {mathematics: 10, physics: 10, chemistry: 10, philology: 12, history: 12}
+    prestige_by_discipline: {mathematics: 10, physics: 10, chemistry: 10, philology: 12, history: 12, philosophy: 10, natural_history: 6, political_economy: 5}
     funding: 40000
     equipment: {astronomical_instruments: 2, galvanic_apparatus: 2, analytical_laboratory: 2, seminar_library: 2}
-    chairs: [mathematics, physics, chemistry, philology, philology, history]
+    chairs: [mathematics, physics, chemistry, philology, philology, history, philosophy, natural_history]
     catchment_religion: {protestant: 5, catholic: 5}
     catchment_origin: {german: 86, german_jewish: 6, swiss: 6, dutch: 2}
+
+  # D6.5: the Technische Hochschulen. Money, apparatus and industry; a lower standing and no doctorates until 1899.
+  - id: karlsruhe_th
+    name: Karlsruhe Polytechnic
+    later_names: {1885: Karlsruhe Technische Hochschule}
+    kind: technische_hochschule
+    state: baden
+    founded: 1825
+    prestige_by_discipline: {engineering: 12, mathematics: 3, chemistry: 4}
+    funding: 16000
+    equipment: {galvanic_apparatus: 1, analytical_laboratory: 1}
+    chairs: [engineering, engineering, mathematics]
+    catchment_religion: {protestant: 5, catholic: 5}
+    catchment_origin: {german: 90, german_jewish: 4, swiss: 6}
+    catchment_background: {craftsman: 2.0, aristocrat: 0.3, peasant: 1.3}
+
+  - id: hanover_th
+    name: Hanover Higher Trade School
+    later_names: {1847: Hanover Polytechnic, 1879: Hanover Technische Hochschule}
+    kind: technische_hochschule
+    state: hanover
+    founded: 1831
+    prestige_by_discipline: {engineering: 8, mathematics: 3}
+    funding: 11000
+    equipment: {galvanic_apparatus: 1}
+    chairs: [engineering, engineering]
+    catchment_religion: {protestant: 9, catholic: 1}
+    catchment_origin: {german: 94, german_jewish: 3, dutch: 3}
+    catchment_background: {craftsman: 2.0, aristocrat: 0.3}
+
+  - id: munich_th
+    name: Munich Polytechnic
+    later_names: {1877: Munich Technische Hochschule}
+    kind: technische_hochschule
+    state: bavaria
+    founded: 1868
+    prestige_by_discipline: {engineering: 14, physics: 5, chemistry: 6}
+    funding: 24000
+    equipment: {galvanic_apparatus: 2, analytical_laboratory: 2, machine_laboratory: 1}
+    chairs: [engineering, engineering, physics]
+    catchment_religion: {protestant: 2, catholic: 8}
+    catchment_origin: {german: 92, german_jewish: 4, swiss: 4}
+    catchment_background: {craftsman: 2.0, aristocrat: 0.3}
+
+  - id: berlin_th
+    name: Berlin-Charlottenburg Technische Hochschule
+    kind: technische_hochschule
+    state: prussia
+    founded: 1879
+    prestige_by_discipline: {engineering: 18, mathematics: 5, physics: 5, chemistry: 6}
+    funding: 32000
+    equipment: {galvanic_apparatus: 2, analytical_laboratory: 2, machine_laboratory: 2}
+    chairs: [engineering, engineering, engineering, mathematics]
+    catchment_religion: {protestant: 8, catholic: 1}
+    catchment_origin: {german: 88, german_jewish: 8, polish: 2, scandinavian: 2}
+    catchment_background: {craftsman: 2.0, aristocrat: 0.3}

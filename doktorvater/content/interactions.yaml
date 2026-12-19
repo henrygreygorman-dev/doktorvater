@@ -19,6 +19,9 @@
 #                  beaten          the player refuted or scooped them, not yet answered
 #                  held_finding    the player has a finished result to share
 #                  vacancy         an open vacancy (anywhere; at your university for lobby_against)
+# tier:          touch (about 0.1 month: small, reliable, keeps a friendship from fading) | engage (0.25-0.5) |
+#                invest (1-2 months, large, may start an event chain). Default: from the cost. (12, D5.2)
+#                Gains from the same person fall within a term (advising.yaml, contact).
 # friendship:    gain (or loss) per month spent, scaled by Charm / 10
 # follow_up:     an event (hook "interaction:<id>") that may fire afterwards, with a chance
 # Numbers are first guesses for the simulator to tune.
@@ -28,18 +31,20 @@ interactions:
     name: Write to them
     description: "A letter. Friendship, news of what they are working on, perhaps a glimpse of their character."
     pool: correspond
-    cost: 0.25
+    cost: 0.1
+    tier: touch
     gate: {known: true}
-    friendship: 12
+    friendship: 40               # per month: 4 for a letter
     trait_chance: 0.15
 
   - id: ask_work
     name: Ask what they're working on
     description: "Their problem and how far along they are. A possessive scholar or a rival may mislead you."
     pool: correspond
-    cost: 0.25
+    cost: 0.1
+    tier: touch
     gate: {known: true, min_friendship: 0}
-    friendship: 4
+    friendship: 20
     mislead_chance: 0.5          # if Possessive or Jealous
     follow_up: {event: a_cool_reply, chance: 0.15}
 
@@ -68,9 +73,10 @@ interactions:
     name: Write graciously
     description: "After you beat or refuted them. Eases the rivalry; their wavering students may come round to you."
     pool: correspond
-    cost: 0.25
+    cost: 0.1
+    tier: touch
     gate: {known: true, beaten: true}
-    friendship: 60
+    friendship: 150
     wavering_affinity: 30        # their students below this affinity...
     win_over_friendship: 10      # ...warm to you
 
@@ -86,6 +92,8 @@ interactions:
     friendship_flat: 8           # ...plus this, either way
     facts: 3
     follow_up: {event: a_friend_struggling, chance: 0.25}
+    chain_event: chain_visit_invitation   # D5.2: a visit away may start a chain
+    chain_chance: 0.2
 
   - id: reconcile
     name: Seek a reconciliation
@@ -103,7 +111,7 @@ interactions:
     name: Talk about their future
     description: "What they hope for and what they fear. Affinity grows, and you may see a side of them you hadn't."
     pool: advise
-    cost: 0.5
+    cost: 0.25
     gate: {student: true}
     affinity: 4
     hidden_trait_chance: 0.3
@@ -115,6 +123,50 @@ interactions:
     cost: 1.0
     gate: {student: true}
     efficiency: 1.5              # x the effect of the same months of general advising
+    chain_event: chain_mentor_idea  # D5.2: close work may start a chain
+    chain_chance: 0.15
+
+  - id: ask_wants
+    name: Ask what they want
+    description: "A word after the seminar. You learn what they hope for, and they notice that you asked."
+    pool: advise
+    cost: 0.1
+    tier: touch
+    gate: {student: true}
+    affinity: 1.5
+
+  - id: gift
+    name: A gift or a loan
+    description: "Money where it is needed: books, rent, a fare. Friendship, or a student's gratitude and some peace of mind."
+    pool: correspond
+    cost: 0.1
+    tier: engage
+    gate: {known: true, min_friendship: 0, money: 300}
+    amount: 300
+    friendship: 12               # flat, x Charm / 10 does not apply: money speaks for itself
+    affinity: 6
+    stress_relief: 1.5
+
+  - id: host_evening
+    name: Host a seminar evening
+    description: "Supper and argument at your house, with your students. Warmer relations with your guest and among your own."
+    pool: cultivate
+    cost: 0.5
+    tier: engage
+    gate: {known: true, same_university: true}
+    friendship: 20               # per month, with the guest
+    students_friendship: 3       # each of your students with the guest
+    students_affinity: 2
+    chain_event: chain_evening_debate
+    chain_chance: 0.1
+
+  - id: write_author
+    name: Write to them about their result
+    description: "A private letter about a result of theirs you doubt. They may concede, patch it, reply or dig in."
+    pool: correspond
+    cost: 0.1
+    tier: touch
+    gate: {known: true, doubted: true}
 
   - id: lure_student
     name: Lure their student

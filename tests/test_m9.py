@@ -117,7 +117,7 @@ def test_a_letter_is_paid_from_correspondence_and_warms_the_friendship(content):
     apply_command(state, content, QueueInteraction(interaction_id="write_to", target_id=c.id))
     assert len(state.interaction_queue) == 1
     view = player_view(state, content)
-    assert view.player.budget.reserved_months == {"correspond": 0.25}
+    assert view.player.budget.reserved_months == {"correspond": 0.1}  # a touch (D5.2)
     play(state, content, 1)
     assert not state.interaction_queue
     assert relationships.friendship(state, state.player.id, c.id) > 0
@@ -171,7 +171,7 @@ def test_the_person_view_lists_the_twelve_actions(content):
     state = _game(content)
     c = _person(state, content, uni="leipzig")
     pv = person_view(state, content, c.id)
-    assert len(pv.actions) == 12
+    assert len(pv.actions) == len(content.interactions.interactions) + 1  # and the invitation to collaborate
     assert {a.id for a in pv.actions if a.locked is None} >= {"write_to", "ask_work", "visit"}
 
 

@@ -187,6 +187,20 @@ def faculty_of(state: GameState, university_id: str) -> list[Character]:
     return state.living_at(university_id, Position.ORDINARIUS)
 
 
+def is_technical(content: Content, university_id: str | None) -> bool:
+    u = content.universities.get(university_id or "")
+    return u is not None and u.kind == "technische_hochschule"
+
+
+def technical_call_factor(state: GameState, content: Content, c: Character, university_id: str) -> float:
+    """D6.5: before TH doctorates, a professor of a Technische Hochschule counts for less in a university's call."""
+    t = content.fields.technical
+    if (state.date.year < t.doctorates_from and is_technical(content, c.university_id)
+            and not is_technical(content, university_id)):
+        return t.call_factor
+    return 1.0
+
+
 def visible_standing(state: GameState, content: Content, vac: Vacancy, c: Character, *, all_prejudice: bool = False,
                      work: dict[str, dict[str, float]] | None = None) -> float:
     """What a well-informed observer could estimate: everything but NPC lobbying, noise and hidden prejudice.
@@ -196,6 +210,7 @@ def visible_standing(state: GameState, content: Content, vac: Vacancy, c: Charac
     ab = content.balance.appointments
     faculty = [f for f in faculty_of(state, vac.university_id) if f.id != c.id]
     score = (c.prestige + ab.respectability_weight * c.stats_true.respectability) * fit(state, content, c, vac.discipline_id, work)
+    score *= technical_call_factor(state, content, c, vac.university_id)  # D6.5: the status gap
     score -= rules.formal_penalty(state, content, c, vac.rank, vac.university_id)
     score -= rules.vote_penalty(content, faculty, c, visible_only=not all_prejudice)
     score += ab.faculty_friendship_weight * sum(friendship(state, f.id, c.id) for f in faculty)
@@ -212,7 +227,12 @@ def visible_standing(state: GameState, content: Content, vac: Vacancy, c: Charac
     for aid in c.advisor_ids:
         adv = state.characters.get(aid)
         if adv is not None and adv.alive:
-            score += ab.recommendation_weight * sum(friendship(state, f.id, aid) for f in faculty if f.id != aid)
+            w = ab.recommendation_weight
+            if aid == state.player_character_id:  # D5.1: the patron's word counts for more
+                from .dyads import recommendation_factor
+
+                w *= recommendation_factor(state, content, c)
+            score += w * sum(friendship(state, f.id, aid) for f in faculty if f.id != aid)
     return score + vac.lobby.get(c.id, 0.0)
 
 

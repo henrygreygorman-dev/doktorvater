@@ -195,12 +195,19 @@ def research_factor(content: Content, c: Character, discipline_id: str) -> float
     f = cd.research_factor(discipline_id) if cd is not None and c.position == Position.NONE else 1.0
     if c.contract_until is not None:
         f *= 1.0 - float(content.careers.contracts.get("share", 0.0))
+    if c.commission_id is not None:  # D6.4: a seat on a ministerial commission
+        f *= 1.0 - content.fields.commissions.share
     return f
 
 
-def prestige_factor(content: Content, c: Character) -> float:
+def prestige_factor(content: Content, c: Character, year: int | None = None) -> float:
     cd = career(content, c)
-    return cd.prestige if cd is not None and c.position == Position.NONE else 1.0
+    f = cd.prestige if cd is not None and c.position == Position.NONE else 1.0
+    u = content.universities.get(c.university_id or "")
+    t = content.fields.technical
+    if u is not None and u.kind == "technische_hochschule" and (year is None or year < t.doctorates_from):
+        f *= t.prestige_factor  # D6.5: the status gap
+    return f
 
 
 def student_capacity(content: Content, c: Character) -> int:
@@ -280,8 +287,9 @@ def year_end(state: GameState, content: Content) -> None:
     name_schools(state, content)
 
 
-def _firm(state: GameState, content: Content) -> str | None:
-    firms = [f["name"] for f in content.careers.contracts.get("firms", []) if f["from"] <= state.date.year]
+def _firm(state: GameState, content: Content, discipline_id: str | None = None) -> str | None:
+    firms = [f["name"] for f in content.careers.contracts.get("firms", []) if f["from"] <= state.date.year
+             and (discipline_id is None or discipline_id in f.get("disciplines", ["chemistry"]))]  # D6.5: engineering firms
     return state.rng.choice(sorted(firms)) if firms else None
 
 
@@ -302,7 +310,7 @@ def _contracts(state: GameState, content: Content) -> None:
         if (c.position != Position.ORDINARIUS or c.discipline_id not in k.get("disciplines", [])
                 or c.prestige < k.get("min_prestige", 0) or not rng.bernoulli(k.get("offer_chance", 0))):
             continue
-        firm = _firm(state, content)
+        firm = _firm(state, content, c.discipline_id)
         if firm is None:
             continue
         if c.id == state.player_character_id:

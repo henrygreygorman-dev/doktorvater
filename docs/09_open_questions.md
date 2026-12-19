@@ -616,3 +616,150 @@ Add to this list as decisions come up during implementation. When something is d
   against 16 in D1), and the per-game spread is 77 to 291. The stake set now uses the school (candidate marks,
   salience closeness); a narrower prompt rule would have to drop co-advised students, which the spec keeps.
 - **Headless time**: one career_arc game took about 100 s, as before D4.
+
+## D5 decisions (provisional)
+
+- **Data** in `content/advising.yaml` (styles, the dyad and bond settings, contact), `interactions.yaml` (tiers),
+  `fieldwork.yaml` (windfalls, trait perks) and `events.yaml` (16 dyad, 12 bond, 8 chain and 6 field events).
+  Engine: `engine/systems/dyads.py`.
+- **Dyad events** (D5.1): each term, each of the player's students has a 15% chance to be the occasion (a
+  cooldown of five terms per student, at most one a term). The occasion carries how the pair differ: method
+  (Insight minus Rigor five or more apart), politics, religion, money (no stipend and under 300 marks), age (24+),
+  background, outgrown (the student's Insight three above the teacher's), affinity band, strain, the teacher's
+  style. Events filter on these (`data_in`) and on the student's own traits, and **one** event fires per occasion
+  (`ONE_PER_HOOK`), chosen at random among those that fit. They are the player's own (not gated by salience).
+  Families covered: marriage, a daughter, a family recall, the Demagogue persecutions (1819–35; silence is an
+  omission on the ledger), a public disagreement, speculative and pedantic method, priority, poaching by a rival,
+  breakdown, rent, a crisis of faith, a confessional condition of appointment (before 1869; the student decides,
+  and advising them to accept is a ledger act), the student who outgrows you, and one event each for the
+  hands-off and labor styles. Not built: the student's failed replication of a famous result (D3.3 link).
+- **Styles** (D5.1): balanced, hands-off (affinity x0.7, training x0.75, Inspiration +0.12 a term), close
+  supervision (affinity x1.3, training x1.2, Inspiration -0.08), patron (affinity x1.2, 150 marks a student a year,
+  the player's recommendation x1.4 in appointments), students as labor (30% of each student's research months go
+  to the player's problem at 0.6 efficiency, affinity -2.5 a term). Student traits take to a style (x1.5) or chafe
+  (x0.5). A command (`SetAdvisingStyle`), a picker on the Students tab, the `v` key in the terminal.
+- **Tiers** (D5.2): the allocation already measures months as floats, so touches cost 0.1 with no new unit. Touch:
+  write, ask what they're working on, a gracious letter, ask a student what they want, write to an author about a
+  doubted result. Engage: share a result, a recommendation, reconcile, talk about the future, lure, lobby, a gift
+  (300 marks), host a seminar evening (same university). Invest: visit away, mentor closely. Each further
+  interaction with the same person in a term yields x0.6 of the last (friendship and affinity gains). Contact by the
+  player within three terms slows the yearly fading at a distance to x0.3.
+- **Chains** (D5.2): an effect `chain` schedules a follow-up event (hook `chain`) for the same roles some terms
+  later; a visit away (20%), close mentoring (15%) and a seminar evening (10%) start one; bond events start others.
+  Chains: a quarrel or an idea after a journey, a loan repaid or not, an invitation and a falling-out, what came of
+  close work, an argument that went on by letter.
+- **Bond events** (D5.3): 15% a term, one friend (35+) or rival (-35 or below) of the player's, a cooldown of six
+  terms per person; data: friend or rival, same university, school, problem, discipline, 60 or older. Through the
+  salience gate. Relationships transform: a quarrel, a race to print or a vote for a rival turns a friend cold; a
+  sickbed visit, a truce letter or a warning about a student's plagiarism can turn a rival into a friend. A duel only
+  for young men before 1850, 3% fatal.
+- **Expeditions** (D5.4): digs and expeditions got windfalls (8% and 12% a term: a third of the difficulty,
+  prestige, Inspiration), higher find chances, and a lower base death risk (expedition 0.015 a term down to 0.004,
+  because a nine-term expedition at 0.015 killed one leader in eight). New events: shipwreck, arrest by the
+  authorities, revolution at home (1848–49), a collection to ship home, a sight worth the journey, a student's
+  fever (whose death is a ledger act and a stress source; a student killed by the base risk too). Trait perks
+  (courageous, eccentric: more finds and more risk; cautious: fewer finds, less risk; drinker, melancholic: more
+  illness). Every dig and expedition is recorded (`state.trips`).
+- **career_arc** now writes two letters a term to friends not written to in three terms, visits its closest friend
+  every two years, asks each student what they want once a year, and hosts one seminar evening a year.
+- **Departures are rare on purpose.** In the first read, being called home and being poached were a third of all
+  advising events, and the founder trained a quarter fewer doctors. Now being called home needs a craftsman,
+  peasant or pastor's background (chance 0.4), and poaching needs low affinity (chance 0.5).
+- **Open:** seed 2 ends in its first term: the founder (35) dies of ordinary mortality before he has any student,
+  and the lineage is extinct. That was possible before D5 too (D5's extra draws only moved it onto this seed).
+  A grace period for the founder's first years would stop it; it is left alone for now.
+
+### D5 read (12 games, career_arc; d4b is the D4 read)
+
+Seed 2 (the founder's death in the first term) is left out of the averages marked *.
+
+| | D4 | D5 |
+|---|---|---|
+| player's touches, engages, invests a game | — | 331, 6.5, 8.8 |
+| advising events a game (per doctoral student of played characters) | — | 67 (0.75) |
+| bond events a game; chain events | — | 30; 7 |
+| digs and expeditions a game (world); leaders who died | — | 78; 1.3% |
+| finds and windfalls per term away: suited leaders, unsuited | — | 0.58, 0.39 |
+| prestige gained over a trip and three years: suited, unsuited | — | +4.9, +1.2 |
+| appointment prompts a game | 198 | 163 |
+| decisions/term, median (p90) | 2.25 (3.92) | 2.50 (4.08) |
+| founder's doctorates* | 21.3 | 20.4 |
+| player published* (played characters) | 12.3 (37.5) | 11.8 (38.8) |
+| squeeze | 0.13 | 0.06 |
+
+- **Tiers**: the policy touches about once a term and engages and invests a few times a decade. A
+  touch-everyone strategy doesn't pay, because each further contact in a term yields x0.6. Another reason is that
+  a touch's friendship gain (0.1 months x 40) is small next to proximity and shared work.
+- **Advising events**: 0.75 per student over a doctorate of about four years: a few per student career, as targeted.
+- **Expeditions**: deaths are rare (1.3% of trips) and the spread is wide (standard deviation 1.1 finds a trip
+  against a mean near 1). Suited leaders find more and gain more prestige; unsuited leaders gain about nothing,
+  slightly short of the spec's "negative". Making the unsuited lose would need a prestige cost of failure, which
+  is left for now.
+- **Squeeze** fell to 0.06. Its per-seed spread is 0 to 0.48 and it moves with the refutation count. It is not
+  yet clear whether that is D5 (more months spent on people) or noise; watch it in D6.
+- **Headless time**: about 105 s a game, as in D4.
+
+## D6 decisions (provisional)
+
+- **Four new disciplines, each with a mechanic of its own** (rule 7). Settings are in `content/fields.yaml`; the
+  programs, paradigms, journals, apparatus, institutes and chairs are in the usual files.
+  - **Natural history** (from 1810): 7 programs.
+    - **Paradigms:** natural theology, challenged by descent with modification (hinge: the origin of species, 1859); catastrophism, challenged by uniformitarianism (hinge: present causes, 1830).
+    - **Mechanic, collections** (`systems/collections.py`): a collection is an equipment kind (`collection`), so its levels already multiply research and gate problems that need specimens (`min_equipment`). It grows with care (0.15 a year per natural historian with a post), what expeditions ship home (0.3 a find, 0.5 a windfall) and bequests (2% a year). Fire takes half (0.4% a year), and neglect takes it away when nobody works there. Re-examining the type specimen: a reading of a natural-history finding is sharper by 1 + 0.08 × the reader's collection level.
+  - **Philosophy** (from 1810): 7 programs.
+    - **Paradigm:** idealism, challenged by back-to-Kant (hinge: the critique as method, 1860).
+    - **Systems:** problems of type `system`. Systems are named for what they argue, not for historical authors: the game's philosophers are its own.
+    - **Mechanic, reception cycles** (`systems/reception.py`): a published system's public reception moves 25% a year toward a target. The target is fit with its program's hottest current (0.35), the share of philosophy chairs its school holds (0.4; a quarter counts as all), its disciples' prestige (0.25) and the ministry's favor (+0.1). A hidden coherence (soundness and true importance) weighs 0.1 at first, growing to 0.7 over 60 years, so a system can fade and return. A refuting critique halves the target. Its living authors gain prestige above 0.4 and lose it below. Coming into fashion, going out of favor and returning are news (hysteresis: once each per cycle). Critique uses the D3 machinery with the verb "write a critique" and the widest noise (sigma 1.2).
+    - **Not built:** the ministry imposing a philosopher (Schelling 1841) as its own event; the existing ministry intervention covers it generically.
+  - **Political economy** (from 1810): 5 programs.
+    - **Paradigm:** the sciences of the state, challenged by marginalism (hinge: the utility of the last unit, 1871).
+    - **Mechanic, policy influence** (`systems/commissions.py`): seven commissions and posts (the customs union, poor relief, the Prussian statistical bureau, the gold currency, the 1879 tariff, the workers' inquiry, workers' insurance). Each has years, polities, seats, pay, prestige and the currents a seat stands on. Seats are offered to one of the three most eminent eligible (15% a year per open seat). A seat takes 20% of research months off the top, pays and brings prestige each year, and is a public stand. The player is asked.
+    - **Contested:** political economy is read 1.6× as hard in doubt (philosophy 1.2×).
+  - **Engineering** (from 1825): 5 programs.
+    - **Paradigm:** technical mechanics, no challenger.
+    - **Mechanic, the status gap:** four Technische Hochschulen (Karlsruhe 1825, Hanover 1831, Munich 1868, Berlin-Charlottenburg 1879, `kind: technische_hochschule`). They have money and a machine laboratory. Until 1899 they take no doctoral students, a TH professor counts 0.7× in a university's call, and TH publications bring 0.85× the prestige. Engineering firms (Borsig, Siemens, Krupp, MAN, Linde, AEG) offer the M10 contracts, which serve as patents: money against a publication delay.
+- **History and criticism** already had five programs with archives, digs (Olympia, Pergamon) and source criticism (M11). D6 adds Strauss-type biblical criticism inside philosophy's left-Hegelian program (the life of Jesus, 1835, requires the phenomenology), so it falls under reception and the science-and-faith current. It is not a new history program.
+- **No medicine:** physiology emerges here from physics and chemistry (M11), so it has no medical parent.
+- **Law and theology are not built.** D7's Kulturkampf touches Catholic scholars generally (registered religion, the confession current), which needs no theology faculty. Theology's church veto would be the first thing to add if D7 wants Catholic theology chairs.
+- **Chairs and growth.** Philosophy gets chairs at 11 universities, natural history at 9, political economy at 5, and engineering only at the THs: 114 chairs at the start against 78. Chair growth (`institutions`) is per university and discipline, so more fields would have doubled new chairs. The growth and catch-up chances are scaled by min(1, 6 / active disciplines) (`reference_disciplines`): the same ministries' money, shared among more fields.
+- **Ten named problems a program**, as the validator asks: 551 named problems in all (D5: 368). All are dated
+  and checked against their prerequisites by the validator.
+- **A D3 fix found here:** when a paradigm was adopted, the old programs' findings were reinterpreted and doubted.
+  The hinge that founded the new paradigm sits in an old program, so it was doubted too, and its founder could be
+  refuted out of all prestige by the change they caused. The hinge is now spared (`doubt.reinterpret(spare=...)`).
+- **Open: the founder's early death makes the reads noisy.** Mortality draws one number per living character a
+  term from the shared stream, so any change in the population reshuffles which draw the founder gets. In the D6
+  read five founders of twelve died before 1830 (D5: one), and their doctorates fell with them. A keyed draw per
+  character and term (derived from the game seed) would keep each character's fate fixed across content changes
+  and make reads comparable. It would bend "one seeded RNG" (still seeded, still reproducible), so it is left for
+  a decision.
+
+### D6 read (12 games, career_arc; d5c is the D5 read)
+
+| | D5 | D6 |
+|---|---|---|
+| ordinarii at the end: natural history, philosophy, political economy, engineering | — | 21.5, 21.3, 15.8, 14.5 |
+| emptiest discipline's share of chairs, against its share at the start | — | 0.60 (0.46 to 0.71) |
+| collection levels (fires, bequests) a game | — | 93 (3.9, 7.1) |
+| systems published; came into fashion, fell out of favor, returned | — | 25.7; 17.6, 7.0, 1.4 |
+| commission seats a game | — | 14.8 |
+| doctorates at the Technische Hochschulen (from 1899) | — | 31 |
+| attacks a game (refutations) | 66 (101) | 126 (166) |
+| schools (cadets) | 176 (57) | 227 (83) |
+| appointment prompts a game | 163 | 186 |
+| decisions/term, median (p90) | 2.50 (4.08) | 2.42 (4.00) |
+| founder's doctorates (where the founder lived to 1835) | 18.7 (20.6) | 12.6 (21.2) |
+| player published (played characters) | 10.8 (38.8) | 8.0 (37.0) |
+| home-field lineage share | 0.26 | 0.31 |
+| squeeze | 0.06 | 0.10 |
+
+- **Chairs:** every discipline keeps a share; none empties out. The emptiest holds 0.6 of its starting share (usually a
+  starting field whose posts the new ones took in growth). Dominance by genealogy did not return (0.31).
+- **Every mechanic is used:** collections grow to about five levels a university with naturalists and burn now and
+  then; systems rise and fall (a return is rare, as it should be); fifteen commission seats a game; the THs train
+  doctors once they may.
+- **Doubt doubled with the new fields:** philosophy and political economy are read harder, and there is more to read.
+  The attack rate per field and decade stays near D3's.
+- **The founder's numbers fell for the reason above**; conditioned on the founder's surviving to 1835 they are unchanged.
+- **Headless time:** a career_arc game takes about 156 s against about 100 s in D5 (1.56× for two discipline pairs,
+  within the target of 1.3× a pair). The first version, with 63 new chairs and unscaled chair growth, took 236 s.

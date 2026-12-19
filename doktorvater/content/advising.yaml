@@ -1,0 +1,69 @@
+# Advising styles, the advising pair, friendship and rivalry (12, D5). The engine is in
+# engine/systems/dyads.py; the events these fire are in events.yaml (trigger hooks: dyad, bond, chain).
+#
+# Advising styles: how the player advises all their students. Multipliers apply to advising months.
+#   affinity:      x affinity gained per advised month
+#   training:      x Rigor, Breadth and Charm taught per month
+#   inspiration:   Inspiration per term for each student (independence breeds it; hovering stifles it)
+#   money:         marks a year per student, from the player's purse (the patron pays for books, rooms, travel)
+#   recommendation: x the weight of the player's word for their students in appointments
+#   labor_share:   share of each student's research months that goes to the player's own problem
+#   labor_efficiency: what a student's month is worth on the master's problem
+#   affinity_per_term: flat affinity change each term (resentment of being used)
+#   likes / dislikes: student traits that take to the style (affinity x1.5) or chafe at it (x0.5)
+styles:
+  balanced:
+    name: Balanced
+    description: "Neither hovering nor absent."
+  hands_off:
+    name: Hands-off
+    description: "Students find their own way: more original, less attached, less trained."
+    affinity: 0.7
+    training: 0.75
+    inspiration: 0.12
+    likes: [stubborn, ambitious, eccentric]
+    dislikes: [devoted, melancholic]
+  close:
+    name: Close supervision
+    description: "You read every page: more trained and more attached, less original; some chafe."
+    affinity: 1.3
+    training: 1.2
+    inspiration: -0.08
+    likes: [devoted, cautious]
+    dislikes: [stubborn, eccentric, ambitious]
+  patron:
+    name: Patron
+    description: "You pay for books, rooms and travel and push their names: attached and well placed, at a price."
+    affinity: 1.2
+    money: 150
+    recommendation: 1.4
+  exploiter:
+    name: Students as labor
+    description: "Their months go into your problems: you go faster, they resent it and finish later."
+    labor_share: 0.3
+    labor_efficiency: 0.6
+    affinity_per_term: -2.5
+    dislikes: [ambitious, vain, combative]
+
+# The advising pair: conflicts come from how student and advisor differ (method, politics, religion, money,
+# age, background), and fire as events (hook dyad), checked against conditions, not rolled from a table.
+dyad:
+  chance_per_term: 0.15       # per current student of the player, when some event's conditions hold
+  cooldown_terms: 5           # per student, between two such events
+  max_per_term: 1
+  method_gap: 5               # Insight - Rigor apart by this much: one speculative, the other pedantic
+  outgrown_insight: 3         # the student's Insight this far above the advisor's
+
+# Friendship and rivalry: events from the state of a relationship (hook bond), through the salience gate.
+bond:
+  chance_per_term: 0.15
+  cooldown_terms: 6           # per person
+  min_friendship: 35          # who counts as a friend here
+  max_friendship: -35         # and as a rival
+
+# Interactions (tiers in interactions.yaml): returns fall for the same person within a term, and contact
+# holds off the yearly fading of a friendship at a distance.
+contact:
+  repeat_factor: 0.6          # each further interaction with the same person this term: gains x this
+  hold_terms: 3               # contact within this many terms slows the fading
+  hold_decay: 0.3             # the fading x this while contact holds

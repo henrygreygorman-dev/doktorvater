@@ -189,6 +189,8 @@ def test_colleagues_drift_by_ideology_and_distance_fades(content):
     c = _person(state, content, "leipzig", "philology", Position.PRIVATDOZENT)
     far = _person(state, content, "marburg", "physics", Position.PRIVATDOZENT)
     a.ideology, b.ideology, c.ideology = "liberal", "liberal", "conservative"
+    for x in (a, b, c):  # alike in everything but ideology
+        x.romantic_axis, x.registered_religion, x.origin, x.current_drift = 0.0, "protestant", "german", {}
     relationships.change(state, a.id, far.id, 50)
     rb = content.balance.relationships
     fr = relationships._friction(state, content)  # D1.3: far apart on warm currents, a little further apart

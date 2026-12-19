@@ -2056,3 +2056,960 @@
       label: Speak against it
       stance: {science_faith: -0.6}
       effects: []
+
+# --- D5.1: the advising pair (12). Fired by engine/systems/dyads.py (hook dyad) for one of the player's
+# students; the hook data say how student and teacher differ (method, politics, religion, money, age,
+# background, outgrown, affinity, strained, style, ideology), and data_in picks the events that fit.
+
+- id: dyad_marriage
+  title: A wish to marry
+  trigger: {hook: dyad, data_in: {age: [older], money: [poor]}, once: false}
+  roles:
+    student: {select: player_student, where: {has_doctorate: false}}
+  text: >
+    {student} comes to you with a request: {student_he} wishes to marry. The bride's family asks how a
+    doctoral candidate, and after that a Privatdozent without salary, means to keep a household on lecture fees.
+  options:
+    - id: lend
+      label: Lend {student_him} what the family wants to see (400 marks)
+      requires: {money: 400}
+      effects:
+        - {type: money, amount: -400}
+        - {type: affinity, role: student, amount: 15}
+        - {type: friendship, amount: 12, with_role: student}
+    - id: tutoring
+      label: Find {student_him} paid tutoring through your acquaintances
+      effects:
+        - {type: demand_months, pool: correspond, months: 0.25, terms: 1, reason: "letters about tutoring for {student}"}
+        - {type: affinity, role: student, amount: 8}
+    - id: wait
+      label: Advise {student_him} to wait until the doctorate
+      effects:
+        - {type: affinity, role: student, amount: -6}
+        - {type: stress, role: student, amount: 5, reason: "a marriage postponed"}
+
+- id: dyad_daughter
+  title: Your daughter
+  trigger: {hook: dyad, data_in: {age: [older], affinity: [mid, high]}, once: false}
+  roles:
+    student: {select: player_student, where: {sex: [male]}}
+  conditions:
+    - {role: player, min_age: 45}
+  text: >
+    {student} has asked for your daughter's hand. She is willing. In the faculty a son-in-law is a known road
+    to a chair; your colleagues will say so, whatever you decide.
+  options:
+    - id: bless
+      label: Give your blessing
+      effects:
+        - {type: affinity, role: student, amount: 25}
+        - {type: friendship, amount: 25, with_role: student}
+        - {type: mark, role: student, add: son_in_law}
+        - {type: stat, stat: respectability, amount: -0.3}
+    - id: refuse
+      label: Refuse
+      effects:
+        - {type: affinity, role: student, amount: -20}
+        - {type: friendship, amount: -15, with_role: student}
+
+- id: dyad_family_recall
+  title: Called home
+  trigger: {hook: dyad, data_in: {background: [craftsman, peasant, pastors_son]}, chance: 0.4, once: false}
+  roles:
+    student: {select: player_student, where: {has_doctorate: false}}
+  text: >
+    {student}'s father writes that the family needs {student_him} at home: the business, the parish, the
+    workshop. {student} shows you the letter and asks what you think.
+  options:
+    - id: write
+      label: Write to the father yourself
+      effects:
+        - {type: demand_months, pool: correspond, months: 0.25, terms: 1, reason: "a letter to {student}'s father"}
+        - type: check
+          role: player
+          stat: charm
+          difficulty: 10
+          then:
+            - {type: affinity, role: student, amount: 10}
+            - {type: log, role: student, text: "{student}'s father relents: {student_he} may finish."}
+          else:
+            - {type: leave_academia, role: student, how: "goes home to the family"}
+    - id: stipend
+      label: Find the money for another year (300 marks)
+      requires: {money: 300}
+      effects:
+        - {type: money, amount: -300}
+        - {type: affinity, role: student, amount: 12}
+    - id: release
+      label: Tell {student_him} family comes first
+      effects:
+        - {type: leave_academia, role: student, how: "goes home to the family"}
+
+- id: dyad_demagogue
+  title: Arrested
+  currents: [liberal_conservative]
+  trigger: {hook: dyad, years: [1819, 1835], data_in: {ideology: [liberal, radical]}, once: false}
+  roles:
+    student: {select: player_student}
+  text: >
+    {student} has been arrested on suspicion of "demagogic activities" under the Carlsbad Decrees. The
+    investigating commission asks the faculty for an account of {student_his} conduct and associations.
+  options:
+    - id: vouch
+      label: Vouch for {student_him} before the commission
+      stress_choice: take_a_stand
+      against_ideologies: [conservative]
+      stance: {liberal_conservative: 0.6}
+      effects:
+        - {type: favor, amount: -1.5}
+        - {type: affinity, role: student, amount: 20}
+        - type: chance
+          p: 0.6
+          then:
+            - {type: log, role: student, text: "{student} is released after questioning."}
+          else:
+            - {type: leave_academia, role: student, how: "is barred from the university by the commission"}
+    - id: silence
+      label: Give the commission what it asks for, and nothing more
+      stress_choice: keep_head_down
+      against_ideologies: [liberal]
+      stance: {liberal_conservative: -0.3}
+      effects:
+        - {type: affinity, role: student, amount: -25}
+        - {type: ledger, kind: omission, text: "Did not speak for {student} before the investigating commission, {year}.", affected: [student]}
+        - type: chance
+          p: 0.5
+          then:
+            - {type: leave_academia, role: student, how: "is barred from the university by the commission"}
+
+- id: dyad_disagrees
+  title: A student who disagrees
+  trigger: {hook: dyad, data_in: {politics: [differ]}, once: false}
+  roles:
+    student: {select: player_student}
+  text: >
+    {student} has signed a public declaration on the other side from yours. The faculty has noticed; so have
+    the other students.
+  options:
+    - id: let_be
+      label: "Let it be: {student_his} politics are {student_his} own"
+      effects:
+        - {type: affinity, role: student, amount: 6}
+        - {type: stat, stat: respectability, amount: -0.2}
+    - id: rebuke
+      label: Tell {student_him} privately that it was unwise
+      effects:
+        - {type: affinity, role: student, amount: -10}
+        - {type: friendship, amount: -10, with_role: student}
+    - id: debate
+      label: Invite {student_him} to argue it out at your seminar
+      effects:
+        - {type: stress, amount: 2, reason: "an argument with a student"}
+        - {type: affinity, role: student, amount: 8}
+        - {type: stat, role: student, stat: charm, amount: 0.3}
+
+- id: dyad_speculative
+  title: Brilliant, and unproved
+  trigger: {hook: dyad, data_in: {method: [student_speculative]}, once: false}
+  roles:
+    student: {select: player_student}
+  text: >
+    {student} brings you an argument that is dazzling and, as far as you can see, not yet true. {student_He}
+    wants to publish before someone else has the idea.
+  options:
+    - id: insist
+      label: Insist on the proof first
+      effects:
+        - {type: affinity, role: student, amount: -8}
+        - {type: stat, role: student, stat: rigor, amount: 0.6}
+    - id: publish
+      label: Let {student_him} publish it as a sketch
+      effects:
+        - {type: prestige, role: student, amount: 3}
+        - {type: stat, role: student, stat: inspiration, amount: 0.4}
+        - type: chance
+          p: 0.35
+          then:
+            - {type: prestige, role: student, amount: -4}
+            - {type: log, role: student, text: "{student}'s sketch is picked apart in a review."}
+    - id: together
+      label: Work through it with {student_him}
+      effects:
+        - {type: demand_months, pool: advise, months: 0.5, terms: 1, reason: "working through {student}'s argument"}
+        - {type: affinity, role: student, amount: 6}
+        - {type: stat, role: student, stat: rigor, amount: 0.4}
+
+- id: dyad_pedantic
+  title: Lost in the footnotes
+  trigger: {hook: dyad, data_in: {method: [student_pedantic]}, once: false}
+  roles:
+    student: {select: player_student, where: {has_doctorate: false}}
+  text: >
+    {student} has spent a year checking every reference twice and has written nothing you could call an
+    argument. {student_He} says it is not ready.
+  options:
+    - id: push
+      label: Set {student_him} a date
+      effects:
+        - {type: stress, role: student, amount: 6, reason: "a deadline from the teacher"}
+        - {type: affinity, role: student, amount: -4}
+        - {type: stat, role: student, stat: inspiration, amount: 0.4}
+    - id: patience
+      label: Let {student_him} take the time
+      effects:
+        - {type: affinity, role: student, amount: 4}
+        - {type: stat, role: student, stat: erudition, amount: 0.5}
+
+- id: dyad_priority
+  title: Whose idea was it?
+  trigger: {hook: dyad, data_in: {outgrown: ["yes"]}, once: false}
+  roles:
+    student: {select: player_student}
+  text: >
+    The idea at the centre of your last lecture course, {student} says, was {student_his}: {student_he} put
+    it to you in the seminar a year ago. {student_He} wants it said.
+  options:
+    - id: concede
+      label: Say so in your next paper
+      effects:
+        - {type: prestige, amount: -2}
+        - {type: prestige, role: student, amount: 4}
+        - {type: affinity, role: student, amount: 15}
+    - id: insist
+      label: Remind {student_him} where {student_he} learned to think
+      effects:
+        - {type: affinity, role: student, amount: -15}
+        - {type: friendship, amount: -20, with_role: student}
+
+- id: dyad_poached
+  title: An offer from elsewhere
+  trigger: {hook: dyad, data_in: {affinity: [low]}, chance: 0.5, once: false}
+  roles:
+    student: {select: player_student, where: {has_doctorate: false}}
+    rival: {select: rival}
+  text: >
+    {rival} has offered {student} a place, a stipend and a share of a promising problem, if {student_he}
+    will finish under {rival_him} instead.
+  options:
+    - id: match
+      label: Match the stipend (300 marks)
+      requires: {money: 300}
+      effects:
+        - {type: money, amount: -300}
+        - {type: affinity, role: student, amount: 10}
+    - id: choose
+      label: Let {student_him} choose
+      effects:
+        - type: check
+          role: student
+          stat: affinity
+          difficulty: 45
+          scale: 8
+          then:
+            - {type: affinity, role: student, amount: 8}
+            - {type: log, role: student, text: "{student} stays."}
+          else:
+            - {type: change_advisor, role: student, to: rival}
+            - {type: friendship, amount: -15, with_role: rival}
+            - {type: log, role: student, text: "{student} goes to {rival}."}
+    - id: release
+      label: Release {student_him} with your good wishes
+      effects:
+        - {type: change_advisor, role: student, to: rival}
+        - {type: friendship, amount: 8, with_role: rival}
+
+- id: dyad_breakdown
+  title: Breakdown
+  trigger: {hook: dyad, data_in: {strained: ["yes"]}, once: false}
+  roles:
+    student: {select: player_student}
+  text: >
+    {student} has stopped coming to the seminar. You find {student_him} at {student_his} lodgings, unable to
+    work and unable to say why.
+  options:
+    - id: time
+      label: Give {student_him} your own time for a while
+      effects:
+        - {type: demand_months, pool: advise, months: 0.5, terms: 2, reason: "seeing {student} through"}
+        - {type: stress, role: student, amount: -20, reason: "their teacher's patience"}
+        - {type: affinity, role: student, amount: 15}
+    - id: home
+      label: Send {student_him} home to rest, at your expense (200 marks)
+      requires: {money: 200}
+      effects:
+        - {type: money, amount: -200}
+        - {type: stress, role: student, amount: -12, reason: "a rest at home"}
+        - {type: affinity, role: student, amount: 6}
+    - id: press
+      label: Tell {student_him} work is the cure
+      effects:
+        - {type: stress, role: student, amount: 6, reason: "pressed to work through it"}
+        - type: chance
+          p: 0.15
+          then:
+            - {type: leave_academia, role: student, how: "gives up the doctorate"}
+
+- id: dyad_rent
+  title: Behind on the rent
+  trigger: {hook: dyad, data_in: {money: [poor]}, once: false}
+  roles:
+    student: {select: player_student}
+  text: >
+    {student}'s landlady has written to you: three months unpaid. {student} is too proud to ask.
+  options:
+    - id: pay
+      label: Pay it quietly (150 marks)
+      requires: {money: 150}
+      effects:
+        - {type: money, amount: -150}
+        - {type: affinity, role: student, amount: 8}
+    - id: work
+      label: Give {student_him} paid copying for your next book
+      effects:
+        - {type: demand_months, pool: correspond, months: 0.25, terms: 1, reason: "setting {student} to copying"}
+        - {type: affinity, role: student, amount: 5}
+    - id: nothing
+      label: Leave it to {student_him}
+      effects:
+        - {type: stress, role: student, amount: 6, reason: "debts"}
+
+- id: dyad_faith
+  title: A crisis of faith
+  trigger: {hook: dyad, data_in: {background: [pastors_son]}, once: false}
+  roles:
+    student: {select: player_student}
+  text: >
+    {student}, a pastor's child, tells you that {student_his} reading has taken {student_his} faith away,
+    and that {student_he} cannot face {student_his} father.
+  options:
+    - id: talk
+      label: Walk with {student_him} and listen
+      effects:
+        - {type: demand_months, pool: advise, months: 0.25, terms: 1, reason: "long walks with {student}"}
+        - {type: affinity, role: student, amount: 8}
+        - {type: stress, role: student, amount: -8, reason: "someone listened"}
+    - id: not_mine
+      label: Say it is not a teacher's business
+      effects:
+        - {type: affinity, role: student, amount: -4}
+
+- id: dyad_condition
+  title: A condition of appointment
+  trigger: {hook: dyad, years: [1810, 1869], data_in: {religion: [differ]}, once: false}
+  roles:
+    student: {select: player_student, where: {religion: [jewish], has_doctorate: true}}
+  text: >
+    A faculty is willing to admit {student} to habilitation on one condition: baptism. {student} asks your
+    counsel. The decision is {student_his}.
+  options:
+    - id: petition
+      label: Petition the faculty to drop the condition
+      stress_choice: take_a_stand
+      against_ideologies: [conservative]
+      effects:
+        - {type: influence, amount: -1}
+        - {type: affinity, role: student, amount: 12}
+        - type: chance
+          p: 0.2
+          then:
+            - {type: log, role: student, text: "The faculty admits {student} without the condition."}
+            - {type: prestige, role: student, amount: 3}
+          else:
+            - {type: log, role: student, text: "The faculty keeps its condition."}
+    - id: their_choice
+      label: Tell {student_him} you will recommend {student_him} whatever {student_he} decides
+      effects:
+        - {type: affinity, role: student, amount: 6}
+        - type: chance
+          p: 0.35
+          then:
+            - {type: convert, role: student, to: protestant}
+            - {type: log, role: student, text: "{student} is baptized and habilitates."}
+          else:
+            - {type: log, role: student, text: "{student} declines the condition and goes on teaching privately."}
+    - id: advise_accept
+      label: Advise {student_him} to accept the condition
+      effects:
+        - {type: affinity, role: student, amount: -4}
+        - {type: ledger, kind: act, text: "Advised a student to accept baptism as a condition of appointment, {year}.", affected: [student]}
+        - type: chance
+          p: 0.55
+          then:
+            - {type: convert, role: student, to: protestant}
+            - {type: log, role: student, text: "{student} is baptized and habilitates."}
+          else:
+            - {type: log, role: student, text: "{student} declines the condition and goes on teaching privately."}
+
+- id: dyad_outgrown
+  title: The student who outgrows you
+  trigger: {hook: dyad, data_in: {outgrown: ["yes"]}, once: false}
+  roles:
+    student: {select: player_student}
+  text: >
+    It is plain to both of you, and to the seminar: {student} now sees further than you do in your own
+    subject.
+  options:
+    - id: peer
+      label: Treat {student_him} as a colleague from now on
+      effects:
+        - {type: friendship, amount: 20, with_role: student}
+        - {type: stat, role: student, stat: inspiration, amount: 0.5}
+    - id: authority
+      label: "Keep the old order: you are still the teacher"
+      effects:
+        - {type: affinity, role: student, amount: -10}
+        - type: chance
+          p: 0.4
+          then:
+            - {type: friendship, amount: -15, with_role: student}
+
+- id: dyad_hands_off
+  title: Left to find the way
+  trigger: {hook: dyad, data_in: {style: [hands_off], affinity: [low]}, once: false}
+  roles:
+    student: {select: player_student}
+  text: >
+    {student} says, not unkindly, that {student_he} has seen more of your door than of you this year.
+  options:
+    - id: more_time
+      label: Promise more of your time
+      effects:
+        - {type: demand_months, pool: advise, months: 0.25, terms: 2, reason: "more time for {student}"}
+        - {type: affinity, role: student, amount: 8}
+    - id: explain
+      label: Explain that this is how you were taught
+      effects:
+        - {type: stat, role: student, stat: inspiration, amount: 0.3}
+
+- id: dyad_labor
+  title: Whose work?
+  trigger: {hook: dyad, data_in: {style: [exploiter]}, once: false}
+  roles:
+    student: {select: player_student}
+  text: >
+    {student} asks, carefully, when {student_he} may work on {student_his} own question rather than on yours.
+  options:
+    - id: soon
+      label: Promise it for next year
+      effects:
+        - {type: affinity, role: student, amount: 8}
+    - id: later
+      label: When your problem is done
+      effects:
+        - {type: affinity, role: student, amount: -10}
+        - {type: friendship, amount: -10, with_role: student}
+
+# --- D5.3: friendship and rivalry (12). Fired by engine/systems/dyads.py (hook bond) for a friend or a rival of
+# the player's (role other); data: bond (friend | rival), same_university, same_school, same_problem,
+# same_discipline, ill (60 or older). Through the salience gate like other events.
+
+- id: bond_travel
+  title: A journey together
+  trigger: {hook: bond, data_in: {bond: [friend]}, once: false}
+  roles: {other: {select: any}}
+  text: >
+    {other} proposes that you travel together in the vacation: the Rhine, Switzerland, a week of walking and
+    talk.
+  options:
+    - id: go
+      label: Go
+      effects:
+        - {type: demand_months, pool: cultivate, months: 0.5, terms: 1, reason: "travelling with {other}"}
+        - {type: friendship, amount: 15, with_role: other}
+        - {type: stress, amount: -8, reason: "a journey with a friend"}
+        - {type: chain, event: chain_travel_quarrel, terms: 1, p: 0.25}
+        - {type: chain, event: chain_travel_idea, terms: 1, p: 0.3}
+    - id: decline
+      label: Plead work
+      effects:
+        - {type: friendship, amount: -4, with_role: other}
+
+- id: bond_loan
+  title: A friend in difficulty
+  trigger: {hook: bond, data_in: {bond: [friend]}, once: false}
+  roles: {other: {select: any}}
+  text: >
+    {other} writes, with some embarrassment, that {other_he} is in debt and asks whether you could lend
+    {other_him} 500 marks for a year.
+  options:
+    - id: lend
+      label: Lend it
+      requires: {money: 500}
+      effects:
+        - {type: money, amount: -500}
+        - {type: money, role: other, amount: 500}
+        - {type: friendship, amount: 20, with_role: other}
+        - type: chance
+          p: 0.7
+          then: [{type: chain, event: chain_loan_repaid, terms: 3}]
+          else: [{type: chain, event: chain_loan_unpaid, terms: 3}]
+    - id: refuse
+      label: Say you cannot
+      effects:
+        - {type: friendship, amount: -10, with_role: other}
+
+- id: bond_accused
+  title: A friend under attack
+  currents: [science_faith]
+  trigger: {hook: bond, data_in: {bond: [friend]}, once: false}
+  roles: {other: {select: any, where: {position: [privatdozent, extraordinarius, ordinarius]}}}
+  text: >
+    {other} is under attack in the consistory and the newspapers for a lecture said to undermine religion.
+    {other_His} friends are being asked where they stand.
+  options:
+    - id: defend
+      label: Put your name to a letter in {other_his} defence
+      stress_choice: take_a_stand
+      against_ideologies: [conservative]
+      stance: {science_faith: 0.6}
+      effects:
+        - {type: friendship, amount: 25, with_role: other}
+        - {type: stat, stat: respectability, amount: -0.5}
+    - id: silent
+      label: Say nothing in public
+      stress_choice: keep_head_down
+      stance: {science_faith: -0.2}
+      effects:
+        - {type: friendship, amount: -20, with_role: other}
+
+- id: bond_placing
+  title: A friend's student
+  trigger: {hook: bond, data_in: {bond: [friend]}, once: false}
+  roles: {other: {select: any, where: {position: [extraordinarius, ordinarius]}}}
+  text: >
+    {other} asks you to help place one of {other_his} students: a letter or two to the right people.
+  options:
+    - id: help
+      label: Write the letters
+      effects:
+        - {type: demand_months, pool: correspond, months: 0.25, terms: 1, reason: "letters for {other}'s student"}
+        - {type: friendship, amount: 10, with_role: other}
+        - {type: favor, amount: 0.3}
+    - id: decline
+      label: "Decline: you have students of your own to place"
+      effects:
+        - {type: friendship, amount: -6, with_role: other}
+
+- id: bond_same_problem
+  title: The same question
+  trigger: {hook: bond, data_in: {bond: [friend], same_problem: ["yes"]}, once: false}
+  roles: {other: {select: any}}
+  text: >
+    You learn that {other}, your friend, is working on exactly your question, and is not far behind.
+  options:
+    - id: share
+      label: Write and propose to share what you have
+      effects:
+        - {type: friendship, amount: 15, with_role: other}
+    - id: race
+      label: Say nothing, and work faster
+      effects:
+        - {type: stress, amount: 3, reason: "racing a friend"}
+        - type: chance
+          p: 0.5
+          then:
+            - {type: friendship, amount: -30, with_role: other}
+            - {type: log, role: other, text: "{other} hears that you raced {other_him} to print, and the friendship cools."}
+
+- id: bond_endorses_rival
+  title: A friend's vote
+  trigger: {hook: bond, data_in: {bond: [friend], same_discipline: ["yes"]}, once: false}
+  roles:
+    other: {select: any}
+    rival: {select: rival}
+  text: >
+    In a faculty vote {other} backed {rival}, of all people, over your candidate.
+  options:
+    - id: forgive
+      label: Let it pass
+      effects:
+        - {type: friendship, amount: -3, with_role: other}
+    - id: cool
+      label: Let {other_him} feel your displeasure
+      effects:
+        - {type: friendship, amount: -25, with_role: other}
+
+- id: bond_review
+  title: A sneering review
+  trigger: {hook: bond, data_in: {bond: [rival], same_discipline: ["yes"]}, once: false}
+  roles: {other: {select: any}}
+  text: >
+    {other} has reviewed your last paper in a leading journal: two pages, polite in form and sneering in
+    substance.
+  options:
+    - id: answer
+      label: Answer in print
+      effects:
+        - {type: stress, amount: 3, reason: "a public exchange"}
+        - {type: friendship, amount: -10, with_role: other}
+        - type: check
+          stat: charm
+          difficulty: 11
+          then: [{type: prestige, amount: 4}]
+          else: [{type: prestige, amount: -3}]
+    - id: ignore
+      label: Ignore it
+      effects:
+        - {type: stress, amount: 1, reason: "a review left unanswered"}
+
+- id: bond_rival_ill
+  title: A rival's illness
+  trigger: {hook: bond, data_in: {bond: [rival], ill: ["yes"]}, once: false}
+  roles: {other: {select: any}}
+  text: >
+    {other} is gravely ill, the letters say. The two of you have not exchanged a civil word in years.
+  options:
+    - id: visit
+      label: Go to see {other_him}
+      effects:
+        - {type: demand_months, pool: cultivate, months: 0.5, terms: 1, reason: "a visit to {other}'s sickbed"}
+        - {type: friendship, amount: 45, with_role: other}
+    - id: note
+      label: Send a note
+      effects:
+        - {type: friendship, amount: 15, with_role: other}
+    - id: nothing
+      label: Do nothing
+      effects: []
+
+- id: bond_rival_misfortune
+  title: A rival's misfortune
+  trigger: {hook: bond, data_in: {bond: [rival], same_discipline: ["yes"]}, once: false}
+  roles: {other: {select: any, where: {position: [extraordinarius, ordinarius]}}}
+  text: >
+    One of {other}'s students has been found to have copied pages of a dissertation. The faculty that
+    granted it has not yet heard. You have.
+  options:
+    - id: tell
+      label: Mention it to the dean of that faculty
+      effects:
+        - {type: prestige, role: other, amount: -10}
+        - {type: friendship, amount: -20, with_role: other}
+        - {type: stat, stat: respectability, amount: 0.2}
+    - id: tell_rival
+      label: Write to {other} first, so {other_he} can deal with it
+      effects:
+        - {type: friendship, amount: 30, with_role: other}
+    - id: leave
+      label: Leave it alone
+      effects: []
+
+- id: bond_rival_respect
+  title: Grudging respect
+  trigger: {hook: bond, data_in: {bond: [rival]}, once: false}
+  roles: {other: {select: any}}
+  text: >
+    {other}, to everyone's surprise, has praised your latest work in print: not warmly, but without reserve.
+  options:
+    - id: thank
+      label: Write to thank {other_him}
+      effects:
+        - {type: friendship, amount: 30, with_role: other}
+    - id: cool
+      label: Take it as your due
+      effects:
+        - {type: friendship, amount: 5, with_role: other}
+
+- id: bond_duel
+  title: A challenge
+  trigger: {hook: bond, years: [1810, 1850], data_in: {bond: [rival], same_university: ["yes"]}, once: false}
+  roles: {other: {select: any, where: {max_age: 35, sex: [male]}}}
+  conditions:
+    - {role: player, max_age: 32, sex: [male]}
+  text: >
+    After words at the Stammtisch, {other} has sent a friend with a challenge. Duels are forbidden and
+    common.
+  options:
+    - id: accept
+      label: Accept
+      effects:
+        - {type: stress, amount: 6, reason: "a duel"}
+        - type: chance
+          p: 0.03
+          then: [{type: die, cause: "dies of a wound received in a duel"}]
+          else:
+            - {type: log, role: other, text: "Both come away with a scar and their honour."}
+            - {type: friendship, amount: 20, with_role: other}
+    - id: apologize
+      label: Apologize
+      effects:
+        - {type: prestige, amount: -2}
+        - {type: friendship, amount: 15, with_role: other}
+    - id: refuse
+      label: Refuse, and say why
+      effects:
+        - {type: stat, stat: respectability, amount: 0.3}
+
+- id: bond_truce
+  title: A letter after years
+  trigger: {hook: bond, data_in: {bond: [rival]}, once: false}
+  roles: {other: {select: any, where: {min_age: 55}}}
+  text: >
+    {other} writes, after years of silence, to say that the old quarrel no longer seems worth what it cost
+    you both.
+  options:
+    - id: accept
+      label: Answer in the same spirit
+      effects:
+        - {type: friendship, amount: 50, with_role: other}
+    - id: refuse
+      label: Leave the letter unanswered
+      effects:
+        - {type: friendship, amount: -5, with_role: other}
+
+# --- D5.2: event chains (12). Scheduled by a "chain" effect or an Invest interaction, for the same people some
+# terms later (hook chain; fired only when due).
+
+- id: chain_travel_quarrel
+  title: A quarrel on the road
+  trigger: {hook: chain, once: false}
+  roles: {other: {select: any}}
+  text: >
+    On the way home, over a dinner that went on too long, you and {other} quarrelled about something that
+    now seems small and then did not.
+  options:
+    - id: make_up
+      label: Write first, and make it up
+      effects:
+        - {type: friendship, amount: 5, with_role: other}
+    - id: let_it
+      label: Wait for {other_him} to write
+      effects:
+        - {type: friendship, amount: -30, with_role: other}
+
+- id: chain_travel_idea
+  title: An idea from the journey
+  trigger: {hook: chain, once: false}
+  roles: {other: {select: any}}
+  text: >
+    Something {other} said on your journey has stayed with you, and this term it turned into an idea.
+  notice: true
+  effects:
+    - {type: stat, stat: inspiration, amount: 1.0}
+    - {type: friendship, amount: 5, with_role: other}
+
+- id: chain_loan_repaid
+  title: A debt repaid
+  trigger: {hook: chain, once: false}
+  roles: {other: {select: any}}
+  text: >
+    {other} has repaid the loan, with interest you did not ask for and a letter you will keep.
+  notice: true
+  effects:
+    - {type: money, amount: 550}
+    - {type: friendship, amount: 10, with_role: other}
+
+- id: chain_loan_unpaid
+  title: A debt unpaid
+  trigger: {hook: chain, once: false}
+  roles: {other: {select: any}}
+  text: >
+    The year is up and {other} has not repaid the loan, or mentioned it.
+  options:
+    - id: forgive
+      label: Forgive it, and say so
+      effects:
+        - {type: friendship, amount: 15, with_role: other}
+    - id: ask
+      label: Ask for it
+      effects:
+        - type: chance
+          p: 0.5
+          then:
+            - {type: money, amount: 500}
+            - {type: friendship, amount: -15, with_role: other}
+          else:
+            - {type: friendship, amount: -30, with_role: other}
+
+- id: chain_visit_invitation
+  title: An invitation
+  trigger: {hook: chain, once: false}
+  roles: {other: {select: any}}
+  text: >
+    After your visit, {other} writes to invite you to lecture to the society {other_he} belongs to, and to
+    bring your newest work.
+  options:
+    - id: go
+      label: Accept
+      effects:
+        - {type: demand_months, pool: cultivate, months: 0.25, terms: 1, reason: "a lecture at {other}'s society"}
+        - {type: prestige, amount: 3}
+        - {type: friendship, amount: 10, with_role: other}
+        - {type: chain, event: chain_visit_quarrel, terms: 2, p: 0.15}
+    - id: decline
+      label: Decline with thanks
+      effects: []
+
+- id: chain_visit_quarrel
+  title: A falling-out
+  trigger: {hook: chain, once: false}
+  roles: {other: {select: any}}
+  text: >
+    {other} has taken offence at something in your lecture that {other_he} thinks was aimed at {other_him}.
+  options:
+    - id: explain
+      label: Explain
+      effects:
+        - {type: friendship, amount: -5, with_role: other}
+    - id: stand
+      label: Stand by every word
+      effects:
+        - {type: friendship, amount: -35, with_role: other}
+
+- id: chain_mentor_idea
+  title: What came of the close work
+  trigger: {hook: chain, once: false}
+  roles: {other: {select: player_student}}
+  text: >
+    The term of close work with {other} has borne fruit: {other_he} has found {other_his} own way into the
+    problem.
+  notice: true
+  effects:
+    - {type: stat, role: other, stat: inspiration, amount: 1.0}
+    - {type: affinity, role: other, amount: 8}
+
+- id: chain_evening_debate
+  title: An argument that went on
+  trigger: {hook: chain, once: false}
+  roles: {other: {select: any}}
+  text: >
+    The argument at your supper with {other} has gone on by letter all term, and your students have been
+    copying the letters.
+  notice: true
+  effects:
+    - {type: students_affinity, amount: 3}
+    - {type: friendship, amount: 8, with_role: other}
+
+# --- D5.4: expeditions and digs, riskier and richer (12). Hook fieldwork as above.
+
+- id: field_shipwreck
+  title: Shipwreck
+  trigger: {hook: fieldwork, data_in: {kind: [expedition]}, chance: 0.12, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    The ship carrying {traveller}'s party and instruments to {place_name} goes aground. The crew and most
+    of the party reach the shore.
+  notice: true
+  effects:
+    - {type: fieldwork_progress, share: -0.3}
+    - {type: money, amount: -400}
+    - type: chance
+      p: 0.12
+      then: [{type: die, cause: "drowns on the way to {place_name}"}]
+
+- id: field_arrested
+  title: Held by the authorities
+  trigger: {hook: fieldwork, data_in: {kind: [expedition, dig], place: [asia_minor, pergamon, egypt, greece, olympia]}, chance: 0.3, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    The governor's officers stop the work at {place_name}: the permit is not in order, they say, and
+    {traveller} is held while letters go to the capital.
+  options:
+    - id: consul
+      label: Appeal to the consul
+      effects:
+        - {type: favor, amount: -1}
+        - {type: fieldwork_progress, share: -0.05}
+    - id: pay
+      label: Pay what is asked (400 marks)
+      requires: {money: 400}
+      effects:
+        - {type: money, amount: -400}
+    - id: wait
+      label: Wait it out
+      effects:
+        - {type: fieldwork_progress, share: -0.15}
+        - {type: stress, amount: 4, reason: "weeks under guard"}
+
+- id: field_revolution_home
+  title: Revolution at home
+  trigger: {hook: fieldwork, years: [1848, 1849], data_in: {kind: [expedition, dig]}, chance: 0.8, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    The news reaches {place_name} months late: revolution in Berlin and Vienna, a parliament in Frankfurt,
+    the universities in uproar. Your colleagues have taken sides without you.
+  options:
+    - id: home
+      label: Come home
+      effects:
+        - {type: end_fieldwork, why: "the revolution at home"}
+    - id: stay
+      label: Stay with the work
+      effects:
+        - {type: stat, stat: respectability, amount: -0.4}
+
+- id: field_collection
+  title: A collection
+  trigger: {hook: fieldwork, data_in: {kind: [expedition, dig]}, chance: 0.35, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    {traveller} has assembled a collection at {place_name}: specimens, casts, inscriptions copied and
+    squeezed. Shipping it home will cost money.
+  options:
+    - id: ship
+      label: Ship it to your university (300 marks)
+      requires: {money: 300}
+      effects:
+        - {type: money, amount: -300}
+        - {type: prestige, amount: 8}
+        - {type: stat, stat: respectability, amount: 0.4}
+    - id: local
+      label: Leave it with the local museum, and publish it from your notes
+      effects:
+        - {type: prestige, amount: 3}
+        - {type: stat, stat: respectability, amount: 0.3}
+
+- id: field_wonder
+  title: A sight worth the journey
+  trigger: {hook: fieldwork, data_in: {kind: [expedition, observation]}, chance: 0.3, once: false}
+  roles: {traveller: {select: any}}
+  target: traveller
+  text: >
+    At {place_name} {traveller} sees something no book had prepared {traveller_him} for, and the work looks
+    different afterwards.
+  notice: true
+  effects:
+    - {type: stat, stat: inspiration, amount: 1.5}
+
+- id: field_student_fever
+  title: A student's fever
+  trigger: {hook: fieldwork, data_in: {kind: [expedition, dig]}, chance: 0.25, once: false}
+  roles:
+    traveller: {select: any}
+    student: {select: player_student, where: {in_field: true}}
+  target: traveller
+  text: >
+    {student}, who came with you to {place_name}, is down with fever and getting worse.
+  options:
+    - id: send_home
+      label: Send {student_him} home with a guide (200 marks)
+      requires: {money: 200}
+      effects:
+        - {type: money, amount: -200}
+        - {type: affinity, role: student, amount: 10}
+    - id: nurse
+      label: Stop the work and nurse {student_him}
+      effects:
+        - {type: fieldwork_progress, share: -0.1}
+        - {type: affinity, role: student, amount: 15}
+        - type: chance
+          p: 0.05
+          then:
+            - {type: die, role: student, cause: "dies of fever in {place_name}"}
+            - {type: ledger, kind: act, text: "Took {student} to {place_name}, where {student_he} died, {year}.", affected: [student]}
+            - {type: stress, amount: 6, reason: "{student}'s death"}
+    - id: press_on
+      label: "Keep working: {student_he} will mend"
+      effects:
+        - type: chance
+          p: 0.2
+          then:
+            - {type: die, role: student, cause: "dies of fever in {place_name}"}
+            - {type: ledger, kind: act, text: "Took {student} to {place_name}, where {student_he} died, {year}.", affected: [student]}
+            - {type: stress, amount: 8, reason: "{student}'s death"}
+          else:
+            - {type: affinity, role: student, amount: -10}

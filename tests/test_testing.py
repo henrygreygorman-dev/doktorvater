@@ -36,6 +36,10 @@ def _published(state, content, author, problem_id, *, sound=True, logodds=1.0):
     )
     state.findings[f.id] = f
     research.publish(state, content, f)
+    if f.in_press:  # an editor sat on it: these tests want it in print now
+        state.submissions = [s for s in state.submissions if s.finding_id != f.id]
+        f.in_press = False
+        research.print_finding(state, content, f)
     return f
 
 
@@ -72,7 +76,10 @@ def test_work_resting_on_unsound_findings_can_fail_unexplained(content):
     assert base.built_on == 0
 
 
-def test_replication_by_a_careful_scholar(content):
+def test_replication_by_a_careful_scholar(content, monkeypatch):
+    from doktorvater.engine.systems import doubt
+
+    monkeypatch.setattr(doubt, "draw_reading", lambda state, content, c, f: 1.0)  # a careful reader gets it right
     state = new_game(content, 1)
     resolve_all(state, content)
     _, base, _ = _em_chain(state, content, sound=True)

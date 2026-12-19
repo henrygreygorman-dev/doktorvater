@@ -235,6 +235,8 @@ class Character(Model):
     occupation: str | None = None  # a living outside the universities that isn't research (careers.yaml occupations)
     contract_until: int | None = None  # year; a firm's contract (chemistry, from the 1860s)
     contract_firm: str | None = None
+    commission_id: str | None = None  # D6.4: a seat on a ministerial commission (fields.yaml)
+    commission_until: int | None = None  # year
     # M11 fieldwork: away until this term (inclusive), working only on this problem, with this leader (themself,
     # or the one whose party they joined: a student along as hands, a local scholar).
     fieldwork_problem_id: str | None = None
@@ -247,6 +249,7 @@ class Character(Model):
     public_rep: dict[str, float] = Field(default_factory=dict)
     circle: str | None = None  # D2.2: where their cultivation months go (circles.yaml); None: no circle in particular
     school_id: str | None = None  # D4: the live school they belong to (None: none, or drifted away)
+    advising_style: str = "balanced"  # D5.1: advising.yaml styles (the player's choice; NPCs by temperament)
     school_drifted: bool = False
 
     def __setattr__(self, name: str, value: object) -> None:
@@ -399,9 +402,10 @@ class University(Model):
     equipment: dict[str, int] = Field(default_factory=dict)  # kind -> level (04 "Equipment and institutes")
     equipment_fund: float = 0.0  # marks set aside for apparatus
     institutes: list[str] = Field(default_factory=list)  # discipline ids
+    collection_care: float = 0.0  # D6.2: toward the next level of its natural history collection (-1 .. +1)
 
 
-FindingType = Literal["result", "method", "instrument", "corpus"]
+FindingType = Literal["result", "method", "instrument", "corpus", "system"]  # system: philosophy (D6.3)
 
 
 class Problem(Model):
@@ -487,6 +491,9 @@ class Finding(Model):
     supporters: dict[str, float] = Field(default_factory=dict)  # who vouched for it publicly, and how strongly
     patched: int = 0  # times its authors adjusted it under attack
     rehabilitated: bool = False  # refuted, and later shown right
+    # D6.3: a philosophical system's standing (0..1), public; it rises and falls in reception cycles
+    reception: float | None = None
+    reception_phase: str = ""  # "fashion" | "low" (out of favor: a rise to 0.5 is a return) | "" (in between)
 
     def __setattr__(self, name: str, value: object) -> None:
         if name in ("published_term", "refuted", "authors"):
@@ -641,6 +648,30 @@ class NobelPrize(Model):
     passed_over_true: str | None = None  # hidden: whom posterity would have chosen (revealed at the reckoning)
 
 
+class Trip(Model):
+    """D5.4: a record of one stay in the field, for the chronicle and the balance reads."""
+
+    lead_id: str
+    kind: str
+    start: int
+    end: int | None = None
+    died: bool = False
+    finds: int = 0
+    windfalls: int = 0
+    prestige_before: float = 0.0
+    prestige_after: float | None = None  # three years after coming home
+    fit: float = 1.0  # how well the lead's background and traits suit the kind (the product of the perks)
+
+
+class ChainStep(Model):
+    """D5.2: the next step of an event chain, due in a given term."""
+
+    event_id: str
+    term: int
+    roles: dict[str, str] = Field(default_factory=dict)
+    data: dict[str, Any] = Field(default_factory=dict)
+
+
 class School(Model):
     """D4: a live school (not the genealogy, which never changes)."""
 
@@ -786,6 +817,14 @@ class GameState(Model):
     # D4 (12)
     school_units: dict[str, School] = Field(default_factory=dict)
     school_deaths: list[str] = Field(default_factory=list)  # who died this year (for deathbed reconciliations)
+    # D5 (12)
+    chains: list[ChainStep] = Field(default_factory=list)  # the next steps of event chains, by term
+    dyad_last: dict[str, int] = Field(default_factory=dict)  # student -> term of their last advising event
+    bond_last: dict[str, int] = Field(default_factory=dict)  # person -> term of their last friendship/rivalry event
+    contact: dict[str, int] = Field(default_factory=dict)  # person -> term the player last interacted with them
+    contact_count: dict[str, int] = Field(default_factory=dict)  # person -> interactions this term (reset each term)
+    tier_counts: dict[str, int] = Field(default_factory=dict)  # touch / engage / invest (the player's) and dyad / bond / chain events, over the game
+    trips: list[Trip] = Field(default_factory=list)  # D5.4: digs and expeditions (not archive trips)
     appointment_record: list[AppointmentRecord] = Field(default_factory=list)
     ledger: list[LedgerEntry] = Field(default_factory=list)
     event_hooks: list[EventHook] = Field(default_factory=list)  # cleared every term by the events phase

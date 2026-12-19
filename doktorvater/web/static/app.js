@@ -270,7 +270,7 @@ function renderCharacter() {
       ${esc(uni ? uni.name : "no university")}<br>
       Age ${p.age}${p.alive ? "" : ` (died ${p.death_year})`} · <span class="has-tip"${tip(META.glossary?.backgrounds?.[p.background] || "")}>${esc(nice(p.background))}</span> · ${esc(p.registered_religion)}<br>
       <span${tip("Political ideology, and how firmly held. It colours how officials and colleagues see you, and which petitions you'll sign.")}>${esc(cap(nice(p.ideology)))} (conviction ${pct(p.conviction)})</span> · ${lean}<br>
-      Traits: ${p.traits.map((t) => traitSpan(t, cap(t))).join(", ") || "—"}${p.contract_firm ? `<br><span${tip("A contract with industry: money each year for a share of your research months; what you find under it appears later, and the firm may hire your students away.")}>Under contract with ${esc(p.contract_firm)}</span>` : ""}</div>
+      Traits: ${p.traits.map((t) => traitSpan(t, cap(t))).join(", ") || "—"}${p.contract_firm ? `<br><span${tip("A contract with industry: money each year for a share of your research months; what you find under it appears later, and the firm may hire your students away.")}>Under contract with ${esc(p.contract_firm)}</span>` : ""}${p.commission ? `<br><span${tip("A seat on a ministerial commission: money and some standing each year, for a share of your research months.")}>On ${esc(p.commission)}</span>` : ""}</div>
     <table class="stats">`;
   for (const [k, label, t] of STATS) {
     const v = p.stats[k];
@@ -722,6 +722,9 @@ function tabStudents() {
   const team = new Set(V.player.team.map((m) => m.id));
   let h = `<p><b>Doctoral students: ${V.students.length} of ${V.student_capacity} places.</b> ${V.student_capacity === 0 ? "Your position doesn't allow you to take students. " : ""}
     <span class="hint">Insight and Rigor are estimates: they sharpen as you advise. Affinity below 40 means they won't carry on your work; it grows with advising and falls if a student gets under a quarter-month of your time in a term. Raise Advise on the Allocation tab; Attention splits it between students. New candidates come each summer vacation; stipends are paid from your money.</span></p>`;
+  const styles = V.player.advising_styles || [];
+  if (styles.length > 1)
+    h += `<div class="toolbar"><span${tip("How you advise all your students. Each style changes what an advised month does; some students take to it, some chafe.")}>Advising style:</span> ${styles.map(([id, name, desc]) => `<button class="${V.player.advising_style === id ? "primary" : ""}" data-act="style" data-id="${esc(id)}"${tip(desc)}>${esc(name)}</button>`).join("")}</div>`;
   h += table({
     id: "students", rows: V.students, rowId: (s) => s.id, empty: "You have no students.",
     cols: [
@@ -798,7 +801,7 @@ function tabLiterature() {
     cols: [
       { label: "Status", cell: (f) => f.refuted ? `<span class="red">refuted</span>` : f.id === V.player.replicating_finding_id ? `<span class="cyan">replicating</span>`
         : Object.keys(f.authors).some((a) => lin.has(a)) ? `<span class="green">lineage</span>` : "" },
-      { label: "Finding", wrap: true, cell: (f) => esc(f.problem_name) + (f.core ? ` <span class="hint"${tip("One of the results its program stands on: attacking it is attacking a school.")}>core</span>` : "") },
+      { label: "Finding", wrap: true, cell: (f) => esc(f.problem_name) + (f.core ? ` <span class="hint"${tip("One of the results its program stands on: attacking it is attacking a school.")}>core</span>` : "") + (f.reception ? ` <span class="hint"${tip("A philosophical system: no experiment settles it. Its standing rises and falls with the debates of the day, its school's chairs and its disciples; in the long run, with whether it holds together.")}>${esc(f.reception)}</span>` : "") },
       { label: "Your view", tip: G.doubt, wrap: true, cell: (f) => f.my_doubt ? `<span class="${/against|doubt|unease/.test(f.my_doubt) ? "yellow" : ""}">${esc(f.my_doubt)}</span>` : "", sort: (f) => (f.my_doubt ? 1 : 0) },
       { label: "Authors", cell: (f) => Object.keys(f.authors).map((a, i) => who(a, lastName(f.author_names[i] || a))).join(", ") },
       { label: "Published", cell: (f) => termLabel(f.published_term || 0), sort: (f) => f.published_term },
@@ -1007,7 +1010,7 @@ function personHtml(c) {
   let h = `<button class="close small" data-act="close-drawer">✕</button>
     <h2 style="margin-top:0">${esc(c.name)}</h2>
     <p class="muted">${c.alive ? `Age ${c.age}` : `Died ${c.death_year}`} · ${posText(c)} of ${esc(c.discipline_name)}${c.university_name && !c.career ? `, ${esc(c.university_name)}` : ""}<br>
-    ${c.school ? `Of ${esc(c.school)} · ` : ""}${c.contract_firm ? `Under contract with ${esc(c.contract_firm)} · ` : ""}
+    ${c.school ? `Of ${esc(c.school)} · ` : ""}${c.contract_firm ? `Under contract with ${esc(c.contract_firm)} · ` : ""}${c.commission ? `On ${esc(c.commission)} · ` : ""}
     ${esc(c.registered_religion)} · from ${esc(c.origin)} · ${esc(cap(nice(c.ideology)))}</p>
     <div class="kv"><span>Prestige</span><span class="v">${num(c.prestige)}</span>`;
   if (c.public_standing && c.public_standing.length) h += `<span${tip("What the newspapers make of them: public, and rough.")}>In public</span><span class="v">${c.public_standing.map((s) => `${esc(s.name)}: ${esc(s.word)}`).join("; ")}</span>`;
@@ -1062,11 +1065,12 @@ function personHtml(c) {
 
   // Actions
   if (c.actions.length) {
-    h += `<h3>Do something</h3><p class="hint">Paid next term from the pool's months (see Allocation). What's left of a pool works as before.</p>`;
+    h += `<h3>Do something</h3><p class="hint">Paid next term from the pool's months (see Allocation). What's left of a pool works as before. A touch is cheap and keeps a friendship from fading at a distance; engage costs more and does more; invest is large and may start something.</p>`;
     if (c.queued.length) h += `<ul class="queued">${c.queued.map((q) => `<li>Planned: ${esc(q.name)}${q.detail ? ` (${esc(q.detail)})` : ""}${q.waiting ? ` <span class="yellow">${esc(q.waiting)}</span>` : ""} <button class="small" data-act="cancel-interaction" data-id="${esc(q.id)}">Cancel</button></li>`).join("")}</ul>`;
     h += `<div class="actions">`;
     for (const a of c.actions) {
-      const cost = a.pool === "research" ? "at once" : `${num(a.cost, 2)} mo ${esc(POOL_LABEL[a.pool] || a.pool)}`;
+      const cost = (a.pool === "research" ? "at once" : `${num(a.cost, 2)} mo ${esc(POOL_LABEL[a.pool] || a.pool)}`)
+        + (a.tier ? ` · ${esc(a.tier)}` : "") + (a.repeat < 1 ? ` · <span class="yellow" title="You have already been in touch this term: further gains are smaller.">×${num(a.repeat, 2)} this term</span>` : "");
       let extra = "";
       if (!a.locked && a.needs.includes("finding_id"))
         extra += `<select data-param="finding_id">${c.held_findings.map((f) => `<option value="${esc(f.id)}">${esc(f.label)}</option>`).join("")}</select>`;
@@ -1348,6 +1352,7 @@ const ACT = {
   petition: offerPetition,
   "come-home": () => command({ type: "come_home" }),
   circle: (d) => command({ type: "set_circle", circle_id: d.id || null }, false),
+  style: (d) => command({ type: "set_advising_style", style_id: d.id }, false),
   fieldwork: async (d) => {
     const pr = V.problems[d.id];
     if (!pr) return;

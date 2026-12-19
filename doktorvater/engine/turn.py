@@ -28,6 +28,10 @@ from .systems import (
     culture,
     currents,
     doubt,
+    collections,
+    commissions,
+    dyads,
+    reception,
     schools,
     disciplines,
     fieldwork,
@@ -111,6 +115,7 @@ def phase_allocation(ctx: TermContext) -> None:
 
 def _allocation(ctx: TermContext) -> None:
     state, content = ctx.state, ctx.content
+    dyads.term_start(state)  # D5.2: a new term, fresh returns from interactions
     index = state.students_index()
     open_now = problems.open_problems(state)
     held = problems.held_problems_by_character(state)
@@ -144,6 +149,7 @@ def phase_research(ctx: TermContext) -> None:
     research.tick_held_findings(ctx.state, ctx.content)
     months = {cid: b.months[ActionType.RESEARCH] for cid, b in ctx.budgets.items()}
     months = testing.consume_replication_months(ctx.state, months)  # replications in progress come first
+    months = dyads.labor(ctx.state, ctx.content, months)  # D5.1: students as labor
     with equipment.frozen(ctx.state):
         research.run_research(ctx.state, ctx.content, months)
     awareness.term_update(ctx.state, ctx.content, ctx.budgets)  # reading; seminars and friends at year end
@@ -153,6 +159,7 @@ def phase_research(ctx: TermContext) -> None:
 def phase_advising(ctx: TermContext) -> None:
     """Estimates, trainable stats, affinity. (Ideology and Romantic drift arrive in M5.)"""
     advising.run_advising(ctx.state, ctx.content, ctx.budgets)
+    dyads.style_term(ctx.state, ctx.content)  # D5.1: what the player's style does to their students
 
 
 def phase_testing(ctx: TermContext) -> None:
@@ -208,6 +215,11 @@ def phase_aging_and_mortality(ctx: TermContext) -> None:
         culture.year_end(ctx.state, ctx.content)
         doubt.year_end(ctx.state, ctx.content)
         schools.year_end(ctx.state, ctx.content)  # D4
+        dyads.style_year_end(ctx.state, ctx.content)  # D5.1: the patron pays
+        fieldwork.year_end(ctx.state, ctx.content)  # D5.4: what the trips brought
+        collections.year_end(ctx.state, ctx.content)  # D6.2: natural history collections grow and burn
+        reception.year_end(ctx.state, ctx.content)  # D6.3: philosophical systems rise and fall
+        commissions.year_end(ctx.state, ctx.content)  # D6.4: seats on ministerial commissions
         knowledge.year_end(ctx.state, ctx.content)
         stress.year_end(ctx.state, ctx.content)
         careers.year_end(ctx.state, ctx.content)
@@ -222,6 +234,8 @@ def phase_succession(ctx: TermContext) -> None:
 
 def phase_events(ctx: TermContext) -> None:
     """Scheduled, random and hooked events, which may open decisions; temporary stat changes wear off."""
+    dyads.dyad_term(ctx.state, ctx.content)  # D5.1: the advising pair
+    dyads.bond_term(ctx.state, ctx.content)  # D5.3: friends and rivals
     events.run_events(ctx.state, ctx.content)
     lifecycle.expire_modifiers(ctx.state, ctx.content)
 

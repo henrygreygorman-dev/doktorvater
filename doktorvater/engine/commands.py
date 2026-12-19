@@ -46,6 +46,13 @@ class SetCircle(_Cmd):
     circle_id: str | None
 
 
+class SetAdvisingStyle(_Cmd):
+    """How you advise all your students (12, D5.1): a style id from advising.yaml."""
+
+    type: Literal["set_advising_style"] = "set_advising_style"
+    style_id: str
+
+
 class ChooseProblem(_Cmd):
     """Switch the player character's problem (progress on the old one is kept). None = read widely."""
 
@@ -180,7 +187,7 @@ Command = Annotated[
     SetAllocation | ResolveDecision | ChooseProblem | PublishFinding | RushPublication
     | AssignStudentProblem | SetAdvisingWeight | Retire | StartReplication | StopReplication
     | BuyEquipment | PetitionInstitute | InviteCollaborator | EndCollaboration | DeclareStance | ResignEditorship
-    | QueueInteraction | CancelInteraction | StartFieldwork | ComeHome | SetPromptCap | SetCircle,
+    | QueueInteraction | CancelInteraction | StartFieldwork | ComeHome | SetPromptCap | SetCircle | SetAdvisingStyle,
     Field(discriminator="type"),
 ]
 
@@ -221,6 +228,15 @@ def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # 
 
         try:
             culture.set_circle(state, content, state.player, cmd.circle_id)
+        except ValueError as e:
+            raise CommandError(str(e)) from None
+        return
+
+    if isinstance(cmd, SetAdvisingStyle):
+        from .systems import dyads
+
+        try:
+            dyads.set_style(state, content, cmd.style_id)
         except ValueError as e:
             raise CommandError(str(e)) from None
         return

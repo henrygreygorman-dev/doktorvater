@@ -88,3 +88,60 @@ paradigms:
   - id: experimental_psychology
     name: The psychology of the laboratory
     disciplines: [psychology]
+
+  # D6 (12): the new fields
+  - id: natural_theology
+    name: The fixity of species and the plan of creation
+    disciplines: [natural_history]
+    anomalies: {ca_rudiments: deepens, pg_island_species: deepens}
+
+  - id: descent_with_modification
+    name: Descent with modification
+    disciplines: [natural_history]
+    challenges: natural_theology
+    hinge: dh_origin
+    threshold: 0.9
+    devalues: {}
+
+  - id: catastrophism
+    name: Catastrophism
+    disciplines: [natural_history]
+    anomalies: {ge_revolutions: relieves}
+
+  - id: uniformitarianism
+    name: Uniformitarianism
+    disciplines: [natural_history]
+    challenges: catastrophism
+    hinge: ge_uniformity
+    threshold: 0.6                              # the anomaly is rarely solved first: Lyell's case was made by argument
+    devalues: {}
+
+  - id: idealism
+    name: Idealism and the system
+    disciplines: [philosophy]
+    anomalies: {id_natural_science: deepens}
+
+  - id: neo_kantianism
+    name: Back to Kant
+    disciplines: [philosophy]
+    challenges: idealism
+    hinge: nk_return
+    threshold: 0.9
+    devalues: {}
+
+  - id: staatswissenschaft
+    name: The sciences of the state
+    disciplines: [political_economy]
+    anomalies: {ce_value_paradox: deepens}
+
+  - id: marginalism
+    name: Marginal utility
+    disciplines: [political_economy]
+    challenges: staatswissenschaft
+    hinge: me_marginal_utility
+    threshold: 1.0
+    devalues: {}
+
+  - id: technical_mechanics
+    name: Technical mechanics
+    disciplines: [engineering]

@@ -74,9 +74,11 @@ kinds:
   - id: seminar_library
     name: Seminar library
     description: Editions, grammars, journals and a room to read them in.
-    disciplines: [philology, mathematics, history]
+    disciplines: [philology, mathematics, history, philosophy, political_economy]
     programs: [comparative_philology, textual_criticism, higher_arithmetic, medieval_sources, political_history,
-               cultural_history, egyptology]
+               cultural_history, egyptology, idealism, critical_psychology, pessimism, left_hegelian, logic_foundations,
+               neo_kantianism, materialism, cameral_science, national_economy, historical_economics, statistics,
+               marginal_economics]
     per_level: 0.04
     cost: 800
     cost_growth: 1.7
@@ -147,6 +149,30 @@ kinds:
 # Respectability, the state's generosity). It brings equipment, a yearly
 # budget toward its upkeep, and salaried assistant posts for doctors waiting
 # for a chair. Its director is the chair holder who won it, then their successor.
+  # D6: natural history and engineering
+  - id: collection
+    name: Natural history collection
+    description: Herbaria, cabinets of insects and minerals, skeletons and jars. Grows with care, expeditions and bequests; fire and neglect take it away.
+    disciplines: [natural_history]
+    programs: [plant_geography, comparative_anatomy, systematics, geology, cell_development, descent, historical_geology]
+    per_level: 0.05
+    cost: 1200
+    cost_growth: 1.7
+    upkeep: 60
+    max_level: 8
+
+  - id: machine_laboratory
+    name: Machine laboratory
+    description: Engines, testing machines and a dynamo bay, for experiment on a factory's scale.
+    disciplines: [engineering]
+    programs: [machine_design, engine_thermodynamics, electrical_engineering, aerodynamics, graphic_statics]
+    per_level: 0.07
+    cost: 2500
+    cost_growth: 1.8
+    upkeep: 200
+    max_level: 5
+    earliest_year: 1858
+
 institutes:
   - discipline: physics
     name: Physical Institute
@@ -197,3 +223,28 @@ institutes:
     budget: 1200
     assistants: 1
     earliest_year: 1879
+  # D6
+  - discipline: natural_history
+    name: Natural History Museum and Botanical Garden
+    grants: {collection: 2}
+    budget: 1200
+    assistants: 2
+    earliest_year: 1810
+  - discipline: philosophy
+    name: Philosophical Seminar
+    grants: {seminar_library: 1}
+    budget: 500
+    assistants: 1
+    earliest_year: 1870
+  - discipline: political_economy
+    name: Seminar for the Sciences of the State
+    grants: {seminar_library: 1}
+    budget: 700
+    assistants: 1
+    earliest_year: 1865
+  - discipline: engineering
+    name: Mechanical-Technical Laboratory
+    grants: {machine_laboratory: 2}
+    budget: 3000
+    assistants: 2
+    earliest_year: 1871

@@ -136,6 +136,36 @@ class GameSummary:
     apostates: int = 0
     revivals: int = 0
     player_school_members: int = 0
+    # D5 (12)
+    touches: int = 0  # the player's interactions by tier, over the game
+    engages: int = 0
+    invests: int = 0
+    dyad_events: int = 0  # advising events (hook dyad) that reached the player
+    dyad_per_student: float = 0.0  # ... per doctoral student the played characters advised
+    bond_events: int = 0
+    chain_events: int = 0
+    trips: int = 0  # digs and expeditions, world-wide
+    trip_deaths_share: float = 0.0
+    trip_gain_fit: float = 0.0  # mean prestige gained over a trip and three years, leads who suit the rough trips
+    trip_gain_unfit: float = 0.0  # ... leads who don't
+    trip_yield_fit: float = 0.0  # finds and windfalls per term away, leads who suit the rough trips
+    trip_yield_unfit: float = 0.0
+    trip_yield_spread: float = 0.0  # standard deviation of finds and windfalls per trip
+    # D6 (12)
+    chairs_natural_history: int = 0  # ordinarii at the end, by discipline
+    chairs_philosophy: int = 0
+    chairs_political_economy: int = 0
+    chairs_engineering: int = 0
+    chairs_smallest_share: float = 0.0  # the emptiest discipline's share of ordinarii, against its share of chairs at the start
+    collection_levels: int = 0  # summed over universities, at the end
+    collection_fires: int = 0
+    collection_gifts: int = 0
+    systems: int = 0  # published philosophical systems
+    system_fashion: int = 0  # times a system became the fashion of the day
+    system_fall: int = 0  # ... went out of favor
+    system_return: int = 0  # ... came back
+    commission_seats: int = 0
+    th_doctorates: int = 0  # doctorates completed at a Technische Hochschule (from 1899)
     # 10, M9: stress
     terms_stress_level: tuple[int, int, int, int] = (0, 0, 0, 0)  # terms the played character spent at each level
     player_episodes: int = 0
@@ -410,6 +440,66 @@ def _d1(state: GameState, content: Content) -> dict[str, object]:
         patrons_all=sum(1 for e in state.log if e.kind == "patron" and " takes up " in e.text),
         **_d3(state, content, played),
         **_d4(state),
+        **_d5(state, content, played),
+        **_d6(state, content),
+    )
+
+
+def _d6(state: GameState, content: Content) -> dict[str, object]:
+    from collections import Counter
+
+    from ..engine.model import Position
+
+    ords = Counter(c.discipline_id for c in state.living_characters() if c.position == Position.ORDINARIUS)
+    total = sum(ords.values()) or 1
+    seats: Counter[str] = Counter()
+    for u in content.universities.values():
+        if u.founded is None:
+            seats.update(u.chairs)
+    seat_total = sum(seats.values()) or 1
+    shares = [ords.get(d, 0) / total / (seats[d] / seat_total) for d in seats if seats[d]]
+    tc = state.tier_counts
+    kind = content.fields.collections.kind
+    th = {u.id for u in content.universities.values() if u.kind == "technische_hochschule"}
+    return dict(
+        chairs_natural_history=ords.get("natural_history", 0), chairs_philosophy=ords.get("philosophy", 0),
+        chairs_political_economy=ords.get("political_economy", 0), chairs_engineering=ords.get("engineering", 0),
+        chairs_smallest_share=round(min(shares), 2) if shares else 0.0,
+        collection_levels=sum(u.equipment.get(kind, 0) for u in state.universities.values()),
+        collection_fires=tc.get("collection_fires", 0), collection_gifts=tc.get("collection_gifts", 0),
+        systems=sum(1 for f in state.findings.values() if f.type == "system" and f.published),
+        system_fashion=tc.get("system_fashion", 0), system_fall=tc.get("system_fall", 0),
+        system_return=tc.get("system_return", 0), commission_seats=tc.get("commission_seats", 0),
+        th_doctorates=sum(1 for c in state.characters.values() if c.doctorate_term is not None
+                          and c.doctorate_term >= 3 * content.fields.technical.doctorates_from and any(getattr(state.characters.get(a), "university_id", None) in th for a in c.advisor_ids))
+        if th else 0,
+    )
+
+
+def _d5(state: GameState, content: Content, played: set[str]) -> dict[str, object]:
+    hits = {h: state.tier_counts.get(h, 0) for h in ("dyad", "bond", "chain")}
+    students = sum(1 for c in state.characters.values() if set(c.advisor_ids) & played)
+    done = [t for t in state.trips if t.end is not None]
+    gains_fit = [t.prestige_after - t.prestige_before for t in done if t.prestige_after is not None and not t.died and t.fit > 1.05]
+    gains_unfit = [t.prestige_after - t.prestige_before for t in done if t.prestige_after is not None and not t.died and t.fit < 0.95]
+    def yields(sel):  # type: ignore[no-untyped-def]
+        ys = [(t.finds + t.windfalls) / max(1, t.end - t.start + 1) for t in done if sel(t)]
+        return round(sum(ys) / len(ys), 3) if ys else 0.0
+
+    per_trip = [t.finds + t.windfalls for t in done]
+    mean = sum(per_trip) / len(per_trip) if per_trip else 0.0
+    spread = (sum((x - mean) ** 2 for x in per_trip) / len(per_trip)) ** 0.5 if per_trip else 0.0
+    tc = state.tier_counts
+    return dict(
+        touches=tc.get("touch", 0), engages=tc.get("engage", 0), invests=tc.get("invest", 0),
+        dyad_events=hits["dyad"], dyad_per_student=round(hits["dyad"] / students, 3) if students else 0.0,
+        bond_events=hits["bond"], chain_events=hits["chain"],
+        trips=len(state.trips),
+        trip_deaths_share=round(sum(t.died for t in done) / len(done), 3) if done else 0.0,
+        trip_gain_fit=round(sum(gains_fit) / len(gains_fit), 1) if gains_fit else 0.0,
+        trip_gain_unfit=round(sum(gains_unfit) / len(gains_unfit), 1) if gains_unfit else 0.0,
+        trip_yield_fit=yields(lambda t: t.fit > 1.05), trip_yield_unfit=yields(lambda t: t.fit < 0.95),
+        trip_yield_spread=round(spread, 2),
     )
 
 

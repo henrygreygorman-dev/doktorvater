@@ -228,7 +228,14 @@ contracts:
     - {name: BASF, from: 1865}
     - {name: Agfa, from: 1867}
     - {name: Cassella, from: 1870}
-  disciplines: [chemistry]
+    # D6.5: engineering firms (patents: money against a publication delay)
+    - {name: Siemens & Halske, from: 1847, disciplines: [engineering]}
+    - {name: Borsig, from: 1837, disciplines: [engineering]}
+    - {name: Maschinenfabrik Augsburg, from: 1857, disciplines: [engineering]}
+    - {name: Krupp, from: 1850, disciplines: [engineering]}
+    - {name: AEG, from: 1883, disciplines: [engineering]}
+    - {name: Linde, from: 1879, disciplines: [engineering]}
+  disciplines: [chemistry, engineering]
   offer_chance: 0.06           # per year, per ordinarius of chemistry, once a firm exists
   min_prestige: 25             # firms want a name
   money: 4000                  # marks per year

@@ -36,7 +36,7 @@ def _person(state, content, uni="berlin", discipline="physics", position=Positio
 
 
 def test_about_fifteen_universities_some_founded_or_renamed_later(content):
-    assert len(content.universities) == 15
+    assert len([u for u in content.universities.values() if u.kind == "university"]) >= 15
     state = _game(content)
     assert "bonn" not in state.universities and "strasbourg" not in state.universities
     assert state.universities["munich"].name == "Landshut"

@@ -176,6 +176,7 @@ class DoktorvaterApp(App):
         Binding("l", "load", "Load"),
         Binding("r", "retire", "Retire"),
         Binding("c", "next_circle", "Circle"),
+        Binding("v", "next_style", "Advising style"),
         Binding("minus", "fewer_choices", "Ask less", show=False),
         Binding("plus", "more_choices", "Ask more", show=False),
         Binding("q", "quit", "Quit"),
@@ -927,6 +928,19 @@ class DoktorvaterApp(App):
         if self._command(SetCircle(circle_id=nxt)):
             name = next((c.name for c in p.circles if c.id == nxt), "none in particular")
             self.notify(f"Circle: {name}.")
+
+    def action_next_style(self) -> None:
+        """D5.1: cycle the advising style."""
+        from doktorvater.engine import SetAdvisingStyle
+
+        p = self.session.view(log_tail=0).player
+        ids = [s[0] for s in p.advising_styles]
+        if not ids:
+            return
+        nxt = ids[(ids.index(p.advising_style) + 1) % len(ids)] if p.advising_style in ids else ids[0]
+        if self._command(SetAdvisingStyle(style_id=nxt)):
+            name, desc = next((s[1], s[2]) for s in p.advising_styles if s[0] == nxt)
+            self.notify(f"Advising style: {name}. {desc}")
 
     def action_fewer_choices(self) -> None:
         self._prompt_cap(-1)

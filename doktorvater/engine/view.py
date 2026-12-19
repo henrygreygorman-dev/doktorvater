@@ -61,6 +61,7 @@ class CharacterView(V):
     career: str | None = None  # a life outside the chair (10, M10.4)
     occupation: str | None = None  # left the universities for work that isn't research
     contract_firm: str | None = None  # under contract with industry
+    commission: str | None = None  # D6.4: a seat on a ministerial commission
 
 
 class BudgetView(V):
@@ -111,6 +112,8 @@ class PlayerCharacterView(CharacterView):
     circles: list["CircleView"] = []
     patron: str | None = None  # D2.4: e.g. "Alexander von Humboldt (warm)"
     patron_tip: str | None = None
+    advising_style: str = "balanced"  # D5.1
+    advising_styles: list[tuple[str, str, str]] = []  # (id, name, description)
 
 
 class SchoolView(V):
@@ -192,6 +195,8 @@ class ActionOptionView(V):
     locked: str | None  # why not, or None
     stress: str | None = None  # hover text: what it costs you in stress, if it's a choice stress.yaml prices
     needs: list[str] = []  # params the UI must ask for: finding_id, vacancy_id, candidate_id
+    tier: str = ""  # D5.2: touch | engage | invest
+    repeat: float = 1.0  # D5.2: what another interaction with them this term still yields (1 = full)
 
 
 class ChoiceView(V):
@@ -233,6 +238,7 @@ class PersonView(V):
     career: str | None = None  # a life outside the chair (10, M10.4)
     occupation: str | None = None
     contract_firm: str | None = None
+    commission: str | None = None  # D6.4
     school: str | None = None  # the named school they founded or belong to (10, M10.2)
     work: str | None
     work_source: str | None
@@ -346,6 +352,7 @@ class FindingView(V):
     supporters: list[str] = []  # who confirmed it in print
     attackers: list[str] = []  # who attacked it in print
     patched: int = 0
+    reception: str | None = None  # D6.3: a philosophical system's standing, in words (public)
     rehabilitated: bool = False
 
 
@@ -648,6 +655,7 @@ class PlayerView(V):
     currency: str
     player: PlayerCharacterView
     friendships: dict[str, float]  # other character id -> the player's friendship with them
+    colleague_ids: list[str] = []  # D5.2: academics at the player's university (who can come to an evening)
     schools: dict[str, str] = {}  # NPC schools people speak of: founder's name -> the school (10, M10.2)
     vacancies: list[VacancyView]  # chairs the faculties will fill next term
     students: list[StudentView]
@@ -793,6 +801,7 @@ def _character_view(state: GameState, cid: str, content: Content | None = None) 
         career=_career_name(content, c),
         occupation=_occupation(state, content, c) if content is not None else c.occupation,
         contract_firm=c.contract_firm,
+        commission=_commission_name(content, c) if content is not None else None,
     )
 
 
@@ -950,7 +959,7 @@ class _Parts:
             )
         return out
 
-    def _finding_view(self, f) -> FindingView:  # type: ignore[no-untyped-def]
+    def _finding_view(self, f) -> FindingView:  # type: ignore[no-untyped-def]  # noqa: D401
         state, content = self.state, self.content
         return FindingView(
             id=f.id,
@@ -981,6 +990,7 @@ class _Parts:
                    else "proceedings" if f.venue_kind == "proceedings" else None),
             in_press=f.in_press,
             withdrawn=f.withdrawn,
+            reception=_reception_word(f),
             **_doubt_fields(state, content, f),
         )
 
@@ -1183,6 +1193,8 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
         currency=content.economy.currency,
         player=player,
         friendships=friendships,
+        colleague_ids=sorted(c.id for c in state.living_characters() if p.university_id and c.id != p.id
+                             and c.university_id == p.university_id and c.position != Position.STUDENT),
         schools={state.characters[r].name: n for r, n in sorted(state.schools.items()) if r in state.characters},
         currents=current_views(state, content) if content.currents else [],
         public_standing=standing_views(content, p) if p.alive else [],
@@ -1658,11 +1670,14 @@ def person_view(state: GameState, content: Content, cid: str) -> PersonView:
     hopes = knowledge.fact(state, cid, "mood", "hopes")
 
     actions, held, vacs = [], [], []
+    from .systems import dyads
+
     if not is_player and c.alive and p.alive:
         for idef, cost, why in interactions.options_for(state, content, c):
             priced = content.stress is not None and idef.id in content.stress.choices
             actions.append(ActionOptionView(id=idef.id, name=idef.name, description=idef.description, pool=idef.pool,
-                                            cost=cost, locked=why, needs=_needs(idef),
+                                            cost=cost, locked=why, needs=_needs(idef), tier=idef.tier_name,
+                                            repeat=round(dyads.contact_factor(state, content, c.id), 2),
                                             stress=stress.price_tip(content, p, idef.id) if priced else None))
         # The twelfth: the existing invitation to collaborate (04), which acts at once.
         why = None if p.current_problem_id else "you have no problem of your own in hand"
@@ -1683,7 +1698,7 @@ def person_view(state: GameState, content: Content, cid: str) -> PersonView:
         discipline_name=content.disciplines[c.discipline_id].name, prestige=round(c.prestige, 1), is_player=is_player,
         stats_visible=base["stats_visible"] if not is_player else {s: round(c.stats_true.get(s), 2) for s in STAT_NAMES},
         estimates=base["estimates"], estimate_ranges=ranges, estimate_source=est_source, traits=traits,
-        career=base["career"], occupation=base["occupation"], contract_firm=base["contract_firm"], school=_school_of(state, c),
+        career=base["career"], occupation=base["occupation"], contract_firm=base["contract_firm"], commission=base["commission"], school=_school_of(state, c),
         work=work, work_source=work_source, findings=findings, record=record, friendship=fr,
         history=list(rel.history) if rel else [], known_friends=known_friends, known_rivals=known_rivals,
         advisor=(adv.id, adv.name) if adv else None, students=their_students, mood=mood, mood_reliability=mood_rel,
@@ -1765,11 +1780,13 @@ def _culture_fields(state: GameState, content: Content, p) -> dict:  # type: ign
     """D2: the player's circle and the circles open to them, and their patron (a word for the strength)."""
     from .systems import culture
 
+    out0 = {"advising_style": p.advising_style,
+            "advising_styles": [(k, s.name, s.description) for k, s in content.advising.styles.items()]}
     if not content.circles or not p.alive:
-        return {}
+        return out0
     circles = [CircleView(id=cd.id, name=culture.circle_name(state, content, cd, p.university_id),
                           description=cd.description, locked=why) for cd, why in culture.available(state, content, p)]
-    out: dict = {"circles": circles, "circle": p.circle}
+    out: dict = {**out0, "circles": circles, "circle": p.circle}
     pg = state.patronage.get(p.id)
     fg = content.figures.get(pg.figure_id) if pg is not None else None
     if pg is not None and fg is not None:
@@ -1801,3 +1818,19 @@ def current_views(state: GameState, content: Content) -> list[CurrentView]:
                                hot=t >= content.current_settings.hot, position=round(pos, 2), position_word=pw))
     out.sort(key=lambda v: -v.temperature)
     return out
+
+
+def _reception_word(f) -> str | None:  # type: ignore[no-untyped-def]
+    """D6.3: how a published system is received (public knowledge; its coherence stays hidden)."""
+    if f.type != "system" or not f.published:
+        return None
+    from .systems.reception import word
+
+    return word(f.reception if f.reception is not None else 0.4, f.reception_phase == "low")
+
+
+def _commission_name(content: Content, c) -> str | None:  # type: ignore[no-untyped-def]
+    from .systems.commissions import current
+
+    k = current(content, c)
+    return k.name if k is not None else None

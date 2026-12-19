@@ -191,6 +191,7 @@ institutions:
   prestige_exponent: 0.5
   funding_exponent: 0.5
   max_chairs_per_discipline: 4
+  reference_disciplines: 6         # D6: growth chances x min(1, this / active disciplines): more fields, same money
   reputation_decay: 0.9            # per year
   reputation_smoothing: 5          # added to every discipline's reputation when comparing them
 

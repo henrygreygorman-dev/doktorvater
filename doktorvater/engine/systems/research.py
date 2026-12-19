@@ -187,7 +187,7 @@ def print_finding(state: GameState, content: Content, f: Finding) -> None:
     for a in f.authors:
         author = state.characters[a.character_id]
         author.prestige += (f.importance_estimate * a.credit_share * pb.publish_author_multiplier * venue
-                            * careers.prestige_factor(content, author) * weather)
+                            * careers.prestige_factor(content, author, state.date.year) * weather)
         if weather != 1.0:
             currents.on_publication(state, content, author, p.program_id, f.importance_estimate, a.credit_share)
         if content.figures:

@@ -17,7 +17,19 @@ npc_willingness: 0.5   # weight an NPC gives a problem it must travel for
 # Officers know camps, routes and fevers; craftsmen know how to dig, survey and keep instruments working.
 perks:
   officer: {risk: 0.5, illness: 0.6}
-  craftsman: {progress: 1.2}
+  craftsman: {progress: 1.2, find: 1.15}
+
+# D5.4: temperaments suit the rough trips (digs and expeditions) or don't. find, windfall: x chances; risk,
+# illness: x chances (lower is better).
+trait_perks:
+  courageous: {find: 1.3, windfall: 1.3, risk: 1.2}
+  cautious: {find: 0.75, windfall: 0.7, risk: 0.6}
+  gregarious: {windfall: 1.2}
+  recluse: {find: 0.85, windfall: 0.8}
+  eccentric: {find: 1.25, risk: 1.2}
+  melancholic: {illness: 1.5}
+  drinker: {illness: 1.4, risk: 1.3}
+  devoted: {find: 1.1}
 
 kinds:
   archive:       # a vacation in an archive, or a year in Rome
@@ -31,21 +43,27 @@ kinds:
     local_collaborator_chance: 0.3
     event_chance: 0.35
   dig:
-    risk: 0.004
+    risk: 0.003
     illness: 0.08
     erudition_per_term: 0.3
     respectability_on_return: 0.6
-    find_chance: 0.35
+    find_chance: 0.4
+    windfall_chance: 0.08     # D5.4: higher mean, higher variance
+    windfall_share: 0.3
+    windfall_prestige: 6
     student_affinity_per_term: 8
     student_training: 0.3
     local_collaborator_chance: 0.6
     event_chance: 0.4
   expedition:    # years away (Lepsius's Prussian expedition to Egypt ran 1842-45)
-    risk: 0.015
+    risk: 0.004
     illness: 0.15
     erudition_per_term: 0.4
     respectability_on_return: 1.5
-    find_chance: 0.4
+    find_chance: 0.45
+    windfall_chance: 0.12
+    windfall_share: 0.35
+    windfall_prestige: 10
     student_affinity_per_term: 10
     student_training: 0.4
     local_collaborator_chance: 0.7
@@ -77,3 +95,6 @@ places:
   - {id: egypt, name: Egypt and Nubia, local_origin: egyptian}
   - {id: alps, name: a station high in the Alps}
   - {id: southern_ocean, name: a station in the southern ocean}
+  - {id: tropics, name: the tropics of South America}
+  - {id: eifel, name: the volcanic hills of the Eifel}
+  - {id: swabian_alb, name: the quarries of the Swabian Alb}

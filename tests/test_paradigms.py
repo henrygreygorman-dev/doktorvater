@@ -48,7 +48,9 @@ def _chairs(state, discipline="chemistry"):
 
 def test_content_names_three_challengers_with_their_hinges(content):
     hinges = content.challenger_by_hinge()
-    assert {pd.id for pd in hinges.values()} == {"field_theory", "structure_theory", "neogrammarian"}
+    assert {pd.id for pd in hinges.values()} == {"field_theory", "structure_theory", "neogrammarian",  # D6:
+                                                 "descent_with_modification", "uniformitarianism", "neo_kantianism",
+                                                 "marginalism"}
     assert hinges["ch_valence"].challenges == "dualism"
     for prog in content.programs.values():
         assert prog.paradigm_id in content.paradigms

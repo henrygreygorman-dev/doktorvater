@@ -35,6 +35,9 @@ def capacity(c: Character, content: Content) -> int:
 def can_take_student(state: GameState, content: Content, c: Character) -> bool:
     if c.episode_until is not None and state.date.index <= c.episode_until:
         return False  # no new students in an episode (10, M9.3)
+    u = content.universities.get(c.university_id or "")
+    if u is not None and u.kind == "technische_hochschule" and state.date.year < content.fields.technical.doctorates_from:
+        return False  # D6.5: no doctorates at a Technische Hochschule until 1899
     return c.alive and len(current_students(state, c.id)) < capacity(c, content)
 
 

@@ -122,6 +122,10 @@ def year_end(state: GameState, content: Content) -> None:
     rels = state.relationships
     recluse_decay = (rb.distance_decay * float(content.stress.coping["recluse_distance_decay"])
                      if content.stress is not None else rb.distance_decay)
+    from . import dyads
+
+    pid = state.player_character_id
+    player_pair = bool(state.contact)
     for key, rel in list(rels.items()):  # (each pair on its own: the order does not matter)
         a_id, b_id = key.split("|")
         a, b = chars.get(a_id), chars.get(b_id)
@@ -131,6 +135,8 @@ def year_end(state: GameState, content: Content) -> None:
         if a.university_id != b.university_id:
             letters = min(1.0, max(a.correspond_months, b.correspond_months))
             decay = recluse_decay if ("recluse" in a.traits or "recluse" in b.traits) else rb.distance_decay
+            if player_pair and (a_id == pid or b_id == pid) and dyads.holds(state, content, a_id, b_id):
+                decay *= content.advising.contact.hold_decay  # D5.2: the player kept in touch
             rel.friendship = round(rel.friendship * (1.0 - decay + rb.correspondence_retention * letters), 3)
         if abs(rel.friendship) < rb.prune_below and not rel.history:
             del rels[key]

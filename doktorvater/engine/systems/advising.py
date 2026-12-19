@@ -38,15 +38,25 @@ def advise_student(state: GameState, content: Content, advisor: Character, stude
     # An advisor knows more questions than a beginner (04 "Finding problems").
     awareness.teach(state, content, advisor, student, months)
 
-    # You can only teach what you're better at.
+    # You can only teach what you're better at. (D5.1: the player's style trains more or less.)
+    is_player = advisor.id == state.player_character_id
+    train = 1.0
+    if is_player:
+        from .dyads import training_factor
+
+        train = training_factor(content, advisor)
     for stat, rate_name in TRAINABLE:
         gap = advisor.stats_true.get(stat) - student.stats_true.get(stat)
         scale = min(1.0, max(0.0, gap / ab.teach_gap_scale))
-        student.stats_true.set(stat, student.stats_true.get(stat) + getattr(ab, rate_name) * months * scale)
+        student.stats_true.set(stat, student.stats_true.get(stat) + getattr(ab, rate_name) * months * scale * train)
 
     traits = set(advisor.traits) | set(advisor.hidden_traits)
     mult = 1.0 + (ab.generous_bonus if "generous" in traits else 0.0) - (ab.possessive_penalty if "possessive" in traits else 0.0)
     gain = months * ab.affinity_per_month * mult
+    if is_player:
+        from .dyads import affinity_factor
+
+        gain *= affinity_factor(content, advisor, student)
     if advisor.ideology != student.ideology:
         gain -= months * ab.ideology_mismatch_penalty
     student.affinity_to_advisor = round(min(ab.affinity_max, max(0.0, student.affinity_to_advisor + gain)), 3)

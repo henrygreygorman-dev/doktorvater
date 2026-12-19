@@ -224,6 +224,7 @@ class InstitutionsBalance(C):
     prestige_exponent: float  # ...and the university's standing in the discipline
     funding_exponent: float  # ...and the university's funding
     max_chairs_per_discipline: int
+    reference_disciplines: float = 99.0  # D6: growth x min(1, this / active disciplines)
     reputation_decay: float  # yearly decay of a discipline's public reputation
     reputation_smoothing: float  # added to each discipline's reputation when comparing them
 
@@ -513,6 +514,123 @@ class SchoolsBalance(C):
     revival_importance: float = 8.0
 
 
+class AdvisingStyle(C):
+    """12, D5.1: content/advising.yaml."""
+
+    name: str
+    description: str = ""
+    affinity: float = 1.0
+    training: float = 1.0
+    inspiration: float = 0.0
+    money: float = 0.0
+    recommendation: float = 1.0
+    labor_share: float = 0.0
+    labor_efficiency: float = 0.0
+    affinity_per_term: float = 0.0
+    likes: list[str] = []
+    dislikes: list[str] = []
+
+
+class DyadSettings(C):
+    chance_per_term: float = 0.1
+    cooldown_terms: int = 5
+    max_per_term: int = 1
+    method_gap: float = 5.0
+    outgrown_insight: float = 3.0
+
+
+class BondSettings(C):
+    chance_per_term: float = 0.15
+    cooldown_terms: int = 6
+    min_friendship: float = 35.0
+    max_friendship: float = -35.0
+
+
+class ContactSettings(C):
+    repeat_factor: float = 0.6
+    hold_terms: int = 3
+    hold_decay: float = 0.3
+
+
+class CollectionSettings(C):
+    """12, D6.2: natural history collections (fields.yaml)."""
+
+    kind: str = "collection"  # the equipment kind
+    disciplines: list[str] = ["natural_history"]
+    care_per_naturalist: float = 0.15  # a year, per natural historian with a post at the university
+    per_find: float = 0.3  # what an expedition's find ships home
+    per_windfall: float = 0.5
+    gift_chance: float = 0.02  # a year, per university with naturalists
+    fire_chance: float = 0.004  # a year, per university with a collection: half of it is lost
+    neglect: float = 0.25  # a year, with no naturalist to care for it
+    sigma_per_level: float = 0.08  # re-examining the specimen: reading noise / (1 + this x level)
+
+
+class ReceptionSettings(C):
+    """12, D6.3: philosophical systems and their reception cycles."""
+
+    disciplines: list[str] = ["philosophy"]
+    start: float = 0.4
+    rate: float = 0.25  # a year, toward the target
+    noise: float = 0.04
+    w_fit: float = 0.35  # the currents
+    w_chairs: float = 0.4  # chair control
+    w_disciples: float = 0.25
+    chair_scale: float = 4.0  # a quarter of the chairs counts as full control
+    ministry_favor: float = 0.1
+    coherence_base: float = 0.1  # the weight of hidden coherence at first ...
+    coherence_years: float = 60.0  # ... growing a year by 1/this ...
+    coherence_max: float = 0.7  # ... up to this
+    prestige: float = 0.6  # a year: x (reception - neutral) x importance x credit
+    neutral: float = 0.4
+
+
+class CommissionDef(C):
+    id: str
+    name: str
+    years: tuple[int, int]
+    polities: list[str] | None = None  # None: any
+    disciplines: list[str] = ["political_economy"]
+    seats: int = 2  # at most this many sitting at once
+    money: float = 1000.0  # marks a year
+    prestige: float = 3.0  # a year
+    term_years: int = 4
+    currents: dict[str, float] = Field(default_factory=dict)  # a seat is a public stand (current -> -1..+1)
+
+
+class CommissionSettings(C):
+    """12, D6.4: ministerial commissions and advisory posts for political economists."""
+
+    offer_chance: float = 0.15  # a year, per open seat, to the most eminent eligible
+    min_prestige: float = 25.0
+    share: float = 0.2  # of research months, taken off the top
+    npc_accept: float = 0.7
+    commissions: list[CommissionDef] = []
+
+
+class TechnicalSettings(C):
+    """12, D6.5: the Technische Hochschulen and their status gap."""
+
+    doctorates_from: int = 1899  # no doctoral students before this year
+    call_factor: float = 0.7  # a TH professor in a call to a university, before then
+    prestige_factor: float = 0.85  # what a TH professor's publications bring, before then
+
+
+class FieldsDef(C):
+    collections: CollectionSettings = CollectionSettings()
+    reception: ReceptionSettings = ReceptionSettings()
+    commissions: CommissionSettings = CommissionSettings()
+    technical: TechnicalSettings = TechnicalSettings()
+    contest: dict[str, float] = Field(default_factory=dict)  # discipline -> scrutiny multiplier (policy-relevant work)
+
+
+class AdvisingDef(C):
+    styles: dict[str, AdvisingStyle] = {"balanced": AdvisingStyle(name="Balanced")}
+    dyad: DyadSettings = DyadSettings()
+    bond: BondSettings = BondSettings()
+    contact: ContactSettings = ContactSettings()
+
+
 class Balance(C):
     stats: StatGenBalance
     schools: SchoolsBalance = SchoolsBalance()
@@ -604,7 +722,7 @@ class Discipline(C):
     emerges: Emergence | None = None  # None: present from the start
 
 
-FINDING_TYPES = ("result", "method", "instrument", "corpus")
+FINDING_TYPES = ("result", "method", "instrument", "corpus", "system")  # system: D6.3
 
 
 FIELDWORK_KINDS = ("archive", "dig", "expedition", "observation")
@@ -710,6 +828,7 @@ class InteractionDef(C):
     pool: Literal["correspond", "cultivate", "advise", "administration"]
     cost: float
     cost_same_university: float | None = None
+    tier: Literal["touch", "engage", "invest"] | None = None  # D5.2; None: from the cost
     vacation_only: bool = False  # away from your own university, only in the vacation term
     gate: dict[str, Any] = Field(default_factory=dict)
     follow_up: dict[str, Any] | None = None  # {event: id, chance: p}
@@ -717,6 +836,10 @@ class InteractionDef(C):
 
     def n(self, key: str, default: float = 0.0) -> Any:
         return self.numbers.get(key, default)
+
+    @property
+    def tier_name(self) -> str:
+        return self.tier or ("touch" if self.cost <= 0.15 else "engage" if self.cost < 1.0 else "invest")
 
 
 class CareerDef(C):
@@ -1080,6 +1203,7 @@ class UniversityDef(C):
     catchment_origin: dict[str, float]
     catchment_background: dict[str, float] = Field(default_factory=dict)  # multipliers
     founded: int | None = None  # M10: a university founded during the game (Bonn 1818, Strasbourg 1872)
+    kind: Literal["university", "technische_hochschule"] = "university"  # D6.5
     later_names: dict[int, str] = Field(default_factory=dict)  # year -> new name (Landshut becomes Munich, 1826)
 
     def name_in(self, year: int) -> str:
@@ -1166,6 +1290,7 @@ EFFECT_TYPES = frozenset({
     "fieldwork_progress", "end_fieldwork", "fieldwork_find",
     "heat", "public",  # D1: warm a current; move public reputation with factions
     "fodder", "patron",  # D2: questions from an encounter; a patron takes notice
+    "chain",  # D5: the next step of an event chain
 })
 
 
@@ -1311,6 +1436,9 @@ class FieldKind(C):
     student_training: float = 0.0  # Erudition a term for students who go along
     local_collaborator_chance: float = 0.0  # at setting out, where the place has local scholars
     event_chance: float = 0.3  # a term: something happens on the way (an event from events.yaml, hook fieldwork)
+    windfall_chance: float = 0.0  # D5.4: a term, a stroke of luck: progress, prestige, perhaps Inspiration
+    windfall_share: float = 0.0  # of the difficulty
+    windfall_prestige: float = 0.0
 
 
 class FieldworkDef(C):
@@ -1320,6 +1448,7 @@ class FieldworkDef(C):
     leave_respectability: float = 1.5
     correspond_factor: float = 0.5  # letters from the field count for less
     perks: dict[str, dict[str, float]] = {}  # background -> {risk: x, progress: y} (officers, craftsmen)
+    trait_perks: dict[str, dict[str, float]] = {}  # D5.4: trait -> {risk, illness, find, windfall: x}
     npc_willingness: float = 0.5  # weight an NPC gives a problem it must travel for
 
 
@@ -1352,6 +1481,8 @@ class Content(C):
     circles: dict[str, CircleDef] = {}
     culture: CultureSettings = CultureSettings()
     doubt: DoubtDef | None = None  # 12, D3
+    advising: AdvisingDef = AdvisingDef()  # 12, D5
+    fields: FieldsDef = FieldsDef()  # 12, D6
     currents: dict[str, CurrentDef] = {}  # D1
     factions: dict[str, FactionDef] = {}
     current_settings: CurrentSettings = CurrentSettings()
@@ -1411,9 +1542,14 @@ class Content(C):
                                       if p not in self.programs)
                     if e.get("type") == "patron" and e.get("figure") not in self.figures:
                         errors.append(f"event {ev.id}: unknown patron {e.get('figure')}")
+                    if e.get("type") == "chain":
+                        nxt = self.events.get(e.get("event", ""))
+                        if nxt is None or nxt.trigger.hook != "chain":
+                            errors.append(f"event {ev.id}: chain to {e.get('event')}, which is no chain event")
                     walk(e.get("then", []))
                     walk(e.get("else", []))
 
+            walk(ev.effects)
             for o in ev.options:
                 walk(o.effects)
         return errors
@@ -1515,6 +1651,7 @@ class Content(C):
                 if pl.local_religion is not None and pl.local_religion not in self.religions:
                     errors.append(f"fieldwork place {pl.id}: unknown local_religion {pl.local_religion}")
             errors += [f"fieldwork perks: unknown background {b}" for b in self.fieldwork.perks if b not in self.backgrounds]
+            errors += [f"fieldwork trait_perks: unknown trait {t}" for t in self.fieldwork.trait_perks if t not in self.traits]
         ids = [b.id for b in self.scenario.bookmarks]
         if len(ids) != len(set(ids)):
             errors.append("scenario: bookmark ids must be unique")
@@ -1703,6 +1840,8 @@ def load_raw_content(content_dir: Path = DEFAULT_CONTENT_DIR) -> dict[str, Any]:
         **_currents(d),
         **_culture(d),
         **({"doubt": _read_yaml(d / "doubt.yaml")} if (d / "doubt.yaml").exists() else {}),
+        **({"advising": _read_yaml(d / "advising.yaml")} if (d / "advising.yaml").exists() else {}),
+        **({"fields": _read_yaml(d / "fields.yaml")} if (d / "fields.yaml").exists() else {}),
     }
 
 
@@ -1735,7 +1874,7 @@ def _careers(raw: dict[str, Any]) -> dict[str, Any]:
             "occupations": raw.get("occupations", [])}
 
 
-_INTERACTION_FIELDS = {"id", "name", "description", "pool", "cost", "cost_same_university", "vacation_only", "gate",
+_INTERACTION_FIELDS = {"id", "name", "description", "pool", "cost", "cost_same_university", "tier", "vacation_only", "gate",
                        "follow_up"}
 
 

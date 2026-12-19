@@ -22,7 +22,8 @@ def test_new_chairs_are_founded_and_capped(content):
     from doktorvater.engine.systems.disciplines import active
     for u in state.universities.values():
         for d in active(state, eager):  # (fields that haven't emerged get no chairs)
-            assert sum(ch.discipline_id == d for ch in u.chairs) == cap
+            if u.prestige_by_discipline.get(d, 0.0) > 0:  # (nor where the university has no standing in them: D6)
+                assert sum(ch.discipline_id == d for ch in u.chairs) == cap
     assert any(e.kind == "institution" for e in state.log)
 
 

@@ -100,3 +100,53 @@
     chronicle: >-
       Psychology becomes a laboratory science: the mind measured by thresholds and reaction times. Philosophers
       and physiologists both claim it, and neither faculty quite wants its chairs.
+
+# D6 (12): the rest of the intellectual world. Each has a mechanic of its own (12, rule 7):
+#   natural_history     collections (equipment kind `collection`, systems/collections.py): grown by expeditions,
+#                       months and gifts, lost to fire and neglect; re-examining the type specimen
+#   philosophy          systems and reception cycles (systems/reception.py): a system's standing rises and falls
+#                       with the currents, its school's chairs, its disciples and, in the long run, its coherence
+#   political_economy   policy influence (careers.yaml commissions): seats on ministerial commissions; its
+#                       findings are policy-relevant and so contested (doubt.yaml contest)
+#   engineering         the status gap (world.yaml technische_hochschule): money and apparatus, no doctorates
+#                       until 1899, a lower standing in calls; contracts with industry (patents)
+# No medicine: physiology emerges from physics and chemistry here (M11), so it needs no medical parent.
+
+- id: natural_history
+  name: Natural History
+  stat_weights: {insight: 0.3, erudition: 0.4, rigor: 0.3}
+  experimental: true   # collectors take students along as hands
+  adjacency:
+    chemistry: [[1810, 0.2], [1914, 0.15]]
+    physiology: [[1840, 0.4], [1914, 0.35]]
+    physics: [[1810, 0.15], [1870, 0.1]]
+    history: [[1810, 0.05]]
+
+- id: philosophy
+  name: Philosophy
+  stat_weights: {insight: 0.55, erudition: 0.3, rigor: 0.15}
+  experimental: false
+  adjacency:
+    philology: [[1810, 0.4], [1914, 0.2]]
+    history: [[1810, 0.35], [1914, 0.2]]
+    mathematics: [[1810, 0.2], [1880, 0.25], [1914, 0.2]]   # logic and foundations
+    psychology: [[1875, 0.6], [1914, 0.4]]                    # psychology leaves philosophy slowly
+    political_economy: [[1810, 0.3], [1880, 0.15]]
+    natural_history: [[1810, 0.2], [1860, 0.1]]               # Naturphilosophie, then the materialists
+
+- id: political_economy
+  name: Political Economy
+  stat_weights: {insight: 0.35, erudition: 0.4, rigor: 0.25}
+  experimental: false
+  adjacency:
+    history: [[1810, 0.4], [1870, 0.5], [1914, 0.35]]          # the Historical School
+    mathematics: [[1810, 0.05], [1870, 0.15], [1914, 0.2]]     # statistics, then the marginalists
+
+- id: engineering
+  name: Engineering
+  stat_weights: {insight: 0.3, erudition: 0.15, rigor: 0.55}
+  experimental: true
+  adjacency:
+    mathematics: [[1825, 0.4], [1870, 0.3], [1900, 0.4]]       # the applied-math alliance at Göttingen
+    physics: [[1825, 0.45], [1880, 0.5], [1914, 0.45]]
+    chemistry: [[1825, 0.25], [1880, 0.3]]

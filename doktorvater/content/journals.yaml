@@ -67,3 +67,52 @@ journals:
     disciplines: [chemistry, physics]
     founded: 1887
     reputation: 45
+
+  # D6
+  - id: flora
+    name: Flora oder Botanische Zeitung
+    disciplines: [natural_history]
+    founded: 1818
+    reputation: 45
+
+  - id: archiv_naturgeschichte
+    name: Archiv für Naturgeschichte
+    disciplines: [natural_history]
+    founded: 1835
+    reputation: 50
+
+  - id: zeitschrift_philosophie
+    name: Zeitschrift für Philosophie und spekulative Theologie
+    disciplines: [philosophy]
+    founded: 1837
+    reputation: 45
+
+  - id: vierteljahrsschrift_philosophie
+    name: Vierteljahrsschrift für wissenschaftliche Philosophie
+    disciplines: [philosophy, psychology]
+    founded: 1877
+    reputation: 50
+
+  - id: zeitschrift_staatswissenschaft
+    name: Zeitschrift für die gesamte Staatswissenschaft
+    disciplines: [political_economy]
+    founded: 1844
+    reputation: 45
+
+  - id: jahrbuecher_nationaloekonomie
+    name: Jahrbücher für Nationalökonomie und Statistik
+    disciplines: [political_economy]
+    founded: 1863
+    reputation: 50
+
+  - id: zeitschrift_vdi
+    name: Zeitschrift des Vereines Deutscher Ingenieure
+    disciplines: [engineering]
+    founded: 1857
+    reputation: 45
+
+  - id: elektrotechnische_zeitschrift
+    name: Elektrotechnische Zeitschrift
+    disciplines: [engineering, physics]
+    founded: 1880
+    reputation: 40

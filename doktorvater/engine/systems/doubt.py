@@ -34,6 +34,9 @@ INTENSITIES = ("query", "correction", "full")
 WORKING = (Position.PRIVATDOZENT, Position.EXTRAORDINARIUS, Position.ORDINARIUS)
 BANDS = ((1.0, "strongly supports"), (0.35, "leans toward supporting"), (-0.35, "is inconclusive"),
          (-1.0, "leans against"), (-99.0, "strongly against"))
+_SENTENCE = {"strongly supports": "strongly supports the result", "leans toward supporting": "leans toward supporting the result",
+             "is inconclusive": "is inconclusive about the result", "leans against": "leans against the result",
+             "strongly against": "is strongly against the result"}
 
 
 def settings(content: Content) -> DoubtSettings:
@@ -122,6 +125,9 @@ def scrutiny(state: GameState, content: Content, c: Character, f: Finding) -> fl
         out *= s.scrutiny_school
     if _opposed_paradigm(state, content, c, f):
         out *= s.scrutiny_paradigm
+    p = state.problems.get(f.problem_id)
+    if p is not None and content.fields.contest:  # D6.4: policy-relevant work is read harder
+        out *= content.fields.contest.get(p.discipline_id, 1.0)
     return out
 
 
@@ -279,7 +285,9 @@ def reading_sigma(state: GameState, content: Content, c: Character, f: Finding) 
     sigma *= 1.0 + s.difficulty_sigma * max(0.0, math.log(max(1.0, p.difficulty) / 100.0))
     if equipment.lacking(state, c, p):
         sigma *= 1.4
-    return sigma
+    from .collections import sigma_factor
+
+    return sigma * sigma_factor(state, content, c, p.discipline_id)  # D6.2: the specimens at hand
 
 
 def bias(state: GameState, content: Content, c: Character, f: Finding) -> float:
@@ -410,7 +418,7 @@ def _open_reading(state: GameState, content: Content, c: Character, f: Finding, 
                        "may agree with you and be wrong, or not, and be wrong; the truth comes out later."}[i]
         opts.append(DecisionOption(id=f"attack_{i}", label=label, enabled=gate is None, locked_reason=gate, tip=tip))
     text = (f"Your replication of {_names(state, f)}’s “{p.name}” is done{' again' if d.reading_n > 1 else ''}. "
-            f"Your reading {shown} the result ({note}).")
+            f"Your reading {_SENTENCE.get(shown, shown + ' the result')} ({note}).")
     if f.core:
         text += " It is one of the results its program stands on."
     if f.built_on:
@@ -929,7 +937,7 @@ def npc_replications(state: GameState, content: Content) -> None:
 # --- latent doubt and cascades (D3.8) -----------------------------------------------------------------------------------
 
 
-def release(state: GameState, content: Content, program_id: str, why: str) -> int:
+def release(state: GameState, content: Content, program_id: str, why: str, spare: set[str] | None = None) -> int:
     """A trigger: doubts held back about a program's findings come out in a wave."""
     s = settings(content)
     rng = state.rng
@@ -941,7 +949,8 @@ def release(state: GameState, content: Content, program_id: str, why: str) -> in
     held = sorted((d for d in state.doubts.values()
                    if d.acted in (None, "sit") and d.strength >= s.cascade_min
                    and d.finding_id in state.findings and state.findings[d.finding_id].program_id == program_id
-                   and not state.findings[d.finding_id].refuted and d.character_id != state.player_character_id),
+                   and not state.findings[d.finding_id].refuted and d.character_id != state.player_character_id
+                   and d.finding_id not in (spare or ())),
                   key=lambda d: (-d.strength, d.finding_id, d.character_id))
     n = 0
     for d in held:
@@ -968,12 +977,17 @@ def release(state: GameState, content: Content, program_id: str, why: str) -> in
     return n
 
 
-def reinterpret(state: GameState, content: Content, program_ids: list[str]) -> None:
-    """A paradigm falls: its programs' findings are suddenly suspect to many readers at once, then the wave."""
+def reinterpret(state: GameState, content: Content, program_ids: list[str], spare: set[str] | None = None) -> None:
+    """A paradigm falls: its programs' findings are suddenly suspect to many readers at once, then the wave.
+
+    ``spare``: findings that are not suspect for it (the hinge that brought the new paradigm in sits in an old program).
+    """
     s = settings(content)
     rng = state.rng
+    spare = spare or set()
     for pid in sorted(program_ids):
-        fs = sorted((f for f in state.findings.values() if f.program_id == pid and f.published and not f.refuted),
+        fs = sorted((f for f in state.findings.values() if f.program_id == pid and f.published and not f.refuted
+                     and f.id not in spare),
                     key=lambda f: (-f.importance_estimate, f.id))[:10]
         if not fs:
             continue
@@ -984,7 +998,7 @@ def reinterpret(state: GameState, content: Content, program_ids: list[str]) -> N
             if not is_author(f, c):
                 add_doubt(state, content, c, f, rng.uniform(0.5, 1.0) if not f.sound_true else rng.uniform(0.3, 0.6),
                           "reinterpretation")
-        release(state, content, pid, "the fall of its paradigm")
+        release(state, content, pid, "the fall of its paradigm", spare=spare)
 
 
 def _heads(state: GameState) -> dict[str, str]:

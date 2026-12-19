@@ -12,7 +12,7 @@ import re
 from doktorvater.engine.commands import (
     DeclareStance,
     AssignStudentProblem, BuyEquipment, ChooseProblem, Command, InviteCollaborator, PetitionInstitute, PublishFinding,
-    Retire, SetAdvisingWeight, SetCircle, StartFieldwork, StartReplication,
+    QueueInteraction, Retire, SetAdvisingStyle, SetAdvisingWeight, SetCircle, StartFieldwork, StartReplication,
 )
 from doktorvater.engine.model import ActionType, Decision
 from doktorvater.engine.systems.collaboration import COLLAB_INVITE, CREDIT_SPLIT
@@ -263,6 +263,40 @@ class Policy:
         out.extend(self.paradigms(view))
         out.extend(self.fieldwork(view))
         out.extend(self.circle(view))
+        out.extend(self.socialize(view))
+        return out
+
+    keep_in_touch = 0  # D5.2: letters (touches) a term to friends not written to lately
+    visit_every = 0  # D5.2: terms between visits (an invest) to the closest friend; 0: never
+    ask_students = False  # D5.2: once a year, ask each student what they want (a touch)
+    host_evenings = False  # D5.2: once a year, a seminar evening for the friendliest colleague at home (an engage)
+    advising_style = "balanced"  # D5.1
+
+    def socialize(self, view: PlayerView) -> list[Command]:  # type: ignore[valid-type]
+        """Keep friendships from fading with cheap letters; now and then a visit; a word with each student."""
+        out: list = []
+        if view.player.advising_style != self.advising_style:
+            out.append(SetAdvisingStyle(style_id=self.advising_style))
+        if not (self.keep_in_touch or self.visit_every or self.ask_students) or view.game_over:
+            return out
+        now = view.date.index
+        last = self.__dict__.setdefault("_touched", {})
+        if now < self.__dict__.get("_touched_at", -1):  # a new game with the same policy object
+            last.clear()
+        self.__dict__["_touched_at"] = now
+        friends = sorted(((fr, cid) for cid, fr in view.friendships.items() if fr >= 30), reverse=True)
+        due = [cid for _, cid in friends if now - last.get(cid, -99) >= 3]
+        for cid in due[: self.keep_in_touch]:
+            out.append(QueueInteraction(interaction_id="write_to", target_id=cid))
+            last[cid] = now
+        if self.visit_every and friends and now % self.visit_every == 1:  # queued in the summer, paid in the vacation
+            out.append(QueueInteraction(interaction_id="visit", target_id=friends[0][1]))
+        if self.host_evenings and view.date.term == 0 and view.player.university_id:  # an engage, once a year
+            here = [(fr, cid) for fr, cid in friends if cid in view.colleague_ids]
+            if here:
+                out.append(QueueInteraction(interaction_id="host_evening", target_id=here[0][1]))
+        if self.ask_students and view.date.term == 0:
+            out.extend(QueueInteraction(interaction_id="ask_wants", target_id=s.id) for s in view.students[:4])
         return out
 
     circles: tuple[str, ...] = ()  # D2: preferred circles, in order (empty: none in particular)
@@ -454,6 +488,10 @@ class CareerArc(Policy):
     on_attacked = "patch"
     on_letter = "patch"
     on_cadet = "reconcile"
+    keep_in_touch = 2
+    visit_every = 6
+    ask_students = True
+    host_evenings = True
 
     def target_allocation(self, view: PlayerView) -> dict[ActionType, float]:
         t = (view.player.age - self.shift_from) / (self.shift_to - self.shift_from)

@@ -391,6 +391,7 @@ def test_no_letter_when_already_asked_to_lobby(quiet):
     state = new_game(quiet, 1)
     c = _candidate_elsewhere(state, quiet)
     c.months_advised_by_player = 2.0
+    c.prestige = 60.0  # well in the running
     _vacate(state, quiet, "heidelberg", "mathematics")
     prompts = _open(state, quiet)
     assert len(prompts) == 1  # asked to lobby for them...

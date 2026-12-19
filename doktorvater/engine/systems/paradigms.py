@@ -388,7 +388,7 @@ def adopt(state: GameState, content: Content, pd: ParadigmDef) -> None:
     if content.doubt is not None:  # D3.8: the old findings are suddenly suspect, and the doubts come out
         from .doubt import reinterpret
 
-        reinterpret(state, content, sorted(old_progs))
+        reinterpret(state, content, sorted(old_progs), spare={ps.hinge_finding_id} if ps.hinge_finding_id else None)
     from .schools import paradigm_split
 
     paradigm_split(state, content, pd.id)  # D4.2: schools divide by who converted

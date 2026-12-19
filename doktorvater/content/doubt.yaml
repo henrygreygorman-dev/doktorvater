@@ -14,6 +14,10 @@ flaws:
   psychology: {calculation: 0.15, literature: 0.15, conceptual: 0.35, artifact: 0.32, fabrication: 0.03}
   philology: {calculation: 0.05, literature: 0.45, conceptual: 0.2, artifact: 0.28, fabrication: 0.02}
   history: {calculation: 0.05, literature: 0.4, conceptual: 0.25, artifact: 0.27, fabrication: 0.03}
+  natural_history: {calculation: 0.05, literature: 0.2, conceptual: 0.3, artifact: 0.42, fabrication: 0.03}
+  philosophy: {calculation: 0.05, literature: 0.25, conceptual: 0.7}
+  political_economy: {calculation: 0.3, literature: 0.25, conceptual: 0.4, fabrication: 0.05}
+  engineering: {calculation: 0.45, conceptual: 0.15, artifact: 0.38, fabrication: 0.02}
 
 sensitivity:
   calculation: {rigor: 1.0}
@@ -32,6 +36,10 @@ verbs:
   psychology: {verb: repeat the experiment, sigma: 1.0}
   philology: {verb: collate the manuscripts, sigma: 0.65}
   history: {verb: re-read the sources, sigma: 0.8}
+  natural_history: {verb: re-examine the type specimen, sigma: 0.8}
+  philosophy: {verb: write a critique, sigma: 1.2}
+  political_economy: {verb: re-work the figures, sigma: 0.95}
+  engineering: {verb: rebuild the machine, sigma: 0.6}
 
 settings:
   # noticing (D3.2)

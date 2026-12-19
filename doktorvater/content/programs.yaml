@@ -628,3 +628,509 @@
     - {id: pe_folk_psychology, name: Language and myth as the mind of a people, difficulty: 8, importance: 6, earliest_year: 1900}
     - {id: pe_figure_ground, name: Figure and ground, difficulty: 6, importance: 6, requires: [pe_form_qualities], earliest_year: 1910}
     - {id: pe_apparent_movement, name: Apparent movement, difficulty: 7, importance: 8, requires: [pe_form_qualities], earliest_year: 1912}
+
+# --- D6 (12): natural history ---------------------------------------------------
+# Problems with min_equipment {collection: N} need specimens at the researcher's university (collections.py).
+
+- id: plant_geography
+  name: Plant Geography and the Physical World
+  currents: [romanticism, national]
+  discipline_ids: [natural_history]
+  paradigm_id: natural_theology
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the flora of a mountain valley, the tree line in the Alps, a heath's plants, mosses of the Harz,
+                 the vegetation of a salt marsh, a barometric levelling, the snow line, the plants of a volcanic island]
+  problems:
+    - {id: pg_isotherms, name: Lines of equal mean temperature, difficulty: 6, importance: 7, type: method, earliest_year: 1817}
+    - {id: pg_altitude, name: Zones of vegetation with altitude, difficulty: 6, importance: 6, fieldwork: {kind: expedition, terms: 2, place: alps, cost: 400}}
+    - {id: pg_flora_germany, name: A flora of Germany, difficulty: 9, importance: 5, type: corpus, min_equipment: {collection: 2}}
+    - {id: pg_magnetic_union, name: A network of magnetic observatories, difficulty: 7, importance: 6, type: corpus, earliest_year: 1834}
+    - {id: pg_tropics, name: The vegetation of the tropics described, difficulty: 8, importance: 7, type: corpus, requires: [pg_altitude], fieldwork: {kind: expedition, terms: 6, place: tropics, cost: 2500}}
+    - {id: pg_kosmos, name: A physical description of the world, difficulty: 11, importance: 9, requires: [pg_isotherms, pg_tropics], earliest_year: 1845}
+    - {id: pg_floristic_realms, name: The floristic realms of the Earth, difficulty: 8, importance: 6, requires: [pg_tropics], earliest_year: 1850, min_equipment: {collection: 3}}
+    - {id: pg_island_species, name: The peculiar species of oceanic islands, difficulty: 7, importance: 7, requires: [pg_altitude], earliest_year: 1835, is_anomaly: true, fieldwork: {kind: expedition, terms: 5, place: southern_ocean, cost: 2000}}
+    - {id: pg_ecology, name: Plant communities and their conditions, difficulty: 7, importance: 6, requires: [pg_floristic_realms], earliest_year: 1880}
+    - {id: pg_desert, name: The plants of the deserts and their water, difficulty: 6, importance: 5, requires: [pg_floristic_realms], earliest_year: 1870}
+
+- id: comparative_anatomy
+  name: Comparative Anatomy and Embryology
+  currents: [science_faith, romanticism]
+  discipline_ids: [natural_history, physiology]
+  paradigm_id: natural_theology
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the skull of a lizard, the gill arches of a shark, a bird's wing bones, the teeth of a marsupial,
+                 the brain of a fish, the chick embryo on the third day, the larva of a sea squirt, the limb of a mole]
+  problems:
+    - {id: ca_correlation, name: The correlation of parts, difficulty: 6, importance: 7, type: method}
+    - {id: ca_vertebral_skull, name: The skull as modified vertebrae, difficulty: 6, importance: 5, earliest_year: 1810}
+    - {id: ca_homology, name: Homology and analogy distinguished, difficulty: 7, importance: 7, requires: [ca_correlation]}
+    - {id: ca_germ_layers, name: The germ layers of the embryo, difficulty: 8, importance: 8, earliest_year: 1817, min_equipment: {collection: 1}}
+    - {id: ca_mammal_egg, name: The egg of the mammals, difficulty: 8, importance: 8, requires: [ca_germ_layers], earliest_year: 1827}
+    - {id: ca_embryo_laws, name: Laws of embryonic development, difficulty: 8, importance: 7, requires: [ca_mammal_egg], earliest_year: 1828}
+    - {id: ca_recapitulation, name: The embryo repeats its ancestry, difficulty: 7, importance: 6, requires: [ca_embryo_laws, dh_origin], earliest_year: 1866}
+    - {id: ca_rudiments, name: The purpose of rudimentary organs, difficulty: 7, importance: 6, requires: [ca_homology], earliest_year: 1820, is_anomaly: true}
+    - {id: ca_invertebrate_plan, name: The plan of the invertebrates, difficulty: 8, importance: 6, requires: [ca_homology], earliest_year: 1845, min_equipment: {collection: 3}}
+    - {id: ca_skull_primates, name: The skull of the apes and of man compared, difficulty: 7, importance: 7, requires: [ca_homology], earliest_year: 1855, min_equipment: {collection: 2}}
+
+- id: systematics
+  name: Systematics and Morphology
+  currents: [romanticism, science_faith]
+  discipline_ids: [natural_history]
+  paradigm_id: natural_theology
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}, {n_findings: 250, reward: 100}]
+  minor_topics: [a new species of beetle, the genera of the grasses, a family of orchids, the snails of a lake,
+                 the type specimen of a fern, the spiders of Silesia, a revision of the willows, the birds of a collection]
+  problems:
+    - {id: sy_natural_system, name: A natural system of the plants, difficulty: 8, importance: 7, type: corpus, min_equipment: {collection: 2}}
+    - {id: sy_metamorphosis, name: The metamorphosis of the plant from the leaf, difficulty: 6, importance: 6}
+    - {id: sy_archetype, name: The archetype of the vertebrates, difficulty: 7, importance: 6, requires: [sy_metamorphosis]}
+    - {id: sy_typology, name: A typology of the animal kingdom from first principles, difficulty: 7, importance: 5, requires: [sy_archetype]}
+    - {id: sy_nomenclature, name: Rules for naming and their priority, difficulty: 5, importance: 5, type: method, earliest_year: 1842}
+    - {id: sy_monograph_beetles, name: A monograph of the beetles, difficulty: 9, importance: 5, type: corpus, requires: [sy_nomenclature], min_equipment: {collection: 4}}
+    - {id: sy_protists, name: The single-celled organisms as a kingdom, difficulty: 7, importance: 6, requires: [cd_cell_theory], earliest_year: 1860}
+    - {id: dh_origin, name: The origin of species by natural selection, difficulty: 10, importance: 10, requires: [sy_archetype, ca_homology], earliest_year: 1859}
+    - {id: sy_phylogeny, name: Trees of descent for the animal kingdom, difficulty: 9, importance: 8, requires: [dh_origin, sy_archetype], earliest_year: 1866}
+    - {id: sy_fossil_plants, name: The fossil plants in the natural system, difficulty: 7, importance: 5, requires: [sy_natural_system], earliest_year: 1828, min_equipment: {collection: 3}}
+
+- id: geology
+  name: Geology and Palaeontology
+  currents: [science_faith, national]
+  discipline_ids: [natural_history]
+  paradigm_id: catastrophism
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the basalt of a hill, an ammonite zone, the strata of a quarry, a coal seam, a fossil fern,
+                 erratic boulders in the plain, a cave's bones, a mineral spring]
+  problems:
+    - {id: ge_basalt, name: Basalt is volcanic, difficulty: 6, importance: 6, fieldwork: {kind: dig, terms: 1, place: eifel, cost: 200}}
+    - {id: ge_strata, name: Strata dated by their fossils, difficulty: 7, importance: 8, type: method, min_equipment: {collection: 2}}
+    - {id: ge_jurassic, name: The zones of the Jurassic, difficulty: 8, importance: 6, type: corpus, requires: [ge_strata], earliest_year: 1840, fieldwork: {kind: dig, terms: 2, place: swabian_alb, cost: 400}}
+    - {id: ge_extinction, name: The extinct animals of the former world, difficulty: 7, importance: 7, requires: [ge_strata], min_equipment: {collection: 2}}
+    - {id: ge_revolutions, name: Successive revolutions of the globe, difficulty: 7, importance: 6, requires: [ge_extinction], is_anomaly: true}
+    - {id: ge_uniformity, name: Present causes explain the former changes of the Earth, difficulty: 8, importance: 9, requires: [ge_strata], earliest_year: 1830}
+    - {id: ge_ice_age, name: A great age of ice, difficulty: 8, importance: 8, requires: [ge_strata], earliest_year: 1837, fieldwork: {kind: expedition, terms: 2, place: alps, cost: 500}}
+    - {id: ge_archaeopteryx, name: A feathered reptile in the Solnhofen slate, difficulty: 7, importance: 8, requires: [ge_jurassic], earliest_year: 1861, min_equipment: {collection: 3}}
+    - {id: ge_mountain_building, name: How mountains are folded, difficulty: 9, importance: 7, requires: [ge_strata], earliest_year: 1875}
+    - {id: ge_geological_map, name: A geological map of Germany, difficulty: 10, importance: 6, type: corpus, requires: [ge_strata], earliest_year: 1821}
+
+- id: cell_development
+  name: Cell and Development
+  currents: [science_faith]
+  discipline_ids: [natural_history, physiology]
+  paradigm_id: natural_theology
+  minor_from: 1830
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
+  minor_topics: [the nucleus of a plant cell, cells of the cartilage, a cell wall, the division of an alga,
+                 the cells of a frog's egg, the sap of a stem, protoplasm in a hair, a yeast]
+  problems:
+    - {id: cd_plant_cells, name: Plants are built of cells, difficulty: 7, importance: 7, earliest_year: 1830}
+    - {id: cd_cell_theory, name: All living things are built of cells, difficulty: 8, importance: 9, requires: [cd_plant_cells], earliest_year: 1838}
+    - {id: cd_omnis_cellula, name: Every cell from a cell, difficulty: 8, importance: 8, requires: [cd_cell_theory], earliest_year: 1852}
+    - {id: cd_protoplasm, name: Protoplasm as the substance of life, difficulty: 7, importance: 6, requires: [cd_cell_theory], earliest_year: 1846}
+    - {id: cd_fertilisation, name: Fertilisation as the union of two nuclei, difficulty: 8, importance: 8, requires: [cd_omnis_cellula], earliest_year: 1875}
+    - {id: cd_chromosomes, name: The threads of the nucleus in division, difficulty: 8, importance: 8, requires: [cd_fertilisation], earliest_year: 1879}
+    - {id: cd_microscope_method, name: Sectioning and staining for the microscope, difficulty: 6, importance: 6, type: method, earliest_year: 1835}
+    - {id: cd_cellular_pathology, name: Disease as a disorder of cells, difficulty: 8, importance: 8, requires: [cd_omnis_cellula], earliest_year: 1858}
+    - {id: cd_development_mechanics, name: The mechanics of development by experiment, difficulty: 8, importance: 7, requires: [cd_fertilisation], earliest_year: 1885}
+    - {id: cd_bacteria, name: Bacteria as a cause of disease, difficulty: 8, importance: 9, requires: [cd_microscope_method], earliest_year: 1876}
+
+- id: descent
+  name: Descent and Heredity
+  currents: [science_faith, emancipation]
+  discipline_ids: [natural_history]
+  paradigm_id: descent_with_modification
+  minor_from: 1859
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
+  minor_topics: [variation in a garden pea, a domestic breed, mimicry in butterflies, a rudimentary organ,
+                 the finches of an archipelago, an island's lizards, a hybrid primrose, the descent of the horse]
+  problems:
+    - {id: dh_selection_evidence, name: Natural selection observed, difficulty: 8, importance: 8, requires: [dh_origin], earliest_year: 1860}
+    - {id: dh_human_descent, name: The descent of man, difficulty: 8, importance: 9, requires: [dh_origin], earliest_year: 1863}
+    - {id: dh_peas, name: Laws of inheritance from crosses of peas, difficulty: 7, importance: 9, requires: [dh_origin], earliest_year: 1865}
+    - {id: dh_germ_plasm, name: The continuity of the germ plasm, difficulty: 8, importance: 8, requires: [dh_origin, cd_chromosomes], earliest_year: 1883}
+    - {id: dh_mimicry, name: Mimicry explained by selection, difficulty: 6, importance: 6, requires: [dh_selection_evidence], earliest_year: 1862, fieldwork: {kind: expedition, terms: 4, place: tropics, cost: 1800}}
+    - {id: dh_mutation, name: New species by sudden mutation, difficulty: 8, importance: 7, requires: [dh_peas], earliest_year: 1900}
+    - {id: dh_rediscovery, name: The laws of inheritance found again, difficulty: 7, importance: 8, requires: [dh_peas], earliest_year: 1900}
+    - {id: dh_biogenetic_law, name: Ontogeny recapitulates phylogeny, difficulty: 7, importance: 6, requires: [dh_human_descent], earliest_year: 1866}
+    - {id: dh_geographic_isolation, name: New species by geographic isolation, difficulty: 7, importance: 7, requires: [dh_selection_evidence], earliest_year: 1868}
+    - {id: dh_neanderthal, name: The Neanderthal skull and human antiquity, difficulty: 7, importance: 7, requires: [dh_human_descent], earliest_year: 1863}
+
+# --- D6 (12): philosophy -------------------------------------------------------
+# type: system marks a philosophical system: its standing rises and falls in reception cycles (reception.py).
+# Systems are named for what they argue, not for their historical authors: the game's philosophers are its own.
+
+- id: idealism
+  name: Systems of Idealism
+  currents: [romanticism, confession, national]
+  discipline_ids: [philosophy]
+  paradigm_id: idealism
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the concept of freedom, the I and the not-I, the philosophy of nature, a lecture on the state,
+                 the absolute in art, the dialectic of a category, the philosophy of religion, the world-soul]
+  problems:
+    - {id: id_science_knowledge, name: A science of knowledge from the self-positing I, difficulty: 8, importance: 7, type: system}
+    - {id: id_nature, name: Nature as visible spirit, difficulty: 7, importance: 6, type: system}
+    - {id: id_identity, name: The philosophy of identity, difficulty: 8, importance: 6, type: system, requires: [id_nature]}
+    - {id: id_phenomenology, name: The phenomenology of spirit, difficulty: 9, importance: 8, type: system, requires: [id_science_knowledge]}
+    - {id: id_logic, name: The science of logic as the self-movement of the concept, difficulty: 10, importance: 8, type: system, requires: [id_phenomenology]}
+    - {id: id_right, name: The philosophy of right and the state, difficulty: 8, importance: 8, type: system, requires: [id_logic], earliest_year: 1818}
+    - {id: id_history, name: The philosophy of world history, difficulty: 8, importance: 7, type: system, requires: [id_right], earliest_year: 1822}
+    - {id: id_natural_science, name: The system and the natural sciences reconciled, difficulty: 8, importance: 6, requires: [id_nature], earliest_year: 1835, is_anomaly: true}
+    - {id: id_revelation, name: The philosophy of mythology and revelation, difficulty: 9, importance: 6, type: system, requires: [id_identity], earliest_year: 1841}
+    - {id: id_aesthetics, name: Lectures on aesthetics, difficulty: 7, importance: 6, requires: [id_logic], earliest_year: 1820}
+
+- id: critical_psychology
+  name: Critical Philosophy and Psychology
+  currents: [bildung, romanticism]
+  discipline_ids: [philosophy, psychology]
+  paradigm_id: idealism
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
+  minor_topics: [the association of ideas, a theory of education, the apperception mass, attention, the will in children,
+                 a review of the Kantian categories, the soul's simplicity, local signs]
+  problems:
+    - {id: cp_mechanics_mind, name: A mechanics of ideas, difficulty: 7, importance: 6, type: system}
+    - {id: cp_pedagogy, name: A science of education, difficulty: 6, importance: 6, requires: [cp_mechanics_mind]}
+    - {id: cp_mathematical_psychology, name: Psychology as a mathematical science, difficulty: 8, importance: 6, requires: [cp_mechanics_mind], earliest_year: 1824}
+    - {id: cp_microcosm, name: "The microcosm: mind and mechanism reconciled", difficulty: 9, importance: 7, type: system, earliest_year: 1844}
+    - {id: cp_local_signs, name: Local signs and the perception of space, difficulty: 7, importance: 6, requires: [cp_mathematical_psychology], earliest_year: 1852}
+    - {id: nk_return, name: The critique as a method for the sciences, difficulty: 8, importance: 8, type: system, requires: [cp_microcosm], earliest_year: 1860}
+    - {id: cp_value, name: Validity and value as the ground of logic, difficulty: 8, importance: 6, type: system, requires: [cp_microcosm], earliest_year: 1874}
+    - {id: cp_threshold, name: The threshold of consciousness, difficulty: 6, importance: 6, requires: [cp_mechanics_mind]}
+    - {id: cp_medical_psychology, name: A medical psychology of the soul, difficulty: 7, importance: 5, requires: [cp_microcosm], earliest_year: 1852}
+    - {id: cp_folk_psychology, name: The psychology of peoples, difficulty: 7, importance: 5, requires: [cp_mechanics_mind], earliest_year: 1860}
+
+- id: pessimism
+  name: The World as Will
+  currents: [romanticism]
+  discipline_ids: [philosophy]
+  paradigm_id: idealism
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}]
+  minor_topics: [an essay on women, the metaphysics of music, aphorisms on wisdom, the fourfold root, the freedom of the will,
+                 a note on Indian thought, the suffering of animals, colour]
+  problems:
+    - {id: pe_fourfold_root, name: The fourfold root of sufficient reason, difficulty: 6, importance: 5, earliest_year: 1813}
+    - {id: pe_will, name: The world as will and representation, difficulty: 9, importance: 8, type: system, requires: [pe_fourfold_root], earliest_year: 1818}
+    - {id: pe_ethics, name: Compassion as the basis of morals, difficulty: 7, importance: 6, requires: [pe_will], earliest_year: 1840}
+    - {id: pe_unconscious, name: The philosophy of the unconscious, difficulty: 8, importance: 6, type: system, requires: [pe_will], earliest_year: 1869}
+    - {id: pe_revaluation, name: A revaluation of all values, difficulty: 9, importance: 8, type: system, requires: [pe_will], earliest_year: 1883}
+    - {id: pe_parerga, name: Essays for the general reader, difficulty: 5, importance: 5, requires: [pe_will], earliest_year: 1851}
+    - {id: pe_tragedy, name: The birth of tragedy from music, difficulty: 7, importance: 7, requires: [pe_will], earliest_year: 1872}
+    - {id: pe_will_to_power, name: Will as the essence of all life, difficulty: 8, importance: 6, requires: [pe_revaluation], earliest_year: 1886}
+    - {id: pe_music, name: A metaphysics of music, difficulty: 6, importance: 5, requires: [pe_will], earliest_year: 1819}
+    - {id: pe_buddhism, name: The wisdom of the East and the denial of the will, difficulty: 6, importance: 5, requires: [pe_will], earliest_year: 1820}
+
+- id: left_hegelian
+  name: Critique of Religion and the State
+  currents: [science_faith, liberal_conservative, social_question]
+  discipline_ids: [philosophy, history]
+  paradigm_id: idealism
+  minor_from: 1830
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}]
+  minor_topics: [a review in the Hallische Jahrbücher, the concept of alienation, immortality, the Christian state,
+                 a critique of a critique, the essence of faith, the philosophy of the deed, the Jewish question]
+  problems:
+    - {id: lh_life_jesus, name: The life of Jesus critically examined, difficulty: 8, importance: 8, requires: [id_phenomenology], earliest_year: 1835}
+    - {id: lh_essence_christianity, name: God as the projection of human nature, difficulty: 8, importance: 8, type: system, requires: [lh_life_jesus], earliest_year: 1841}
+    - {id: lh_ego, name: The ego and its own, difficulty: 7, importance: 5, type: system, requires: [lh_essence_christianity], earliest_year: 1844}
+    - {id: lh_historical_materialism, name: History as the history of production, difficulty: 9, importance: 8, type: system, requires: [lh_essence_christianity], earliest_year: 1846}
+    - {id: lh_state_critique, name: A critique of the Christian state, difficulty: 7, importance: 6, requires: [id_right], earliest_year: 1840}
+    - {id: lh_alienation, name: Alienated labour, difficulty: 7, importance: 7, requires: [lh_essence_christianity], earliest_year: 1844}
+    - {id: lh_tuebingen_school, name: The early church as a conflict of parties, difficulty: 8, importance: 7, requires: [lh_life_jesus], earliest_year: 1835}
+    - {id: lh_capital, name: A critique of political economy, difficulty: 10, importance: 9, requires: [lh_historical_materialism], earliest_year: 1859}
+    - {id: lh_old_faith, name: The old faith and the new, difficulty: 6, importance: 5, requires: [lh_life_jesus], earliest_year: 1872}
+    - {id: lh_prolegomena, name: The sources of the Pentateuch and the history of Israel, difficulty: 9, importance: 8, requires: [lh_tuebingen_school], earliest_year: 1878}
+
+- id: logic_foundations
+  name: Logic and Foundations
+  currents: [bildung]
+  discipline_ids: [philosophy, mathematics]
+  paradigm_id: idealism
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
+  minor_topics: [the syllogism, a theory of judgement, the concept of number, propositions in themselves, the categories of Aristotle,
+                 the infinite, a classification of the sciences, the laws of thought]
+  problems:
+    - {id: lf_theory_science, name: Propositions and truths in themselves, difficulty: 8, importance: 7, earliest_year: 1837}
+    - {id: lf_logical_investigations, name: Logical investigations against the dialectic, difficulty: 7, importance: 6, requires: [id_logic], earliest_year: 1840}
+    - {id: lf_infinite, name: The paradoxes of the infinite, difficulty: 8, importance: 7, requires: [lf_theory_science], earliest_year: 1847}
+    - {id: lf_concept_script, name: A formula language of pure thought, difficulty: 9, importance: 9, requires: [lf_theory_science], earliest_year: 1879}
+    - {id: lf_foundations_arithmetic, name: The foundations of arithmetic, difficulty: 9, importance: 8, requires: [lf_concept_script], earliest_year: 1884}
+    - {id: lf_phenomenology, name: Logical investigations against psychologism, difficulty: 9, importance: 8, type: system, requires: [lf_foundations_arithmetic], earliest_year: 1900}
+    - {id: lf_sense_reference, name: Sense and reference, difficulty: 8, importance: 8, requires: [lf_concept_script], earliest_year: 1892}
+    - {id: lf_set_theory, name: The theory of sets and transfinite numbers, difficulty: 9, importance: 9, discipline: mathematics, requires: [lf_infinite], earliest_year: 1874}
+    - {id: lf_paradoxes, name: The paradox of the set of all sets, difficulty: 8, importance: 8, requires: [lf_foundations_arithmetic, lf_set_theory], earliest_year: 1902, is_anomaly: true}
+    - {id: lf_logic_relations, name: An algebra of logic, difficulty: 7, importance: 6, requires: [lf_theory_science], earliest_year: 1877}
+
+- id: neo_kantianism
+  name: Back to Kant
+  currents: [science_faith, bildung]
+  discipline_ids: [philosophy]
+  paradigm_id: neo_kantianism
+  minor_from: 1860
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
+  minor_topics: [the thing in itself, the a priori in physiology, the concept of a law of nature, ethics and socialism,
+                 the method of the cultural sciences, the transcendental deduction, Kant's theory of experience, value]
+  problems:
+    - {id: nk_history_materialism, name: A history of materialism and a critique of its meaning, difficulty: 8, importance: 7, type: system, requires: [nk_return], earliest_year: 1866}
+    - {id: nk_experience, name: Kant's theory of experience, difficulty: 8, importance: 7, type: system, requires: [nk_return], earliest_year: 1871}
+    - {id: nk_cultural_sciences, name: The method of the cultural sciences, difficulty: 8, importance: 7, requires: [nk_experience], earliest_year: 1894}
+    - {id: nk_ethics_will, name: An ethics of the pure will, difficulty: 8, importance: 6, type: system, requires: [nk_experience], earliest_year: 1904}
+    - {id: nk_thing_itself, name: The thing in itself as a limiting concept, difficulty: 7, importance: 6, requires: [nk_return], earliest_year: 1862}
+    - {id: nk_physiology_apriori, name: The a priori in the physiology of the senses, difficulty: 7, importance: 6, requires: [nk_return], earliest_year: 1865}
+    - {id: nk_ethical_socialism, name: Ethical socialism from Kant, difficulty: 7, importance: 6, requires: [nk_experience], earliest_year: 1896}
+    - {id: nk_value_theory, name: Philosophy as the theory of values, difficulty: 8, importance: 7, requires: [nk_cultural_sciences], earliest_year: 1899}
+    - {id: nk_logic_pure, name: The logic of pure knowledge, difficulty: 8, importance: 6, type: system, requires: [nk_experience], earliest_year: 1902}
+    - {id: nk_history_philosophy, name: A history of philosophy as the history of problems, difficulty: 7, importance: 6, type: corpus, requires: [nk_return], earliest_year: 1880}
+
+- id: materialism
+  name: Force and Matter
+  currents: [science_faith, emancipation]
+  discipline_ids: [philosophy, physiology]
+  paradigm_id: idealism
+  minor_from: 1845
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}]
+  minor_topics: [thought as a secretion of the brain, the circulation of life, a popular lecture, the immortality of matter,
+                 the soul of animals, a reply to a pastor, a materialist catechism, the limits of natural knowledge]
+  problems:
+    - {id: ma_circulation_life, name: The circulation of life, difficulty: 6, importance: 5, earliest_year: 1852}
+    - {id: ma_force_matter, name: Force and matter, difficulty: 6, importance: 6, type: system, requires: [ma_circulation_life], earliest_year: 1855}
+    - {id: ma_faith_knowledge, name: Faith and knowledge are separate, difficulty: 7, importance: 6, requires: [ma_force_matter], earliest_year: 1855}
+    - {id: ma_ignorabimus, name: The limits of natural knowledge, difficulty: 7, importance: 7, requires: [ma_force_matter], earliest_year: 1872}
+    - {id: ma_monism, name: The riddle of the universe solved by monism, difficulty: 7, importance: 5, type: system, requires: [ma_force_matter, dh_origin], earliest_year: 1899}
+    - {id: ma_physiological_letters, name: Physiological letters for the educated, difficulty: 5, importance: 4, earliest_year: 1845}
+    - {id: ma_charcoal_burner, name: Faith of a charcoal-burner against science, difficulty: 5, importance: 4, requires: [ma_force_matter], earliest_year: 1855}
+    - {id: ma_conservation, name: The conservation of force and the soul, difficulty: 7, importance: 6, requires: [ma_force_matter], earliest_year: 1856}
+    - {id: ma_brain_localisation, name: The mind localised in the brain, difficulty: 7, importance: 6, requires: [ma_force_matter], earliest_year: 1870}
+    - {id: ma_energetics, name: Energy as the only reality, difficulty: 7, importance: 5, type: system, requires: [ma_conservation], earliest_year: 1895}
+
+- id: historical_geology
+  name: Historical Geology from Present Causes
+  currents: [science_faith]
+  discipline_ids: [natural_history]
+  paradigm_id: uniformitarianism
+  minor_from: 1830
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
+  minor_topics: [the rate of a river's deposits, a raised beach, the erosion of a valley, a delta's growth,
+                 the age of a coral reef, a slow subsidence, the work of frost, a lake's sediments]
+  problems:
+    - {id: hg_deep_time, name: The age of the Earth from deposits, difficulty: 8, importance: 8, requires: [ge_uniformity], earliest_year: 1832}
+    - {id: hg_coral_reefs, name: How coral reefs form, difficulty: 7, importance: 7, requires: [ge_uniformity], earliest_year: 1838, fieldwork: {kind: expedition, terms: 4, place: southern_ocean, cost: 1800}}
+    - {id: hg_glacial_erosion, name: Valleys carved by ice, difficulty: 7, importance: 6, requires: [ge_uniformity, ge_ice_age], earliest_year: 1840}
+    - {id: hg_isostasy, name: The crust floats in balance, difficulty: 8, importance: 7, requires: [hg_deep_time], earliest_year: 1855}
+    - {id: hg_continents, name: The continents drift, difficulty: 10, importance: 9, requires: [hg_isostasy], earliest_year: 1910}
+    - {id: hg_volcanoes, name: Volcanoes as a present cause, difficulty: 6, importance: 5, requires: [ge_uniformity], earliest_year: 1833}
+    - {id: hg_earthquakes, name: The geography of earthquakes, difficulty: 6, importance: 5, requires: [ge_uniformity], earliest_year: 1840}
+    - {id: hg_alps, name: The structure of the Alps, difficulty: 9, importance: 7, requires: [hg_isostasy], earliest_year: 1875, fieldwork: {kind: expedition, terms: 2, place: alps, cost: 600}}
+    - {id: hg_face_earth, name: The face of the Earth, difficulty: 10, importance: 8, requires: [hg_alps], earliest_year: 1883}
+    - {id: hg_radioactive_age, name: The age of the Earth from radioactivity, difficulty: 9, importance: 8, requires: [hg_deep_time], earliest_year: 1905}
+
+# --- D6 (12): political economy ------------------------------------------------
+# Findings here bear on policy: they are read hard and attacked often (doubt.yaml contest), and their authors are
+# asked onto ministerial commissions (careers.yaml commissions).
+
+- id: cameral_science
+  name: Cameral Science and Classical Economy
+  currents: [liberal_conservative, social_question]
+  discipline_ids: [political_economy]
+  paradigm_id: staatswissenschaft
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the forest revenues of a duchy, the price of salt, a toll on the Rhine, the poor rate of a town,
+                 the theory of rent, guild privileges, the coinage of a state, a land tax]
+  problems:
+    - {id: ce_free_trade, name: Freedom of trade and the wealth of the states, difficulty: 6, importance: 6}
+    - {id: ce_isolated_state, name: "The isolated state: rent and the location of farming", difficulty: 8, importance: 8, earliest_year: 1826}
+    - {id: ce_public_finance, name: A system of public finance, difficulty: 7, importance: 6, type: corpus}
+    - {id: ce_customs_union, name: The case for a customs union, difficulty: 6, importance: 7, requires: [ce_free_trade], earliest_year: 1819}
+    - {id: ce_value_paradox, name: Why water is cheap and diamonds dear, difficulty: 7, importance: 6, is_anomaly: true}
+    - {id: me_marginal_utility, name: Value from the utility of the last unit, difficulty: 9, importance: 9, requires: [ce_public_finance], earliest_year: 1871}
+    - {id: ce_natural_wage, name: The natural wage of labour, difficulty: 7, importance: 6, requires: [ce_isolated_state], earliest_year: 1850}
+    - {id: ce_crises, name: The causes of commercial crises, difficulty: 8, importance: 7, requires: [ce_public_finance], earliest_year: 1857}
+    - {id: ce_forest_economy, name: The rotation of forests and the interest on wood, difficulty: 6, importance: 5}
+    - {id: ce_banking, name: Banking and paper money, difficulty: 7, importance: 6, requires: [ce_public_finance], earliest_year: 1830}
+
+- id: national_economy
+  name: The National System
+  currents: [national, liberal_conservative]
+  discipline_ids: [political_economy]
+  paradigm_id: staatswissenschaft
+  minor_from: 1830
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
+  minor_topics: [a railway for the German states, the infant industries of Saxony, a tariff on iron, the Zollverein's revenues,
+                 emigration to America, a canal project, the linen trade, the productive forces of a nation]
+  problems:
+    - {id: ne_railways, name: A German railway system, difficulty: 6, importance: 6, earliest_year: 1833}
+    - {id: ne_national_system, name: The national system of political economy, difficulty: 8, importance: 8, requires: [ce_customs_union], earliest_year: 1841}
+    - {id: ne_infant_industry, name: Protection for infant industries, difficulty: 7, importance: 6, requires: [ne_national_system]}
+    - {id: ne_colonies, name: Colonies and the national economy, difficulty: 6, importance: 4, requires: [ne_national_system], earliest_year: 1879}
+    - {id: ne_cartels, name: Cartels as the organisation of industry, difficulty: 7, importance: 6, requires: [ne_infant_industry], earliest_year: 1883}
+    - {id: ne_emigration, name: Emigration and the strength of a nation, difficulty: 6, importance: 5, requires: [ne_national_system], earliest_year: 1845}
+    - {id: ne_agrarian_protection, name: Protection for agriculture, difficulty: 6, importance: 5, requires: [ne_infant_industry], earliest_year: 1879}
+    - {id: ne_world_economy, name: The world economy and the nation, difficulty: 7, importance: 6, requires: [ne_cartels], earliest_year: 1900}
+    - {id: ne_canals, name: A canal system for the German states, difficulty: 6, importance: 4, requires: [ne_railways], earliest_year: 1850}
+    - {id: ne_banks_industry, name: The great banks and industry, difficulty: 7, importance: 6, requires: [ne_cartels], earliest_year: 1895}
+
+- id: historical_economics
+  name: The Historical School
+  currents: [national, social_question, romanticism]
+  discipline_ids: [political_economy, history]
+  paradigm_id: staatswissenschaft
+  minor_from: 1840
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}, {n_findings: 175, reward: 80}]
+  minor_topics: [the guilds of a Hanseatic town, the wages of weavers, the history of credit, a factory inspection report,
+                 the household budgets of workers, the Prussian grain policy, the condition of rural labour, a cooperative society]
+  problems:
+    - {id: he_historical_method, name: Political economy by the historical method, difficulty: 7, importance: 7, type: method, earliest_year: 1843}
+    - {id: he_stages, name: The stages of economic life, difficulty: 7, importance: 6, requires: [he_historical_method], earliest_year: 1848}
+    - {id: he_working_class, name: The condition of the working class, difficulty: 7, importance: 7, type: corpus, requires: [he_historical_method], earliest_year: 1860}
+    - {id: he_social_policy, name: Social policy as the duty of the state, difficulty: 8, importance: 8, requires: [he_working_class], earliest_year: 1872}
+    - {id: he_mercantilism, name: Mercantilism as state-building, difficulty: 7, importance: 6, requires: [he_stages], earliest_year: 1884}
+    - {id: he_method_dispute, name: The method of the social sciences defended, difficulty: 8, importance: 7, requires: [he_historical_method], earliest_year: 1883}
+    - {id: he_spirit_capitalism, name: The religious roots of capitalism, difficulty: 9, importance: 8, requires: [he_stages, cu_dogma], earliest_year: 1904}
+    - {id: he_agrarian_history, name: The emancipation of the peasants, difficulty: 7, importance: 6, requires: [he_stages], earliest_year: 1880}
+    - {id: he_cooperatives, name: Cooperatives and credit for the small man, difficulty: 6, importance: 5, requires: [he_working_class], earliest_year: 1862}
+    - {id: he_value_free, name: Value judgments in the social sciences, difficulty: 8, importance: 7, requires: [he_method_dispute], earliest_year: 1904}
+
+- id: statistics
+  name: Statistics of the State
+  currents: [social_question, liberal_conservative]
+  discipline_ids: [political_economy, mathematics]
+  paradigm_id: staatswissenschaft
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
+  minor_topics: [a census of a province, mortality in a city, the harvest returns, the crime figures of a decade,
+                 the household of a factory worker, school attendance, the marriage rate, emigration lists]
+  problems:
+    - {id: st_census, name: A census of the population and the trades, difficulty: 8, importance: 6, type: corpus}
+    - {id: st_average_man, name: The average man and the regularity of moral statistics, difficulty: 7, importance: 7, earliest_year: 1835}
+    - {id: st_engel, name: The share of food falls as income rises, difficulty: 6, importance: 7, requires: [st_census], earliest_year: 1857}
+    - {id: st_mortality, name: Tables of mortality and their use, difficulty: 7, importance: 6, type: method, requires: [st_census]}
+    - {id: st_moral_statistics, name: Free will and the statistics of crime, difficulty: 7, importance: 6, requires: [st_average_man], earliest_year: 1868}
+    - {id: st_dispersion, name: The dispersion of statistical series, difficulty: 8, importance: 7, requires: [st_mortality], earliest_year: 1876}
+    - {id: st_index_numbers, name: Index numbers of prices, difficulty: 6, importance: 6, type: method, requires: [st_census], earliest_year: 1864}
+    - {id: st_insurance_tables, name: Tables for workers' insurance, difficulty: 7, importance: 6, type: corpus, requires: [st_mortality], earliest_year: 1883}
+    - {id: st_income_distribution, name: The distribution of incomes, difficulty: 7, importance: 7, requires: [st_census], earliest_year: 1875}
+    - {id: st_correlation, name: Correlation of statistical series, difficulty: 8, importance: 7, discipline: mathematics, requires: [st_dispersion], earliest_year: 1890}
+
+- id: marginal_economics
+  name: The Theory of Marginal Utility
+  currents: [liberal_conservative]
+  discipline_ids: [political_economy, mathematics]
+  paradigm_id: marginalism
+  minor_from: 1871
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}]
+  minor_topics: [the value of a good on an island, imputation, time preference, a demand schedule, the price of a horse,
+                 the theory of capital, goods of higher order, the cost of an alternative]
+  problems:
+    - {id: me_imputation, name: The value of the means from the value of the ends, difficulty: 8, importance: 7, requires: [me_marginal_utility], earliest_year: 1871}
+    - {id: me_capital_interest, name: Capital and interest as the price of time, difficulty: 8, importance: 7, requires: [me_marginal_utility], earliest_year: 1884}
+    - {id: me_opportunity_cost, name: Costs as forgone value, difficulty: 7, importance: 6, requires: [me_imputation], earliest_year: 1889}
+    - {id: me_money, name: A theory of money and credit, difficulty: 8, importance: 7, requires: [me_capital_interest], earliest_year: 1912}
+    - {id: me_goods_order, name: Goods of higher and lower order, difficulty: 7, importance: 6, requires: [me_marginal_utility], earliest_year: 1871}
+    - {id: me_price_theory, name: Prices from subjective valuations, difficulty: 8, importance: 7, requires: [me_imputation], earliest_year: 1886}
+    - {id: me_method_reply, name: The method of theory defended, difficulty: 7, importance: 7, requires: [me_marginal_utility], earliest_year: 1883}
+    - {id: me_mathematical_equilibrium, name: General equilibrium in equations, difficulty: 9, importance: 7, discipline: mathematics, requires: [me_price_theory], earliest_year: 1890}
+    - {id: me_rent_theory, name: Rent as a special case of imputation, difficulty: 7, importance: 5, requires: [me_imputation], earliest_year: 1889}
+    - {id: me_business_cycle, name: Credit and the trade cycle, difficulty: 8, importance: 7, requires: [me_money], earliest_year: 1912}
+
+# --- D6 (12): engineering ------------------------------------------------------
+# Taught at the Technische Hochschulen (world.yaml): money and apparatus, but no doctorates until 1899.
+
+- id: machine_design
+  name: Machine Design and Kinematics
+  currents: [bildung]
+  discipline_ids: [engineering]
+  paradigm_id: technical_mechanics
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
+  minor_topics: [a water wheel, the teeth of a gear, a crank mechanism, the friction of a bearing, a steam hammer,
+                 the governor of an engine, a turbine blade, a locomotive's valve gear]
+  problems:
+    - {id: md_water_wheels, name: The theory of water wheels and turbines, difficulty: 6, importance: 5, earliest_year: 1825}
+    - {id: md_principles, name: Principles of machine construction, difficulty: 7, importance: 7, type: method, earliest_year: 1840}
+    - {id: md_locomotive, name: The design of the locomotive, difficulty: 7, importance: 6, requires: [md_principles], earliest_year: 1845}
+    - {id: md_kinematics, name: A kinematics of machines, difficulty: 8, importance: 7, requires: [md_principles], earliest_year: 1870}
+    - {id: md_strength, name: The strength of materials under repeated load, difficulty: 7, importance: 7, type: method, earliest_year: 1858, min_equipment: {machine_laboratory: 1}}
+    - {id: md_diesel, name: A rational heat engine, difficulty: 9, importance: 8, requires: [et_cycle], earliest_year: 1892, min_equipment: {machine_laboratory: 2}}
+    - {id: md_descriptive_geometry, name: Descriptive geometry for builders, difficulty: 5, importance: 5, type: method}
+    - {id: md_steam_engine, name: The construction of steam engines, difficulty: 6, importance: 6, requires: [md_descriptive_geometry], earliest_year: 1820}
+    - {id: md_machine_tools, name: Machine tools and interchangeable parts, difficulty: 7, importance: 6, requires: [md_principles], earliest_year: 1850}
+    - {id: md_governors, name: The theory of governors, difficulty: 7, importance: 6, requires: [md_kinematics], earliest_year: 1877}
+
+- id: graphic_statics
+  name: Structures and Graphic Statics
+  currents: [bildung]
+  discipline_ids: [engineering, mathematics]
+  paradigm_id: technical_mechanics
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
+  minor_topics: [a bridge truss, the thrust of an arch, a retaining wall, a roof frame, an iron girder,
+                 the deflection of a beam, a railway viaduct, a lattice tower]
+  problems:
+    - {id: gs_beam_theory, name: The theory of the elastic beam, difficulty: 6, importance: 6, earliest_year: 1826}
+    - {id: gs_trusses, name: Forces in the members of a truss, difficulty: 7, importance: 6, requires: [gs_beam_theory], earliest_year: 1850}
+    - {id: gs_graphic_statics, name: Graphic statics, difficulty: 8, importance: 7, type: method, requires: [gs_trusses], earliest_year: 1866}
+    - {id: gs_iron_bridges, name: The great iron bridge, difficulty: 8, importance: 6, requires: [gs_trusses], earliest_year: 1855}
+    - {id: gs_elasticity, name: Elastic theory of statically indeterminate structures, difficulty: 9, importance: 7, requires: [gs_graphic_statics], earliest_year: 1874}
+    - {id: gs_reinforced_concrete, name: Reinforced concrete, difficulty: 7, importance: 7, requires: [gs_elasticity], earliest_year: 1886}
+    - {id: gs_arches, name: The thrust of arches and vaults, difficulty: 6, importance: 5}
+    - {id: gs_suspension, name: Suspension bridges, difficulty: 7, importance: 5, requires: [gs_arches], earliest_year: 1825}
+    - {id: gs_earth_pressure, name: The pressure of earth on walls, difficulty: 6, importance: 5, requires: [gs_arches], earliest_year: 1830}
+    - {id: gs_buckling, name: The buckling of columns, difficulty: 7, importance: 6, requires: [gs_beam_theory], earliest_year: 1860}
+
+- id: engine_thermodynamics
+  name: The Thermodynamics of Engines
+  currents: [bildung]
+  discipline_ids: [engineering, physics]
+  paradigm_id: technical_mechanics
+  minor_from: 1840
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
+  minor_topics: [the indicator diagram, a boiler explosion, superheated steam, the efficiency of a pump,
+                 the gas engine, a compressor, a condenser, the cooling of a cylinder]
+  problems:
+    - {id: et_steam_tables, name: Tables of the properties of steam, difficulty: 7, importance: 6, type: corpus, earliest_year: 1847}
+    - {id: et_cycle, name: The ideal cycle of the heat engine, difficulty: 8, importance: 7, requires: [et_steam_tables], earliest_year: 1859}
+    - {id: et_gas_engine, name: The four-stroke gas engine, difficulty: 8, importance: 8, type: instrument, requires: [et_cycle], earliest_year: 1876, min_equipment: {machine_laboratory: 1}}
+    - {id: et_refrigeration, name: Refrigeration by compressed ammonia, difficulty: 8, importance: 7, type: instrument, requires: [et_cycle], earliest_year: 1873, min_equipment: {machine_laboratory: 1}}
+    - {id: et_liquefaction, name: Liquefying air on an industrial scale, difficulty: 9, importance: 7, requires: [et_refrigeration], earliest_year: 1895, min_equipment: {machine_laboratory: 2}}
+    - {id: et_boilers, name: The safety of steam boilers, difficulty: 6, importance: 5, earliest_year: 1840}
+    - {id: et_compressors, name: Air compressors and their losses, difficulty: 6, importance: 5, requires: [et_cycle], earliest_year: 1870}
+    - {id: et_steam_turbine, name: The steam turbine, difficulty: 8, importance: 7, requires: [et_cycle], earliest_year: 1884, min_equipment: {machine_laboratory: 2}}
+    - {id: et_heat_transfer, name: Heat transfer in tubes, difficulty: 7, importance: 6, requires: [et_steam_tables], earliest_year: 1880}
+    - {id: et_entropy_charts, name: Charts of heat and entropy for engineers, difficulty: 6, importance: 6, type: method, requires: [et_steam_tables], earliest_year: 1904}
+
+- id: electrical_engineering
+  name: Electrical Engineering
+  currents: [bildung]
+  discipline_ids: [engineering, physics]
+  paradigm_id: technical_mechanics
+  minor_from: 1867
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}, {n_findings: 100, reward: 60}]
+  minor_topics: [a telegraph cable, the winding of a dynamo, an arc lamp, losses in a transformer, a tramway motor,
+                 the insulation of a line, a battery for a station, the measurement of power]
+  problems:
+    - {id: ee_dynamo, name: The self-exciting dynamo, difficulty: 7, importance: 8, type: instrument, earliest_year: 1866}
+    - {id: ee_transmission, name: Transmitting power over long lines, difficulty: 8, importance: 7, requires: [ee_dynamo], earliest_year: 1882}
+    - {id: ee_alternating, name: Alternating currents and the transformer, difficulty: 8, importance: 8, requires: [ee_transmission], earliest_year: 1885}
+    - {id: ee_three_phase, name: Three-phase current, difficulty: 8, importance: 8, type: instrument, requires: [ee_alternating], earliest_year: 1889, min_equipment: {machine_laboratory: 2}}
+    - {id: ee_traction, name: Electric traction, difficulty: 7, importance: 6, requires: [ee_dynamo], earliest_year: 1879}
+    - {id: ee_telegraph, name: The electric telegraph over land, difficulty: 6, importance: 6, type: instrument, earliest_year: 1846}
+    - {id: ee_cables, name: Submarine cables and their signals, difficulty: 7, importance: 6, requires: [ee_telegraph], earliest_year: 1857}
+    - {id: ee_arc_lighting, name: Electric lighting of streets and halls, difficulty: 6, importance: 5, requires: [ee_dynamo], earliest_year: 1878}
+    - {id: ee_measurement, name: Electrical units and their measurement, difficulty: 7, importance: 6, type: method, requires: [ee_dynamo], earliest_year: 1881}
+    - {id: ee_electrochemistry_industry, name: Electrolysis on an industrial scale, difficulty: 7, importance: 6, requires: [ee_transmission], earliest_year: 1890}
+
+- id: aerodynamics
+  name: Fluids and Flight
+  currents: [national]
+  discipline_ids: [engineering, physics]
+  paradigm_id: technical_mechanics
+  minor_from: 1890
+  milestones: [{n_findings: 10, reward: 15}, {n_findings: 25, reward: 25}, {n_findings: 50, reward: 40}]
+  minor_topics: [the resistance of a plate, a ship model in a tank, the lift of a wing, eddies behind a cylinder,
+                 flow in a pipe, a propeller, the stability of an airship, a wind tunnel]
+  problems:
+    - {id: ae_gliding, name: Bird flight as the basis of aviation, difficulty: 7, importance: 6, earliest_year: 1889}
+    - {id: ae_boundary_layer, name: The boundary layer, difficulty: 9, importance: 9, requires: [ae_gliding], earliest_year: 1904, min_equipment: {machine_laboratory: 3}}
+    - {id: ae_wing_theory, name: A theory of the lifting wing, difficulty: 9, importance: 8, requires: [ae_boundary_layer], earliest_year: 1908}
+    - {id: ae_airship, name: The rigid airship, difficulty: 8, importance: 6, type: instrument, requires: [ae_gliding], earliest_year: 1898}
+    - {id: ae_ship_resistance, name: The resistance of ships from models, difficulty: 7, importance: 6, earliest_year: 1890}
+    - {id: ae_wind_tunnel, name: The wind tunnel, difficulty: 7, importance: 7, type: instrument, requires: [ae_gliding], earliest_year: 1907, min_equipment: {machine_laboratory: 2}}
+    - {id: ae_turbulence, name: The transition to turbulence, difficulty: 9, importance: 8, requires: [ae_boundary_layer], earliest_year: 1910}
+    - {id: ae_propellers, name: A theory of the propeller, difficulty: 8, importance: 6, requires: [ae_wing_theory], earliest_year: 1910}
+    - {id: ae_stability, name: The stability of flying machines, difficulty: 8, importance: 6, requires: [ae_gliding], earliest_year: 1904}
+    - {id: ae_pipe_flow, name: Flow in pipes and the law of resistance, difficulty: 7, importance: 6, earliest_year: 1895}

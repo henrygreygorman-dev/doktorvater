@@ -32,7 +32,7 @@ BASE = {"event": 2.0, "appointment": 1.0, "call": 3.5, "collab_invite": 1.5, "np
         "editor_desk": 0.8, "academy_vote": 1.0, "nobel_nominate": 1.2}
 DEFAULTS = {"appointment": "__stay_out__", "call": "decline", "collab_invite": "decline", "npc_request": "decline",
             "editor_desk": "accept", "academy_vote": "__abstain__", "nobel_nominate": "__abstain__"}
-OWN_HOOKS = frozenset({"fieldwork", "interaction", "episode", "encounter"})  # events that follow from the player's own doing
+OWN_HOOKS = frozenset({"fieldwork", "interaction", "episode", "encounter", "dyad", "chain"})  # D5: your students, your chains  # events that follow from the player's own doing
 
 
 def gated(content: Content, d: Decision) -> bool:

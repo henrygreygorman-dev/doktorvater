@@ -20,7 +20,7 @@ from ..calendar import Term
 from ..content import Content, InteractionDef
 from ..decisions import open_decision, register_resolver
 from ..model import ActionType, Character, DecisionOption, GameState, Position, QueuedInteraction
-from . import awareness, knowledge, stress
+from . import awareness, dyads, knowledge, stress
 from .budget import TermBudget
 from .relationships import change, friendship
 
@@ -102,10 +102,36 @@ def status(state: GameState, content: Content, idef: InteractionDef, c: Characte
                     else "no open vacancy to write about")
         if "vacancy_id" in params and params["vacancy_id"] not in {v.id for v in vacs}:
             return "that vacancy is closed"
+    if "money" in g and p.money < g["money"]:
+        return f"needs {g['money']:.0f} marks"
+    if g.get("same_university") and (c.university_id is None or c.university_id != p.university_id):
+        return "only someone at your own university"
+    if g.get("doubted") and _doubted(state, content, c) is None:
+        return "you have no doubts about their results"
     if idef.id == "ask_recommendation" and c.position not in (Position.ORDINARIUS, Position.EXTRAORDINARIUS,
                                                               Position.EMERITUS):
         return "only a professor's letter carries weight"
     return None
+
+
+def _doubted(state: GameState, content: Content, c: Character):  # type: ignore[no-untyped-def]
+    """The result of ``c``'s the player most doubts (D3), or None."""
+    if content.doubt is None:
+        return None
+    from .doubt import doubt_of, lead_author, settings
+
+    flag = settings(content).attack_flag_min
+    best, top = None, flag
+    for d in state.doubts.values():
+        if d.character_id != state.player_character_id or d.acted:
+            continue
+        f = state.findings.get(d.finding_id)
+        if f is None or f.refuted or not f.published or lead_author(state, f).id != c.id:
+            continue
+        mine = doubt_of(state, f, state.player)
+        if mine is not None and mine.strength >= top:
+            best, top = f, mine.strength
+    return best
 
 
 def _held(state: GameState) -> list:
@@ -210,7 +236,17 @@ def resolve(state: GameState, content: Content, budget: TermBudget) -> None:
             continue
         state.interaction_queue.remove(q)
         before = (len(state.log), friendship(state, p.id, c.id), c.affinity_to_advisor, p.stress)
+        k = dyads.contact_factor(state, content, c.id)  # D5.2: less from the same person again this term
         HANDLERS[idef.id](state, content, idef, c, q.params, m)
+        if k < 1.0:
+            gained = friendship(state, p.id, c.id) - before[1]
+            if gained > 0:
+                change(state, p.id, c.id, -gained * (1.0 - k))
+            d_aff = c.affinity_to_advisor - before[2]
+            if d_aff > 0:
+                c.affinity_to_advisor = round(before[2] + d_aff * k, 3)
+        dyads.record_contact(state, c.id)
+        state.tier_counts[idef.tier_name] = state.tier_counts.get(idef.tier_name, 0) + 1
         outcomes.append(_outcome(state, c, before))
         fu = idef.follow_up
         if fu and fu.get("event") in content.events and state.rng.bernoulli(float(fu.get("chance", 0.0))):
@@ -352,6 +388,8 @@ def _visit(state, content, idef, c, params, m):  # type: ignore[no-untyped-def]
     knowledge.learn(state, c.id, "stat", "estimate_source", "visit", "visit")
     where = "at their university" if away(state, c) else "at home"
     _log(state, f"{p.name} visits {c.name} {where}.", c)
+    if away(state, c):
+        _chain(state, content, idef, c)
 
 
 def _sharpen(state: GameState, content: Content, c: Character, months: float) -> None:
@@ -404,6 +442,68 @@ def _mentor_closely(state, content, idef, c, params, m):  # type: ignore[no-unty
 
     advise_student(state, content, state.player, c, m * idef.n("efficiency", 1.0))
     _log(state, f"{state.player.name} gives {c.name} close attention this term.", c)
+    _chain(state, content, idef, c)
+
+
+def _chain(state: GameState, content: Content, idef: InteractionDef, c: Character) -> None:
+    """D5.2: an Invest interaction may start an event chain for the pair."""
+    ev = idef.n("chain_event", None)
+    if ev and ev in content.events and state.rng.bernoulli(float(idef.n("chain_chance"))):
+        dyads.schedule(state, ev, 1, {"other": c.id}, {})
+
+
+def _ask_wants(state, content, idef, c, params, m):  # type: ignore[no-untyped-def]
+    p = state.player
+    c.affinity_to_advisor = round(min(100.0, c.affinity_to_advisor + idef.n("affinity")), 3)
+    traits = set(c.traits) | set(c.hidden_traits)
+    want = ("a chair, and soon" if "ambitious" in traits else "a quiet post and time to work" if "contented" in traits
+            else "your good opinion" if "devoted" in traits else "to be left to work in peace" if "solitary" in traits
+            else "to finish, and then see")
+    knowledge.learn(state, c.id, "mood", "hopes", want, "advised")
+    _log(state, f"{c.name} tells {p.name} what they want: {want}.", c)
+
+
+def _gift(state, content, idef, c, params, m):  # type: ignore[no-untyped-def]
+    p = state.player
+    amount = float(idef.n("amount"))
+    if p.money < amount:
+        _log(state, f"{p.name} could not afford the gift to {c.name}.", c)
+        return
+    p.money = round(p.money - amount, 2)
+    c.money = round(c.money + amount, 2)
+    change(state, p.id, c.id, idef.n("friendship"))
+    if c.position == Position.STUDENT and p.id in c.advisor_ids:
+        c.affinity_to_advisor = round(min(100.0, c.affinity_to_advisor + idef.n("affinity")), 3)
+        stress.add(state, content, c, -idef.n("stress_relief"), "a gift from their teacher")
+    _log(state, f"{p.name} helps {c.name} with {amount:.0f} marks.", c)
+
+
+def _host_evening(state, content, idef, c, params, m):  # type: ignore[no-untyped-def]
+    p = state.player
+    change(state, p.id, c.id, idef.n("friendship") * m * _charm(p))
+    mx = content.balance.advising.affinity_max
+    for s in state.students_index().get(p.id, []):
+        if s.id != c.id:
+            change(state, s.id, c.id, idef.n("students_friendship"))
+        s.affinity_to_advisor = round(min(mx, s.affinity_to_advisor + idef.n("students_affinity")), 3)
+    _log(state, f"{p.name} has {c.name} and the seminar to supper; the argument goes on past midnight.", c)
+    _chain(state, content, idef, c)
+
+
+def _write_author(state, content, idef, c, params, m):  # type: ignore[no-untyped-def]
+    from .doubt import _author_choice, respond
+
+    f = _doubted(state, content, c)
+    if f is None:
+        return
+    p = state.player
+    from .doubt import doubt_of
+
+    mine = doubt_of(state, f, p)
+    if mine is not None:
+        mine.acted = True
+    _log(state, f"{p.name} writes privately to {c.name} about “{state.problems[f.problem_id].name}”.", c)
+    respond(state, content, c, f, p, _author_choice(state, content, c, f, public=False))
 
 
 def _lure_student(state, content, idef, c, params, m):  # type: ignore[no-untyped-def]
@@ -451,6 +551,7 @@ HANDLERS = {
     "ask_recommendation": _ask_recommendation, "gracious_letter": _gracious_letter, "visit": _visit,
     "reconcile": _reconcile, "talk_future": _talk_future, "mentor_closely": _mentor_closely,
     "lure_student": _lure_student, "lobby_against": _lobby_against,
+    "ask_wants": _ask_wants, "gift": _gift, "host_evening": _host_evening, "write_author": _write_author,  # D5.2
 }
 
 

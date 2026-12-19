@@ -30,6 +30,7 @@ def chair_growth_chance(state: GameState, content: Content, uid: str, discipline
     return min(
         1.0,
         ib.chair_growth_base
+        * min(1.0, ib.reference_disciplines / len(discs))  # D6: more fields share the same ministries' money
         * rep_factor ** ib.reputation_exponent
         * prestige_factor ** ib.prestige_exponent
         * funding_factor ** ib.funding_exponent,
@@ -99,7 +100,8 @@ def catch_up(state: GameState, content: Content) -> None:
                 continue
             if sum(1 for ch in best.chairs if ch.discipline_id == d) >= ib.max_chairs_per_discipline:
                 continue
-            chance = ab.catchup_base * content.polities[pid].generosity * (1.0 - standing)
+            chance = (ab.catchup_base * content.polities[pid].generosity * (1.0 - standing)
+                      * min(1.0, ib.reference_disciplines / len(active(state, content))))  # D6
             if state.rng.bernoulli(chance):
                 best.chairs.append(Chair(discipline_id=d, rank="ordinarius"))
                 state.add_log(
