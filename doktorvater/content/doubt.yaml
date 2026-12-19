@@ -48,7 +48,7 @@ settings:
   reading_findings: 3          # findings looked at per term of reading (the player)
   npc_notice_chance: 0.25      # a year: an NPC who read looks hard at one finding
   # the reading (D3.3)
-  difficulty_sigma: 0.012      # sigma x (1 + difficulty x this)
+  difficulty_sigma: 0.25       # sigma x (1 + this x ln(difficulty / 100)), for difficulty over 100: a long proof hides errors
   deference: 0.35              # pull toward "supports" x min(1, author prestige / 200), for the non-combative
   friendship_bias: 0.25        # x friendship / 100
   hostility_bias: 0.5          # x hostility / 100, toward "against"
@@ -67,15 +67,15 @@ settings:
   letter_months: 0.25
   hand_exposed: 0.3            # chance the dodge comes out
   # attacks (D3.5)
-  persuade_base: 0.0
-  w_reading: 1.2               # x reading strength (|mean|, at most 2)
+  persuade_base: -0.3
+  w_reading: 1.6               # x reading strength (|mean|, at most 2)
   w_rigor: 0.4                 # x (Rigor - 10) / 10
   w_charm: 0.3
-  w_standing: 0.6              # x log(attacker prestige + 20) / (author prestige + 20)
+  w_standing: 0.3              # x log(attacker prestige + 20) / (author prestige + 20)
   w_allies: 0.3                # x (friends in the field: attacker's - author's) / 5
   w_defense: 0.35              # x log(1 + the program's members): a core finding is defended by its school
   alternative_bonus: 0.8       # an attack on a core finding with a program of one's own
-  intensity_threshold: {query: -0.5, correction: 0.4, full: 1.2}
+  intensity_threshold: {query: -0.3, correction: 0.8, full: 1.6}
   intensity_confidence: {query: 0.8, correction: 1.6}  # log-odds off when persuaded (full: refuted)
   attack_prestige: {query: 0.5, correction: 1.5, full: 3.0}  # x importance x (1 + built_on / 4)
   fail_prestige: {query: 0.3, correction: 1.0, full: 2.5}   # x importance, lost when not persuaded
@@ -91,6 +91,7 @@ settings:
   strain_cap: 1.5
   # the author's response (D3.6)
   streit_terms: [2, 4]
+  streit_prestige: 120          # a public reply becomes a Streit only when one side is eminent
   streit_side_friendship: -4
   streit_stress: 2
   patch_confidence: 0.5
@@ -114,8 +115,11 @@ settings:
   npc_ambition: 0.25           # off it for the ambitious and inspired, against the eminent
   npc_letter_chance: 0.4
   # latent doubt and cascades (D3.8)
-  cascade_min: 0.3
-  cascade_chance: 0.35
-  cascade_max: 4
+  cascade_min: 0.5             # a held-back doubt at least this strong may come out in a wave
+  cascade_chance: 0.2
+  cascade_max: 3
+  cascade_latent: 2.5          # a program's latent doubt must be at least this for a trigger to release it
+  cascade_cooldown_years: 10
+  head_prestige: 100           # a head's death or retirement triggers only if they were eminent
   defector_prestige: 150
   reinterpretation_flags: 6    # NPCs given new doubts when a paradigm falls, per program

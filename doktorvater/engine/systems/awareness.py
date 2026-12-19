@@ -103,6 +103,9 @@ def term_update(state: GameState, content: Content, budgets: dict) -> None:
         m = reading_months(c, budgets[cid].months)
         if cid == state.player_character_id:
             read(state, content, c, m, open_now)
+            from . import doubt
+
+            doubt.on_reading(state, content, c, m)  # D3: reading closely raises doubts
         else:
             c.reading_months_year = round(c.reading_months_year + m, 3)
     if not state.date.is_year_end:
@@ -113,6 +116,9 @@ def term_update(state: GameState, content: Content, budgets: dict) -> None:
         if c.alive and cid != state.player_character_id and c.reading_months_year > 0:
             read(state, content, c, c.reading_months_year, open_now, by_author)
             c.reading_months_year = 0.0
+            from . import doubt
+
+            doubt.npc_noticing(state, content, c)
     _seminars(state, content)
     _friends(state, content)
     _prune(state)

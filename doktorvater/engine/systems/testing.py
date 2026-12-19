@@ -56,6 +56,9 @@ def refute(state: GameState, content: Content, f: Finding, *, by: str | None = N
     pb = content.balance.prestige
     f.refuted = True
     f.refuted_term = state.date.index
+    from . import doubt
+
+    doubt.embarrass_supporters(state, content, f)
     for a in f.authors:
         author = state.characters[a.character_id]
         author.prestige = max(0.0, author.prestige - f.importance_estimate * a.credit_share * pb.publish_author_multiplier * tb.refuted_author_penalty)
@@ -156,7 +159,10 @@ def attempt_build(state: GameState, content: Content, c: Character, p: Problem) 
     deps = dependency_findings(state, p)
     if not deps:
         return True
+    from . import doubt
+
     if any(not f.sound_true for f in deps) and state.rng.bernoulli(tb.build_fail_chance):
+        doubt.on_build(state, content, c, deps, failed=True)
         p.progress_true[c.id] = p.difficulty * tb.build_fail_progress_kept
         if c.id == state.player_character_id:
             names = ", ".join(f"“{state.problems[f.problem_id].name}”" for f in deps)
@@ -165,6 +171,7 @@ def attempt_build(state: GameState, content: Content, c: Character, p: Problem) 
         for f in deps:
             adjust_confidence(state, content, f, -tb.build_fail_penalty)
         return False
+    doubt.on_build(state, content, c, deps, failed=False)
     for f in deps:
         f.built_on += 1
         f.importance_estimate = round(
@@ -226,6 +233,11 @@ def resolve_replications(state: GameState, content: Content) -> None:
         stop_replication(c)
         if f.refuted:
             continue
+        if content.doubt is not None:  # D3: a private reading, then a choice
+            from . import doubt
+
+            doubt.complete_replication(state, content, c, f)
+            continue
         careful = state.rng.bernoulli(F.soundness_probability(c.stats_true.rigor, content.balance))
         confirmed = f.sound_true if careful else not f.sound_true
         f.replications.append(Replication(character_id=c.id, term=state.date.index, confirmed=confirmed))
@@ -254,6 +266,11 @@ def resolve_replications(state: GameState, content: Content) -> None:
 
 def npc_start_replications(state: GameState, content: Content) -> None:
     """Rarely volunteered: more likely when the stakes are high or they dislike the author."""
+    if content.doubt is not None:  # D3: they replicate what they have reason to doubt
+        from . import doubt
+
+        doubt.npc_replications(state, content)
+        return
     tb = content.balance.testing
     rng = state.rng
     by_discipline: dict[str, list[Finding]] = {}

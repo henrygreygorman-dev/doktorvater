@@ -147,7 +147,12 @@ def _call_key(state: GameState, c: Character, vac: Vacancy, accept: bool) -> str
 
 
 def _lineage_ids(state: GameState) -> set[str]:
-    """Everyone descended from the founder (read-only; cached until anyone's advisors change)."""
+    """The player's stake (D4.5): their school, direct students and teacher once schools exist; before that (old
+    saves, the first months), everyone descended from the founder."""
+    if state.school_units:
+        from .schools import stake_ids
+
+        return state.term_cached(("stake_ids", len(state.characters)), lambda: stake_ids(state))  # type: ignore[no-any-return]
     key = ("lineage", state.lineage_root_id, state.children_version())
     hit = state._term_cache.get(key)
     if hit is None:
@@ -202,6 +207,8 @@ def visible_standing(state: GameState, content: Content, vac: Vacancy, c: Charac
         from . import culture
 
         score += culture.standing_bonus(state, content, c, vac.discipline_id)
+    if state.event_flags and state.has_flag(f"withheld:{c.id}"):  # D4.3: their old teacher no longer vouches for them
+        score -= WITHHELD_SHARE * state.player.prestige
     for aid in c.advisor_ids:
         adv = state.characters.get(aid)
         if adv is not None and adv.alive:
@@ -336,6 +343,8 @@ def letter_connection(state: GameState, content: Content, c: Character, vac: Vac
     return None
 
 
+WITHHELD_SHARE = 0.2  # D4.3: the old teacher withholds recommendations: this share of their prestige, off the score
+
 _ACADEMIC_POSTS = (Position.PRIVATDOZENT, Position.EXTRAORDINARIUS, Position.ORDINARIUS, Position.EMERITUS)
 
 
@@ -370,7 +379,7 @@ def _maybe_open_lobbying(state: GameState, content: Content, vac: Vacancy) -> No
     options: list[DecisionOption] = [DecisionOption(id=STAY_OUT, label="Stay out of it")]
     for c in cands:
         where = state.universities[c.university_id].name if c.university_id else "outside the universities"
-        mark = " (you)" if c.id == p.id else " (your lineage)" if c.id in lineage else ""
+        mark = " (you)" if c.id == p.id else " (your school)" if c.id in lineage else ""
         f = friendship(state, p.id, c.id)
         rule = barred(state, content, c, vac)
         if rule is not None:
@@ -703,7 +712,7 @@ def appoint(state: GameState, content: Content, c: Character, vac: Vacancy,
     is_player = c.id == state.player_character_id
     close = not is_player and state.player.alive and close_to_player(state, c)
     if digest is not None and not is_player and not close:
-        mark = " (your lineage)" if c.id in _lineage_ids(state) else ""
+        mark = " (your school)" if c.id in _lineage_ids(state) else ""
         digest.append((c.id, f"{c.name}{mark} to {chair_title(content, state, vac)}{called_from}"))
     else:
         state.add_log(f"{c.name} is appointed to {chair_title(content, state, vac)}{called_from}.",
@@ -711,4 +720,4 @@ def appoint(state: GameState, content: Content, c: Character, vac: Vacancy,
     if is_player:
         _notice(state, f"You are appointed to {chair_title(content, state, vac)}{called_from}.")
     elif close:
-        _notice(state, f"{c.name}, of your lineage, is appointed to {chair_title(content, state, vac)}{called_from}.")
+        _notice(state, f"{c.name}, of your school, is appointed to {chair_title(content, state, vac)}{called_from}.")

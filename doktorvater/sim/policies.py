@@ -22,6 +22,7 @@ from doktorvater.engine.systems.research import CHOOSE_PROBLEM, PUBLISH_OR_HOLD,
 from doktorvater.engine.systems.appointments import ACCEPT, APPOINTMENT, CALL, STAY_OUT
 from doktorvater.engine.systems.events import EVENT, SEEN, SHATTERING
 from doktorvater.engine.systems.students import DONE_OPTION, PETITION_PREFIX, RECRUIT
+from doktorvater.engine.systems.doubt import ATTACKED, LETTER, READING
 from doktorvater.engine.systems.succession import NOT_YET, SUCCESSION
 from doktorvater.engine.view import PlayerView
 
@@ -68,6 +69,11 @@ class Policy:
     min_signal = 0.0  # only take candidates whose average signalled Insight+Rigor is at least this
     retire_age: int | None = 70  # retire (if an heir is willing) at this age
     replicate_every: int | None = None  # start a replication every this many terms (if none in progress)
+    doubts_only = True  # D3: replicate only what you have a reason to doubt
+    on_reading = "sit"  # D3: sit | support_strong (support a strong reading, sit otherwise) | attack (whenever allowed)
+    on_attacked = "ignore"  # D3: concede | reply | patch | counter | ignore
+    on_letter = "reply"
+    on_cadet = "let_be"  # D4.3: a student founds a hostile school  # D3: concede | patch | reply | dig_in
     lobby_with_name = False  # also spend prestige when backing your lineage for a chair
     lobby_min_mana = 5.0  # favor + influence saved before lobbying at all
     accept_calls = True
@@ -101,9 +107,13 @@ class Policy:
         if decision.kind == CHOOSE_PROBLEM:
             return self.choose_problem(view, decision)
         if decision.kind == PUBLISH_OR_HOLD:
+            if any(o.id == "rework" for o in decision.options):
+                return "rework"  # D3.10: an error caught in one's own work
             return "hold" if self.hold_terms > 0 else "publish"
         if decision.kind == CREDIT_SPLIT:
             return self.split_credit(view, decision)
+        if decision.kind == "cadet_split":  # D4.3
+            return self.on_cadet
         if decision.kind == COLLAB_INVITE:
             return "accept" if self.accept_invitations else "decline"
         if decision.kind == STANCE:
@@ -126,12 +136,30 @@ class Policy:
             return ACCEPT if self.accept_calls else next(o.id for o in decision.options if o.id != ACCEPT)
         if decision.kind == SHATTERING:
             return SEEN
+        if decision.kind == READING:
+            return self.reading(decision)
+        if decision.kind == ATTACKED:
+            return self.on_attacked
+        if decision.kind == LETTER:
+            return self.on_letter
         if decision.kind == EVENT:
             # Answer as the player character's own temperament would.
             suggested = decision.payload.get("npc_choice")
             if suggested and any(o.id == suggested and o.enabled for o in decision.options):
                 return suggested
         return next(o.id for o in decision.options if o.enabled)
+
+    def reading(self, decision: Decision) -> str:
+        enabled = {o.id for o in decision.options if o.enabled}
+        if self.on_reading == "support_strong" and "strongly supports" in decision.prompt:
+            return "support"
+        strong_against = "strongly against" in decision.prompt
+        weak = "inconclusive" in decision.prompt or "leans against" in decision.prompt
+        if self.on_reading == "attack" and "attack_full" in enabled and weak:
+            return "attack_full"  # the polemicist: attacks on weak readings
+        if self.on_reading == "critic" and "attack_full" in enabled and strong_against:
+            return "attack_full"  # the critic: only on a strong reading against
+        return "sit"
 
     def vote(self, decision: Decision) -> str:
         """Academy votes, prize judging and Nobel nominations: the school first if favoring it, else the best shown."""
@@ -312,7 +340,14 @@ class Policy:
 
 
 def _replication_target(view: PlayerView) -> str | None:
-    """The most important doubtful finding in your field that isn't yours."""
+    """D3: the most important finding you have a doubt about and haven't checked; else (before D3) the most important
+    doubtful finding in your field that isn't yours."""
+    doubted = [f for f in view.findings.values() if f.my_doubt and f.my_doubt.startswith("You have") and not f.refuted
+               and f.published_term is not None and view.player.id not in f.authors]
+    if doubted:
+        return max(doubted, key=lambda f: (f.importance_estimate, f.id)).id
+    if any(f.my_doubt for f in view.findings.values()) or Policy.doubts_only:
+        return None
     best, best_score = None, 0.0
     for f in view.findings.values():
         if f.published_term is None or f.refuted or view.player.id in f.authors or f.discipline_id != view.player.discipline_id:
@@ -414,6 +449,11 @@ class CareerArc(Policy):
     invite_friends = True
     lobby_with_name = True
     circles = ("salon", "naturforscher", "philologenversammlung", "academy")
+    replicate_every = 9  # D3: look into a doubt every three years or so
+    on_reading = "support_strong"  # support when strong, sit when weak, never attack
+    on_attacked = "patch"
+    on_letter = "patch"
+    on_cadet = "reconcile"
 
     def target_allocation(self, view: PlayerView) -> dict[ActionType, float]:
         t = (view.player.age - self.shift_from) / (self.shift_to - self.shift_from)
@@ -454,6 +494,25 @@ class CareerArc(Policy):
         return "generous" if others and all(a in mine for a in others) else "contribution"
 
 
+class Polemicist(CareerArc):
+    """D3: the career arc, but checks every doubt it has and attacks on weak readings (inconclusive or leaning
+    against). The spec expects it to lose on average."""
+
+    name = "polemicist"
+    replicate_every = 3
+    on_reading = "attack"
+    on_attacked = "reply"
+    on_letter = "dig_in"
+
+
+class Critic(CareerArc):
+    """D3: checks its doubts as often as the polemicist, but attacks only on a strong reading against."""
+
+    name = "critic"
+    replicate_every = 3
+    on_reading = "critic"
+
+
 POLICIES: dict[str, type[Policy]] = {
-    p.name: p for p in (NullPolicy, MaxResearch, SchoolBuilder, Cautious, ProdigyHunter, CareerArc)
+    p.name: p for p in (NullPolicy, MaxResearch, SchoolBuilder, Cautious, ProdigyHunter, CareerArc, Polemicist, Critic)
 }

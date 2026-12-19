@@ -489,8 +489,33 @@ class OfficesBalance(C):
     nobel_passed_over: float  # posterity's measure exceeds the laureate's by this: "passed over"
 
 
+class SchoolsBalance(C):
+    """12, D4: schools, cadets and extinction."""
+
+    cohesion_per_member: float = 0.025  # off cohesion per living member beyond the free ones
+    cohesion_free_members: int = 6
+    cohesion_per_generation: float = 0.2  # off per mean generation from the head beyond the first
+    pressure_per_coldness: float = 40.0  # split pressure: coldness toward one's teacher / this
+    pressure_ideology: float = 0.3
+    pressure_paradigm: float = 0.8
+    pressure_program: float = 0.3
+    pressure_cohesion: float = 0.8  # x (1 - cohesion)
+    pressure_inspiration: float = 0.2  # the high-Inspiration, undeferential
+    split_threshold: float = 1.4
+    split_chance: float = 0.12  # a year, once over the threshold
+    drift_chance: float = 0.2  # a year: doctors outside the universities, drifted, leave the school
+    apostate_chance: float = 0.3  # a hostile cadet who is Combative or very inspired renounces in public
+    apostate_friendship: float = -30.0
+    oedipal_doubt: float = 0.6  # a hostile cadet's doubt about the parent's core results
+    extinct_years: int = 15
+    notable_members: int = 8  # extinctions logged for schools this big (or named)
+    revival_chance: float = 0.01  # a year, per extinct school
+    revival_importance: float = 8.0
+
+
 class Balance(C):
     stats: StatGenBalance
+    schools: SchoolsBalance = SchoolsBalance()
     aging: AgingBalance
     mortality: MortalityBalance
     budget: BudgetBalance
@@ -945,6 +970,7 @@ class DoubtSettings(C):
     strain_weight: float
     strain_cap: float
     streit_terms: tuple[int, int]
+    streit_prestige: float
     streit_side_friendship: float
     streit_stress: float
     patch_confidence: float
@@ -968,6 +994,9 @@ class DoubtSettings(C):
     cascade_min: float
     cascade_chance: float
     cascade_max: int
+    cascade_latent: float
+    cascade_cooldown_years: int
+    head_prestige: float
     defector_prestige: float
     reinterpretation_flags: int
 

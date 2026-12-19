@@ -20,6 +20,8 @@ def vacate_positions(state: GameState, c: Character) -> list[tuple[str, int]]:
 
 def die(state: GameState, content: Content, c: Character, cause: str | None = None) -> None:
     c.death_year = state.date.year
+    if c.school_id is not None:
+        state.school_deaths.append(c.id)  # D4.3: a deathbed reconciliation, at year end
     state.note_death()
     c.current_problem_id = None
     vacate_positions(state, c)

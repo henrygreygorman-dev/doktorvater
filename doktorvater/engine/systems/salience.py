@@ -24,7 +24,8 @@ from .relationships import friendship
 EXEMPT = frozenset({
     "notice", "shattering", "choose_problem", "publish_or_hold", "recruit", "succession", "credit_split",
     "career_choice", "hinge_student", "editor_offer", "paradigm_stance", "discipline_move", "contract_offer",
-    "prize_judge",
+    "prize_judge", "reading", "attacked", "letter_received",  # D3: your own work and readings
+    "cadet_split",  # D4: your own school
 })
 CAN_WAIT = frozenset({"event", "collab_invite", "npc_request"})  # held over a term once
 BASE = {"event": 2.0, "appointment": 1.0, "call": 3.5, "collab_invite": 1.5, "npc_request": 1.5,
@@ -103,7 +104,12 @@ def closeness(state: GameState, content: Content, cid: str) -> float:
 
 
 def _near_line(state: GameState) -> set[str]:
-    """The player's students and grand-students, and their teacher's other students (two steps)."""
+    """D4.5: the player's school, students and teacher; before schools exist, students and grand-students and
+    their teacher's other students (two steps)."""
+    if state.school_units:
+        from .schools import stake_ids
+
+        return stake_ids(state) - {state.player_character_id}
     p = state.player
     kids = state.children_index()
     near = set(kids.get(p.id, []))

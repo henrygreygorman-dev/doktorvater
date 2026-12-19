@@ -279,10 +279,11 @@ class DoktorvaterApp(App):
             "Doctorate", "Funding", "Progress", "Problem"
         )
         self.query_one("#lineage", DataTable).add_columns(
-            "Scholar", "Lived", "Position", "University", "Discipline", "Affinity", "Prestige", "Contribution≈"
+            "Scholar", "Lived", "Position", "University", "Discipline", "School", "Affinity", "Prestige", "Contribution≈"
         )
         self.query_one("#literature", DataTable).add_columns(
-            "Status", "Finding", "Authors", "Published", "Venue", "Confidence", "Importance≈", "Tested", "Rests on", "Discipline"
+            "Status", "Finding", "Your view", "Authors", "Published", "Venue", "Confidence", "Importance≈", "Tested", "Rests on",
+            "Discipline"
         )
         self.query_one("#colleagues", DataTable).add_columns(
             "Name", "Age", "Position", "University", "Discipline", "Prestige", "Friendship", "Ideology", "Insight≈", "Rigor≈", "Traits"
@@ -549,6 +550,8 @@ class DoktorvaterApp(App):
                 (n.career or n.occupation or n.position.value).lower() if n.alive else "†",
                 n.university or "—",
                 n.discipline_id,
+                Text("" if n.school in (None, "your school") else n.school,
+                     style="red" if n.school and ("hostile" in n.school or "apostate" in n.school) else "dim"),
                 "" if n.depth == 0 else f"{n.affinity_to_advisor:.0f}",
                 f"{n.prestige:.0f}",
                 f"{n.estimated_contribution:.1f}" if n.estimated_contribution else "",
@@ -580,7 +583,8 @@ class DoktorvaterApp(App):
             rests = [v.findings[d].problem_name for d in f.depends_on if d in v.findings]
             table.add_row(
                 status,
-                f.problem_name,
+                f.problem_name + (" (core)" if f.core else ""),
+                Text(f.my_doubt or "", style="yellow"),
                 ", ".join(n.split()[-1] for n in f.author_names),
                 render.term_label(f.published_term or 0),
                 render.venue_text(f.venue),

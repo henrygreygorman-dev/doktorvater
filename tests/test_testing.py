@@ -5,6 +5,7 @@ import pytest
 from doktorvater.engine import (
     CommandError,
     StartReplication,
+    ResolveDecision,
     StopReplication,
     apply_command,
     load_content,
@@ -87,9 +88,15 @@ def test_replication_by_a_careful_scholar(content):
     assert p.replication_months_left == 0
     before = base.confidence_logodds
     testing.resolve_replications(state, content)
-    assert base.replications[-1].confirmed and base.replications[-1].character_id == p.id
-    assert base.confidence_logodds == pytest.approx(before + tb.replication_confirm)
     assert p.replicating_finding_id is None
+    # D3: the reading is private until the player acts on it
+    assert base.confidence_logodds == before and not base.replications
+    d = next(d for d in state.pending_decisions if d.kind == "reading")
+    assert "supports" in d.prompt
+    apply_command(state, content, ResolveDecision(decision_id=d.id, option_id="support"))
+    assert base.replications[-1].confirmed and base.replications[-1].character_id == p.id
+    assert base.confidence_logodds > before
+    assert p.id in base.supporters
 
 
 def test_replication_rules(content):
@@ -102,18 +109,13 @@ def test_replication_rules(content):
         apply_command(state, content, StopReplication())
 
 
-def test_a_failed_replication_can_refute_and_reopen(content):
+def test_a_refutation_reopens_the_question(content):
     state = new_game(content, 1)
     resolve_all(state, content)
     author, base, force = _em_chain(state, content, sound=False)
-    base.confidence_logodds = -0.5  # already doubted
     replicator = _npc(state, skip={author.id})
-    replicator.stats_true.set("rigor", 20.0)
-    testing.start_replication(state, content, replicator, base)
-    replicator.replication_months_left = 0
     author_before, rep_before = author.prestige, replicator.prestige
-    testing.resolve_replications(state, content)
-    assert not base.replications[-1].confirmed
+    testing.refute(state, content, base, by=replicator.id)
     assert base.refuted
     assert author.prestige < author_before
     assert replicator.prestige > rep_before

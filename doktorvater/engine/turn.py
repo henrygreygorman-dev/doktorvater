@@ -27,6 +27,8 @@ from .systems import (
     collaboration,
     culture,
     currents,
+    doubt,
+    schools,
     disciplines,
     fieldwork,
     paradigms,
@@ -161,6 +163,7 @@ def phase_testing(ctx: TermContext) -> None:
     state, content = ctx.state, ctx.content
     testing.resolve_replications(state, content)
     testing.npc_start_replications(state, content)
+    doubt.streits_term(state, content)  # D3
     if state.date.is_year_end and state.date.year % 10 == 0:
         testing.posterity_drift(state, content)
 
@@ -203,6 +206,8 @@ def phase_aging_and_mortality(ctx: TermContext) -> None:
         relationships.year_end(ctx.state, ctx.content)
         currents.year_end(ctx.state, ctx.content)
         culture.year_end(ctx.state, ctx.content)
+        doubt.year_end(ctx.state, ctx.content)
+        schools.year_end(ctx.state, ctx.content)  # D4
         knowledge.year_end(ctx.state, ctx.content)
         stress.year_end(ctx.state, ctx.content)
         careers.year_end(ctx.state, ctx.content)

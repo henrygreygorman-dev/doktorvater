@@ -97,6 +97,9 @@ def create_finding(
         depends_on=[state.problems[req].finding_id for req in p.requires if state.problems[req].finding_id],
     )
     state.findings[f.id] = f
+    from . import doubt
+
+    doubt.tag_finding(state, content, f)  # D3: hidden flaw type, core or periphery
     p.progress_true.pop(c.id, None)
     p.progress_rumor.pop(c.id, None)
     if c.current_problem_id == p.id:
@@ -422,11 +425,15 @@ def open_publish_or_hold(state: GameState, content: Content, f: Finding) -> None
         else " Nobody else is known to be working on it."
     )
     growth = content.balance.research.hold_importance_growth
+    caught = _self_audit(state, content, f)
+    audit_txt = (" Going over it once more, you find an error in it. You could go back to work on it (keeping most "
+                 "of your progress), or publish it as it stands." if caught else "")
     open_decision(
         state,
         PUBLISH_OR_HOLD,
-        f"A result on “{p.name}” is ready (importance ≈ {f.importance_estimate:.1f}).{rival_txt}",
-        [
+        f"A result on “{p.name}” is ready (importance ≈ {f.importance_estimate:.1f}).{rival_txt}{audit_txt}",
+        ([DecisionOption(id="rework", label="Go back to work on it",
+                         tip="You keep about two thirds of your progress; nothing is published.")] if caught else []) + [
             DecisionOption(id="publish", label="Publish now and claim priority"
                            + stress.price_label(content, state.player, "publish_at_once"),
                            tip=stress.price_tip(content, state.player, "publish_at_once")),
@@ -435,16 +442,42 @@ def open_publish_or_hold(state: GameState, content: Content, f: Finding) -> None
                            tip=stress.price_tip(content, state.player, "hold")),
         ],
         character_id=state.player_character_id,
-        payload={"finding_id": f.id},
+        payload={"finding_id": f.id, "caught": caught},
     )
+
+
+def _self_audit(state: GameState, content: Content, f: Finding) -> bool:
+    """D3.10: the player checks their own work before publishing; Rigor catches errors, and so on by flaw type."""
+    if content.doubt is None or f.sound_true:
+        return False
+    from . import doubt
+
+    import math
+
+    sens = doubt.sensitivity(content, state.player, f.flaw or "calculation")
+    return state.rng.bernoulli(1.0 - math.exp(-content.doubt.settings.notice_rate * sens * 1.5))
 
 
 @register_resolver(PUBLISH_OR_HOLD)
 def _resolve_publish_or_hold(state: GameState, content: Content, d: Decision, option_id: str) -> None:
     f = state.findings[d.payload["finding_id"]]
     pc = state.player
+    if option_id == "rework":
+        p = state.problems[f.problem_id]
+        f.held = False
+        f.withdrawn = True
+        p.progress_true[pc.id] = max(p.progress_true.get(pc.id, 0.0), 0.67 * p.difficulty)
+        if pc.current_problem_id is None and pc.joined_id is None and is_open(state, p):
+            pc.current_problem_id = p.id
+        return
     stress.choice(state, content, pc, "publish_at_once" if option_id == "publish" else "hold")
     if option_id == "publish" and f.held:
+        if d.payload.get("caught"):
+            from .events import add_ledger
+
+            add_ledger(state, pc, "act", f"Published “{state.problems[f.problem_id].name}” knowing it had an error",
+                       [], magnitude=round(f.importance_estimate, 2), finding_ids=[f.id], revealed=False,
+                       source="published_known_error")
         publish(state, content, f)
 
 

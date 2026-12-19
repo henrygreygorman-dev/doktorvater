@@ -210,6 +210,12 @@ def lineage_header(view: PlayerView) -> Text:
     t.append(f"  ({parts}; estimates only)\n▶ you  ◆ played before  dim: dead.  ")
     if view.can_retire:
         t.append("Press r to retire and hand on the work.", style="cyan")
+    sc = view.school
+    if sc is not None:
+        t.append(f"\n{sc.name}: {sc.living_members} living, {sc.members_in_posts} in posts, {sc.cohesion}"
+                 f"{', led by ' + sc.head if sc.head else ''}.")
+        if sc.cadets:
+            t.append(f" Split from it: {'; '.join(sc.cadets)}.", style="dim")
     return t
 
 def tested_text(f) -> str:
@@ -230,7 +236,8 @@ def literature_header(view: PlayerView) -> Text:
     t.append(
         "Confidence moves as findings are tested: each result built on them that works raises it; unexplained failures "
         "lower everything they rested on; replications move it most. Below 10% a finding counts as refuted. "
-        "Select a row to replicate it (2–4 research-months; careless replicators can get it wrong)."
+        "Select a row to replicate it (2–4 research-months): you get a private reading, never certainty, and then choose "
+        "to keep it to yourself, confirm it, write to the author, hand it on, or attack it in print."
     )
     return t
 

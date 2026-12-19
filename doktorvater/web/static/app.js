@@ -130,7 +130,8 @@ const G = {
   yours: "Your progress on it (kept if you switch away).",
   others: "Others said to be working on it, and how far along, as heard.",
   difficulty: "How hard the problem is, from 1 to 12.",
-  tested: "Results built on it, and replications (✓ confirmed, ✗ failed).",
+  tested: "Results built on it, and replications made public (✓ confirmed in print, ✗ attacked in print). Hover for who.",
+  doubt: "What you privately think of it: a doubt from reading it or building on it, or your own replication's reading. Nobody else knows.",
   affinity: "How much they consider themselves yours. Below 40 they won't carry on your work or count as your heir.",
   stake: "Your lineage's share of everyone's visible contribution to the program.",
   health: "Of the last twenty years' results, how many have been built on versus refuted. Progressive programs attract people; degenerating ones lose them.",
@@ -551,6 +552,7 @@ function programDetail(pr) {
   let h = `<h2>${esc(pr.name)}</h2><p>Health: <span class="${HEALTH_CLASS[pr.health] || ""}">${esc(pr.health)}</span>`;
   if (!["young", "quiet"].includes(pr.health))
     h += ` — of the last twenty years' results, ${pct(pr.built_on_share)} have been built on, ${pct(pr.refuted_share)} refuted.`;
+    if (pr.attacks_recent) h += ` ${pr.attacks_recent} public ${pr.attacks_recent === 1 ? "attack" : "attacks"} on its results in that time.`;
   h += `</p>`;
   if (pr.paradigm) h += `<p class="muted">Paradigm: ${esc(pr.paradigm)} (${esc(pr.paradigm_status)})</p>`;
   h += `<p class="hint"><i>Only questions you know of are listed; others may be out there. Reading, your students, colleagues and friends bring more to light.</i></p>`;
@@ -610,7 +612,11 @@ function testedText(f) {
     const bad = f.replications.length - ok;
     parts.push(`✓${ok}${bad ? ` ✗${bad}` : ""}`);
   }
-  return parts.join(" · ") || "untested";
+  if (f.patched) parts.push(`patched ×${f.patched}`);
+  if (f.rehabilitated) parts.push("rehabilitated");
+  const who_ = [...(f.supporters || []).map((n) => `confirmed by ${n}`), ...(f.attackers || []).map((n) => `attacked by ${n}`)];
+  const txt = parts.join(" · ") || "untested";
+  return who_.length ? `<span${tip(who_.join("\n"))}>${txt}</span>` : txt;
 }
 function findingStatus(f) {
   let s = f.held ? "HELD" : f.in_press ? "in press" : f.withdrawn ? "withdrawn" : f.scooped ? "scooped" : f.refuted ? "REFUTED" : "published";
@@ -754,6 +760,8 @@ function tabLineage() {
   const parts = w.map((x, i) => `${names[Math.min(i, 3)]} ×${x}`).join(", ");
   let h = `<p><b>Estimated lineage score: ${num(V.lineage_estimated_score)}</b> <span class="hint">(${esc(parts)}; estimates only). ▶ you · ◆ played before · grey: dead.</span>
     ${V.can_retire && !V.game_over ? `<button data-act="retire">Retire…</button>` : ""}</p>`;
+  const sc = V.school;
+  if (sc) h += `<p${tip("The genealogy below is permanent: everyone you and your students advised. Your school is the living part of it that still works with you: students who drift far from their teacher and have students or a chair of their own may found schools of their own, friendly or hostile. You are asked about what concerns your school.")}><b>${esc(sc.name)}</b>: ${sc.living_members} living, ${sc.members_in_posts} in posts, ${esc(sc.cohesion)}${sc.head ? `, led by ${esc(sc.head)}` : ""}.${sc.cadets.length ? ` Schools that split from it: ${esc(sc.cadets.join("; "))}.` : ""}</p>`;
   h += table({
     id: "lineage", filter: true, rows: V.lineage, rowId: (n) => n.id,
     rowClass: (n) => (n.is_player ? "current" : n.alive ? "" : "dim"),
@@ -763,6 +771,7 @@ function tabLineage() {
       { label: "Position", cell: (n) => (n.alive ? posText(n) : "†") },
       { label: "University", cell: (n) => esc(n.university || "—") },
       { label: "Discipline", cell: (n) => esc(n.discipline_id) },
+      { label: "School", cell: (n) => (n.school === "your school" ? "" : `<span class="${/hostile|apostate/.test(n.school || "") ? "red" : "hint"}">${esc(n.school || "")}</span>`) },
       { label: "Affinity", tip: G.affinity, num: true, cell: (n) => (n.depth === 0 ? "" : n.affinity_to_advisor.toFixed(0)), sort: (n) => n.affinity_to_advisor },
       { label: "Prestige", num: true, cell: (n) => n.prestige.toFixed(0), sort: (n) => n.prestige },
       { label: "Contribution≈", tip: G.contribution, num: true, cell: (n) => (n.estimated_contribution ? num(n.estimated_contribution) : ""), sort: (n) => n.estimated_contribution },
@@ -780,7 +789,7 @@ function tabLiterature() {
   const rows = Object.values(V.findings)
     .filter((f) => f.published_term != null && (f.discipline_id === V.player.discipline_id || Object.keys(f.authors).some((a) => lin.has(a))))
     .sort((a, b) => (b.published_term || 0) - (a.published_term || 0));
-  let h = `<p><b>Published work in your field and your lineage's.</b> <span class="hint">Confidence moves as findings are tested: each result built on them that works raises it; unexplained failures lower everything they rested on; replications move it most. Below 10% a finding counts as refuted. Click a row to replicate it (2–4 research-months; careless replicators can get it wrong).</span></p>`;
+  let h = `<p><b>Published work in your field and your lineage's.</b> <span class="hint">Confidence moves as findings are tested: each result built on them that works raises it; unexplained failures lower everything they rested on; replications move it most. Below 10% a finding counts as refuted. Click a row to replicate it (2–4 research-months). A replication gives you a private reading, never certainty: noise, your apparatus and your feelings about the author all play a part. Then you choose: keep it to yourself, confirm it, write to the author, hand it to someone, or attack it in print. You can attack only what you have real reason to doubt.</span></p>`;
   if (V.player.replicating_finding_id) h += `<div class="toolbar"><button data-act="stop-replication">Stop replicating</button></div>`;
   h += table({
     id: "literature", filter: true, rows, limit: 600, rowId: (f) => f.id,
@@ -789,7 +798,8 @@ function tabLiterature() {
     cols: [
       { label: "Status", cell: (f) => f.refuted ? `<span class="red">refuted</span>` : f.id === V.player.replicating_finding_id ? `<span class="cyan">replicating</span>`
         : Object.keys(f.authors).some((a) => lin.has(a)) ? `<span class="green">lineage</span>` : "" },
-      { label: "Finding", wrap: true, cell: (f) => esc(f.problem_name) },
+      { label: "Finding", wrap: true, cell: (f) => esc(f.problem_name) + (f.core ? ` <span class="hint"${tip("One of the results its program stands on: attacking it is attacking a school.")}>core</span>` : "") },
+      { label: "Your view", tip: G.doubt, wrap: true, cell: (f) => f.my_doubt ? `<span class="${/against|doubt|unease/.test(f.my_doubt) ? "yellow" : ""}">${esc(f.my_doubt)}</span>` : "", sort: (f) => (f.my_doubt ? 1 : 0) },
       { label: "Authors", cell: (f) => Object.keys(f.authors).map((a, i) => who(a, lastName(f.author_names[i] || a))).join(", ") },
       { label: "Published", cell: (f) => termLabel(f.published_term || 0), sort: (f) => f.published_term },
       { label: "Venue", tip: G.venue, cell: (f) => venueText(f.venue) },

@@ -246,6 +246,8 @@ class Character(Model):
     current_drift: dict[str, float] = Field(default_factory=dict)
     public_rep: dict[str, float] = Field(default_factory=dict)
     circle: str | None = None  # D2.2: where their cultivation months go (circles.yaml); None: no circle in particular
+    school_id: str | None = None  # D4: the live school they belong to (None: none, or drifted away)
+    school_drifted: bool = False
 
     def __setattr__(self, name: str, value: object) -> None:
         if name in _POS_FIELDS:
@@ -639,6 +641,26 @@ class NobelPrize(Model):
     passed_over_true: str | None = None  # hidden: whom posterity would have chosen (revealed at the reckoning)
 
 
+class School(Model):
+    """D4: a live school (not the genealogy, which never changes)."""
+
+    id: str
+    founder_id: str
+    head_id: str | None
+    parent_id: str | None = None  # the school it split from
+    relation: Literal["main", "cordial", "hostile", "apostate"] = "main"  # toward the parent
+    discipline_id: str
+    member_ids: list[str] = Field(default_factory=list)  # everyone who has belonged and not left (dead included)
+    founded_term: int
+    last_member_term: int  # when a new doctoral member last joined
+    status: Literal["active", "dormant", "extinct"] = "active"
+    dormant_since: int | None = None
+    extinct_term: int | None = None
+    revived_term: int | None = None
+    name: str | None = None
+    cohesion: float = 1.0
+
+
 class Doubt(Model):
     """D3: a character's private doubt about a finding (a flag), and their readings of it if they replicated."""
 
@@ -668,6 +690,8 @@ class Attack(Model):
     grudge: bool = False  # driven by hostility and poor judgment
     cascade: bool = False  # part of a wave
     settled: bool = False
+    prestige_delta: float = 0.0  # what it has brought the attacker so far (gains, losses, vindication)
+    strength: float = 0.0  # the reading it rested on (how far against)
 
 
 class Streit(Model):
@@ -758,6 +782,10 @@ class GameState(Model):
     streits: list[Streit] = Field(default_factory=list)
     program_anomalies: dict[str, float] = Field(default_factory=dict)
     program_heads: dict[str, str] = Field(default_factory=dict)  # program -> its leading living author
+    program_released: dict[str, int] = Field(default_factory=dict)  # program -> term of its last wave
+    # D4 (12)
+    school_units: dict[str, School] = Field(default_factory=dict)
+    school_deaths: list[str] = Field(default_factory=list)  # who died this year (for deathbed reconciliations)
     appointment_record: list[AppointmentRecord] = Field(default_factory=list)
     ledger: list[LedgerEntry] = Field(default_factory=list)
     event_hooks: list[EventHook] = Field(default_factory=list)  # cleared every term by the events phase

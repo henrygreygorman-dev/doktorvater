@@ -113,6 +113,18 @@ class PlayerCharacterView(CharacterView):
     patron_tip: str | None = None
 
 
+class SchoolView(V):
+    """D4: a school as the player sees it."""
+
+    name: str
+    head: str | None
+    living_members: int
+    members_in_posts: int
+    cohesion: str  # close-knit | holding together | loose | fraying
+    cadets: list[str] = []  # "X's school (hostile)"
+    status: str = "active"
+
+
 class CircleView(V):
     id: str
     name: str
@@ -327,6 +339,14 @@ class FindingView(V):
     venue: str | None = None  # journal name, "proceedings" or "printed privately"
     in_press: bool = False
     withdrawn: bool = False  # a referee caught an error; the authors went back to work
+    # D3 (12)
+    my_doubt: str | None = None  # the player's private doubt or reading, in words
+    can_attack: bool = False
+    core: bool = False  # what its program stands on
+    supporters: list[str] = []  # who confirmed it in print
+    attackers: list[str] = []  # who attacked it in print
+    patched: int = 0
+    rehabilitated: bool = False
 
 
 class ReplicationView(V):
@@ -449,6 +469,7 @@ class ProgramView(V):
     paradigm_status: str = "reigning"  # reigning | dormant | challenging | adopted | superseded
     built_on_share: float
     refuted_share: float
+    attacks_recent: int = 0  # D3: public attacks on its findings in the last twenty years
     known_open: int
     solved_minor: int  # minor results, not listed one by one
     problems: list[ProgramProblemView]
@@ -608,6 +629,7 @@ class LineageNodeView(V):
     was_player: bool
     career: str | None = None
     occupation: str | None = None
+    school: str | None = None  # D4: "your school", or the school they founded or joined after leaving it
 
 
 class PlayerView(V):
@@ -638,6 +660,7 @@ class PlayerView(V):
     interaction_queue: list[QueuedView] = []  # M9: planned interactions, paid next term
     currents: list[CurrentView] = []  # D1: the world's weather, and where the player stands
     public_standing: list[StandingView] = []  # D1.4: the player's own public reputation, roughly
+    school: "SchoolView | None" = None  # D4: the player's school
     prompt_cap: int = 3  # D1.5: how many choices a term reach the player
     _parts: "_Parts" = PrivateAttr()
 
@@ -958,6 +981,7 @@ class _Parts:
                    else "proceedings" if f.venue_kind == "proceedings" else None),
             in_press=f.in_press,
             withdrawn=f.withdrawn,
+            **_doubt_fields(state, content, f),
         )
 
     def findings(self) -> dict[str, FindingView]:
@@ -1031,6 +1055,7 @@ class _Parts:
                     was_player=c.id in state.player_history,
                     career=_career_name(content, c),
                     occupation=_occupation(state, content, c),
+                    school=_school_label(state, content, c),
                 )
             )
         return nodes, round(score, 2)
@@ -1161,6 +1186,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
         schools={state.characters[r].name: n for r, n in sorted(state.schools.items()) if r in state.characters},
         currents=current_views(state, content) if content.currents else [],
         public_standing=standing_views(content, p) if p.alive else [],
+        school=school_view(state, content) if state.school_units else None,
         prompt_cap=state.prompt_cap,
         vacancies=[
             VacancyView(
@@ -1389,6 +1415,8 @@ def _programs(state: GameState, content: Content, problem_views: dict, names: di
             lineage_stake=round(programs.share(state, prog_id, lineage_ids, pub), 3),
             player_stake=round(programs.share(state, prog_id, {p.id}, pub), 3),
             health=label, built_on_share=built, refuted_share=refuted,
+            attacks_recent=sum(1 for a in state.attacks if state.date.index - a.term <= 60
+                               and a.finding_id in state.findings and state.findings[a.finding_id].program_id == prog_id),
             paradigm=content.paradigms[prog.paradigm_id].name if prog.paradigm_id in content.paradigms else prog.paradigm_id,
             paradigm_status=paradigms.status(state, prog.paradigm_id),
             known_open=sum(1 for r in rows if r.status == "open"),
@@ -1675,6 +1703,61 @@ def standing_views(content: Content, c, min_abs: float = 0.0) -> list[StandingVi
             continue
         out.append(StandingView(faction=fid, name=content.factions[fid].name, word=currents.rep_word(v),
                                 band=currents.rep_band(v)))
+    return out
+
+
+def _school_label(state: GameState, content: Content, c) -> str | None:  # type: ignore[no-untyped-def]
+    if not state.school_units:
+        return None
+    from .systems import schools
+
+    sc = schools.school_of(state, c)
+    if sc is None:
+        return "drifted away" if c.school_drifted else None
+    if sc.id == state.player.school_id:
+        return "your school"
+    rel = {"cordial": "", "hostile": ", hostile", "apostate": ", apostate", "main": ""}[sc.relation]
+    return f"{schools.name(state, content, sc)}{rel}"
+
+
+def school_view(state: GameState, content: Content) -> "SchoolView | None":
+    from .systems import schools
+
+    sc = schools.school_of(state, state.player)
+    if sc is None:
+        return None
+    living = schools.living_members(state, sc)
+    head = state.characters.get(sc.head_id or "")
+    word = ("close-knit" if sc.cohesion >= 0.8 else "holding together" if sc.cohesion >= 0.55
+            else "loose" if sc.cohesion >= 0.3 else "fraying")
+    cadets = [f"{schools.name(state, content, x)} ({x.relation})" for x in state.school_units.values()
+              if x.parent_id == sc.id]
+    return SchoolView(name=schools.name(state, content, sc), head=head.name if head else None,
+                      living_members=len(living), members_in_posts=sum(1 for m in living if m.position in schools.POSTED),
+                      cohesion=word, cadets=cadets, status=sc.status)
+
+
+def _doubt_fields(state: GameState, content: Content, f) -> dict:  # type: ignore[no-untyped-def]
+    """D3: what the player privately thinks of a finding, and its public record of support and attack."""
+    if content.doubt is None:
+        return {}
+    from .systems import doubt
+
+    out: dict = {"core": f.core, "patched": f.patched, "rehabilitated": f.rehabilitated}
+    if f.supporters:
+        out["supporters"] = [state.characters[c].name for c in sorted(f.supporters) if c in state.characters]
+    att = [a for a in state.attacks if a.finding_id == f.id] if state.attacks else []
+    if att:
+        out["attackers"] = sorted({state.characters[a.attacker_id].name for a in att if a.attacker_id in state.characters})
+    p = state.player
+    d = state.doubts.get(f"{f.id}|{p.id}")
+    if d is not None:
+        if d.reading_n:
+            out["my_doubt"] = (f"Your replication {doubt.shown_band(content, p, d.reading or 0.0)} it "
+                               f"({doubt.trust_note(state, content, p, f, d.reading_n)})")
+        else:
+            out["my_doubt"] = f"You have {doubt.word(d.strength)} about it"
+        out["can_attack"] = doubt.can_attack(content, d) is None
     return out
 
 

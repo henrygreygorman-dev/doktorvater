@@ -112,6 +112,30 @@ class GameSummary:
     encounters_played: int = 0  # encounters the played characters had
     patrons_player: int = 0  # times a patron took up a played character
     patrons_all: int = 0
+    # D3 (12)
+    attacks: int = 0  # public attacks in print
+    attacks_per_field_decade: float = 0.0
+    attacks_persuaded: float = 0.0  # share
+    grudge_share: float = 0.0  # share of attacks driven by hostility and poor judgment (cascades excluded)
+    cascade_attacks: int = 0
+    streits: int = 0
+    supports: int = 0
+    player_attacks: int = 0
+    player_supports: int = 0
+    player_attack_net: float = 0.0  # prestige the played characters' attacks brought them, net (vindication included)
+    sat_omissions: int = 0  # the player sat on a clear failure in important work
+    rehabilitated: int = 0
+    # D4 (12)
+    schools: int = 0  # schools with two or more members ever
+    schools_extinct_share: float = 0.0
+    school_max: int = 0
+    school_median: float = 0.0
+    big_schools_with_cadet: float = 0.0  # share of schools of 10+ members with a cadet school
+    cadets: int = 0
+    cadets_hostile: int = 0
+    apostates: int = 0
+    revivals: int = 0
+    player_school_members: int = 0
     # 10, M9: stress
     terms_stress_level: tuple[int, int, int, int] = (0, 0, 0, 0)  # terms the played character spent at each level
     player_episodes: int = 0
@@ -384,6 +408,49 @@ def _d1(state: GameState, content: Content) -> dict[str, object]:
         patrons_player=sum(1 for e in state.log if e.kind == "patron" and " takes up " in e.text
                            and any(cid in played for cid in e.character_ids)),
         patrons_all=sum(1 for e in state.log if e.kind == "patron" and " takes up " in e.text),
+        **_d3(state, content, played),
+        **_d4(state),
+    )
+
+
+def _d4(state: GameState) -> dict[str, object]:
+    sc = [s for s in state.school_units.values() if len(s.member_ids) >= 2 or s.parent_id]
+    sizes = sorted(len(s.member_ids) for s in sc)
+    big = [s for s in sc if len(s.member_ids) >= 10]
+    parents = {s.parent_id for s in state.school_units.values() if s.parent_id}
+    mine = state.school_units.get(state.characters[state.lineage_root_id].school_id or "")
+    return dict(
+        schools=len(sc),
+        schools_extinct_share=round(sum(s.status == "extinct" for s in sc) / len(sc), 3) if sc else 0.0,
+        school_max=sizes[-1] if sizes else 0,
+        school_median=_quantile(sizes, 0.5) if sizes else 0.0,
+        big_schools_with_cadet=round(sum(s.id in parents for s in big) / len(big), 3) if big else 0.0,
+        cadets=sum(1 for s in state.school_units.values() if s.parent_id),
+        cadets_hostile=sum(1 for s in state.school_units.values() if s.relation in ("hostile", "apostate")),
+        apostates=sum(1 for s in state.school_units.values() if s.relation == "apostate"),
+        revivals=sum(1 for s in state.school_units.values() if s.revived_term is not None),
+        player_school_members=len(mine.member_ids) if mine else 0,
+    )
+
+
+def _d3(state: GameState, content: Content, played: set[str]) -> dict[str, object]:
+    at = state.attacks
+    plain = [a for a in at if not a.cascade]
+    decades = max(1.0, (state.date.year - 1810) / 10)
+    fields = max(1, len(content.disciplines))
+    return dict(
+        attacks=len(at),
+        attacks_per_field_decade=round(len(at) / decades / fields, 3),
+        attacks_persuaded=round(sum(a.persuaded for a in at) / len(at), 3) if at else 0.0,
+        grudge_share=round(sum(a.grudge for a in plain) / len(plain), 3) if plain else 0.0,
+        cascade_attacks=sum(a.cascade for a in at),
+        streits=sum(1 for e in state.log if e.kind == "streit" and "begins" in e.text),
+        supports=sum(len(f.supporters) for f in state.findings.values()),
+        player_attacks=sum(1 for a in at if a.attacker_id in played),
+        player_attack_net=round(sum(a.prestige_delta for a in at if a.attacker_id in played), 1),
+        player_supports=sum(1 for f in state.findings.values() for c in f.supporters if c in played),
+        sat_omissions=sum(1 for e in state.ledger if e.source_event_id == "sat_on_reading"),
+        rehabilitated=sum(1 for f in state.findings.values() if f.rehabilitated),
     )
 
 

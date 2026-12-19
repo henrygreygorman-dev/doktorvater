@@ -435,3 +435,184 @@ Add to this list as decisions come up during implementation. When something is d
   (0.27). Played-character publications fell (44 to 35), partly noise between runs of 12 games and partly the months
   now spent in circles; watch it. `rep_eminent` was raised from 4 to 6 to bring eminent standing to about half;
   "typical" is not yet two to three camps for all.
+
+## D3 decisions (provisional)
+
+- **Data** in `content/doubt.yaml`: flaw weights by field, which stats catch which flaw, each field's replication
+  verb and noise, and every number below.
+- **Flaw types** are drawn when an unsound finding is made (mathematics: no artifacts; chemistry and physiology:
+  mostly artifacts; philology and history: mostly literature). **Core** findings: no prerequisite inside their
+  own program, or two or more problems in it rest on them.
+- **Noticing** happens when someone reads (the player: three findings a term among those their problem rests on
+  and the top fifteen of their field; NPCs who read: one a year with chance 0.25), builds on a finding (one month's
+  worth), or fails to build on it (four months' worth). Chance 1 - exp(-0.35 x months x sensitivity x scrutiny),
+  where sensitivity is the weighted stats / 10. False flags come at 0.04 a month, x (1 + 0.12 x (Insight -
+  Rigor)) x scrutiny². Scrutiny: rivals x1.6; friends x0.6; teacher, student or co-author x0.6; across a
+  paradigm contest x1.4. The player hears of a new doubt only if it is clear (0.5+) and the work matters (estimated
+  importance 3+, or their own problem rests on it); faint ones show in the Literature tab.
+- **Gate**: the player may replicate anything (time is the gate), but may attack only with a doubt of 0.35+ and a
+  reading that doesn't support. NPCs replicate only what they doubt (0.5+, chance 0.25 a term), plus rare routine
+  checks (0.003 a term). The old random replications and their direct confidence changes are gone; a replication
+  is private until acted on, and only confirmations and attacks count as the public record.
+- **The reading**: truth (±1) + noise + bias. Noise: the verb's sigma x (12 / Rigor)^0.7 x (1 + 0.25 ln(difficulty /
+  100)) x 1.4 without the apparatus. The first try scaled linearly with difficulty, which made readings near random
+  (difficulties run 90 to 860). Bias: deference (0.35 x author prestige / 200, not for the Combative or
+  Ambitious), friendship, hostility, the other side of a paradigm. Repeated replications average. Bands: strongly
+  supports (1+), leans toward supporting, inconclusive (±0.35), leans against, strongly against (-1). The
+  overconfident (Inspiration 4+ above Rigor) see "leans" as "strongly".
+- **The five choices**, unanswered, are not lapsed: decisions must be answered before the term advances, so
+  "lapse to Sit" didn't apply. Sit: Erudition +0.05; an omission on the ledger if the reading is -1 or lower and the
+  estimated importance 6+. Support: confidence + 1.2 / (1 + 0.3 x earlier supporters); prestige 1.5 x importance
+  / (1 + earlier supporters); a rival's support counts 1.5x and warms more; supporters lose importance x strength
+  when the finding falls. Letter: a quarter month of correspondence; the author concedes (more likely if they
+  half-know: unsound and Rigor 14+), patches, replies or digs in (a hidden ledger act if they half-knew). Hand
+  on: a student or friend in the field publishes a correction; 30% that it comes out.
+- **Attacks**: persuasion log-odds = -0.3 + 1.6 x reading strength + Rigor, Charm, 0.3 x log standing ratio,
+  friends in the field, earlier public failures, minus a core finding's defence (0.35 x log(1 + members working on
+  the program)), plus 0.8 with an alternative program of one's own, minus the intensity's threshold (query -0.3,
+  correction 0.8, full 1.6). Persuaded: a full refutation refutes; a correction or query lowers confidence.
+  Prestige for the attacker scales with how much was built on it; punching down pays 0.3x; failing costs prestige
+  and stress. Vindication: an unheeded attacker gets credit when the finding later falls; a sound finding refuted
+  comes back (rehabilitated, 8% a year once ten years have passed and its question has been answered again soundly),
+  and those who persuaded the field lose prestige, with a hidden ledger act.
+- **Authors answer**: concede, reply, patch, audit the attacker, or ignore. A reply becomes a **Streit** (two to four
+  terms; friends take sides; both under strain; then the field decides again) only when one side has prestige 120+;
+  otherwise it is a short rejoinder. The first read had twenty Streits a game; now about seven.
+- **NPCs attack** only when the reading against reaches 1.1 + 0.4 x author prestige / 100 + Forbearance, lowered
+  by hostility, Rigor under 10 and, for the ambitious and inspired, an eminent target, and the estimated importance
+  is 4+ (or a grudge drives it). Strong supporting readings are confirmed in print 40% of the time; readings
+  against otherwise lead to a letter (40%) or silence.
+- **Programs**: anomalies (+0.1 a doubt, +0.5 a failed build, +1 an attack, x2 if persuaded; -0.15 per result
+  that holds; x0.85 a year) feed the paradigm's strain (x0.08, at most 1.5). **Latent doubt** is the doubts nobody
+  acted on. A **wave** releases them (up to three attacks, each with chance 0.2) when the program's eminent head
+  (prestige 100+) dies or retires, when someone of prestige 150+ persuades the field against a core finding, or
+  when its paradigm falls (then readers in the field also get new doubts about its top findings). A program's
+  latent doubt must be 2.5+, and waves come at most once a decade per program.
+- **D3.10 self-audit** is in: before publishing, the player may catch their own error (by flaw type and stats) and go
+  back to work keeping two thirds of the progress, or publish anyway (a hidden ledger act).
+- **D3.9** is only partly in: paradigm bias in readings and scrutiny. Persuasion per audience (incumbents, the
+  young, patrons, the public) is not built; persuasion is one number for the whole field.
+
+### D3 read (12 games, career_arc unless noted; d2d is the read before D3)
+
+| | before D3 | D3 career_arc | D3 polemicist (first version) | after D4 tuning, career_arc | after D4 tuning, polemicist (first version) |
+|---|---|---|---|---|---|
+| replications in the world | 641 | 157 | 163 | 170 | 178 |
+| refuted (of them sound) | 126 (31) | 108 (23) | 117 (23) | 116 (22) | 129 (24) |
+| public attacks a game | — | 72 | 82 | 79 | 88 |
+| attacks per field-decade | — | 0.86 | 0.97 | 0.94 | 1.04 |
+| persuaded | — | 61% | 66% | 71% | 69% |
+| grudge share | — | 4% | 3% | 6% | 4% |
+| in waves | — | 33 | 35 | 37 | 39 |
+| Streits a game | — | 6.9 | 7.6 | 7.7 | 9.3 |
+| supports | — | 85 | 81 | 92 | 90 |
+| played characters' attacks | — | 0.25 | 8.7 | 0.08 | 10.0 |
+| their net prestige from attacks | — | — | — | -1 | +330 |
+| sat-on omissions (ledger) | — | 1.9 | 0 | 2.1 | 0 |
+| rehabilitated | — | 13.8 | 13.6 | 12.3 | 14.8 |
+| player prestige at the end | 373 | 481 | 522 | 466 | 432 |
+| decisions/term, median (p90) | 1.83 (3.92) | 1.83 (3.83) | 1.92 (4.08) | 2.25 (3.92) | 2.08 (4.17) |
+| squeeze | 0.26 | 0.20 | 0.20 | 0.13 | 0.13 |
+
+- **Targets.** Attacks run about one per field-decade, inside "0 to 3". The grudge share is small (4–6%), well
+  under a third: attacks come from readings, not from bad blood. career_arc never attacks; it supports a few
+  results a game. Supports have diminishing returns (the tests check it).
+- **Polemicist and critic.** The first polemicist attacked on every reading that did not support, strong ones
+  included, and came out ahead (522 against 481), because a strong reading against is usually right. The spec's
+  polemicist attacks on *weak* readings, so it now attacks only on "inconclusive" or "leans against"; a new
+  `critic` policy attacks only on "strongly against". Persuasion now weighs the reading more (1.6, was 1.2) and
+  standing less (0.3, was 0.6), with a base of -0.3. Final read (12 games each, after D4):
+
+  | | career_arc | polemicist (weak readings) | critic (strong readings) |
+  |---|---|---|---|
+  | attacks by the played characters | 0.1 | 6.5 | 3.9 |
+  | their net prestige from attacks | -1 | -7 | +131 |
+  | player prestige at the end | 466 | 490 | 421 |
+  | player published | 12.3 | 10.6 | 10.3 |
+  | squeeze | 0.13 | 0.15 | 0.25 |
+
+  Attacking on weak readings loses on balance; attacking on strong ones pays. End-of-game prestige spreads too
+  widely between games (190 to 730) for twelve games to rank the policies; the attack ledger is the cleaner
+  measure. The critic's replications every three terms cost research (fewer publications).
+- **Refutations** fall a little and many fewer replications happen, because NPCs now replicate only what they
+  doubt. A fifth of the refutations are still of sound work. Those are rehabilitated a decade or more later,
+  about twelve a game, and the attackers lose standing for it.
+- **Streits** run about eight a game against the spec's one or two a generation. They are limited to eminent
+  parties (prestige 120+), but the world has many eminent professors. A read with the head of the field only
+  would cut them further; left for playtesting.
+- **The squeeze** fell from 0.20 to 0.13. Its setback term counts scoops and refutations, and refutations of the
+  player's work are rarer now that NPCs replicate only what they doubt. The per-game spread is 0.00 to 0.51, so
+  the difference is about one standard error. Watch it; if it holds, the setback term needs public attacks and
+  failed builds as well.
+- **Headless time**: two career_arc games took 331 s against 297 s before D3 (1.11×, inside the 1.2× budget).
+
+## D4 decisions (provisional)
+
+- **Two structures.** Genealogy (`advisor_ids`) is untouched and still drives the Reckoning, the lineage score,
+  the ledger and every balance tally. Schools are new: `state.school_units` (id, founder, head, parent, relation
+  to the parent, members, cohesion, status). The M10 school names (`state.schools`, by founder) are kept and
+  reused as a unit's name once it earns one.
+- **Membership is incremental.** At year end every new doctoral student without a school joins their first
+  advisor's school; an advisor without one founds it. The player's lineage founder always heads a school.
+- **Cohesion** = 1 - 0.025 per living member beyond six - 0.2 per mean generation from the founder beyond the
+  first (floor 0.05). Large, old schools fray, so they branch.
+- **Split pressure**, for a member with students of their own or a chair: coldness toward their teacher (or the
+  head, if the teacher is dead) / 40, +0.3 for a different politics, +0.8 for the other side of a paradigm contest,
+  +0.3 for working in another program than the head, +0.8 x (1 - cohesion), +0.2 for the very inspired and
+  undeferential. At 1.4 or more, a 12% chance a year to found a **cadet school**. Their own students go with them.
+  Not the player: a player character stays in the school they inherit; their students may leave it.
+- **Cadet states**: cordial unless the founder's friendship with their teacher is below half the rival threshold;
+  hostile then; a hostile founder who is Combative or very inspired renounces in public 30% of the time
+  (**apostate**, friendship -30). A hostile or apostate founder gets doubts (0.6) about the two most important
+  core findings of their old teacher: the Oedipal motive feeds D3.
+- **The master's verbs** (decision `cadet_split`, for a hostile split from the player's school or by the player's
+  own student): try to make peace (a quarter month of correspondence; Charm and the other's Forbearance decide),
+  withhold your recommendations (their appointment score loses a fifth of your prestige), fight for the students
+  (each follower comes back with chance 0.35), or let it be. Cordial splits are a notice. A **deathbed
+  reconciliation** (30%) turns a hostile cadet cordial when its founder or their old teacher dies.
+- **Dormant** when no living member holds a post (Privatdozent to emeritus) or has a doctoral student; **extinct**
+  after fifteen years with no new doctoral member. **Revival** (the Mendel pattern): an extinct school whose
+  founder left a sound finding of true importance 8+ may be taken up by a young Privatdozent of the field without a
+  school, 1% a year.
+- **Interest and the stake test** (D4.5): `schools.stake_ids` is the player's direct students and teacher (wherever
+  they went) plus members of the player's school within two steps (grand-students, fellow students). Friends and
+  rivals are tested separately, as before. The stake set replaces the whole-lineage set in appointment prompts,
+  the lineage marks on candidate lists ("your school") and the salience closeness. A first try used the whole
+  school as the stake: the player's school grows to about 250 members in a career_arc game and prompts rose
+  (197 against 172). `schools.interest` (0..1, decaying with distance, plus friendship) is there for later systems.
+- **The optional heir-line rule** (play on as a cadet founder when the heirs die out) is not built (off by default
+  in the spec).
+- **Views**: `PlayerView.school` (name, head, living members, members in posts, a cohesion word, cadets);
+  `LineageNodeView.school` ("your school", another school, with "hostile" or "apostate", or "drifted away"). The
+  web and terminal lineage views show the school line and a School column.
+
+### D4 read (12 games, career_arc; d3 is the D3 read, d1b the D1 read)
+
+| | D1 | D3 | D4 |
+|---|---|---|---|
+| schools (2+ members, or a cadet) | — | — | 196 |
+| of them extinct at the end | — | — | 46% |
+| median size (largest) | — | — | 6 (258) |
+| schools of 10+ with a cadet | — | — | 31% |
+| cadets a game (hostile, apostate) | — | — | 61 (18.5, 1.0) |
+| revivals | — | — | 0 |
+| appointment prompts a game | 186 | 172 | 198 |
+| decisions/term, median (p90) | 2.08 (4.17) | 1.83 (3.83) | 2.25 (3.92) |
+| founder's doctorates | 16.4 | 20.5 | 21.3 |
+| home-field lineage share | 0.30 | 0.19 | 0.27 |
+| player published (played characters) | 10.1 (44.4) | 12.4 (34.8) | 12.3 (37.5) |
+| squeeze | 0.19 | 0.20 | 0.13 |
+
+- **Genealogy dominance unchanged**: lineage tallies don't read schools; the home-field share moves with the game
+  (0.02 to 0.47 between seeds).
+- **Heavy tail and extinction**: the median school has six members and the largest about 250 (the player's, which
+  is never split from the top); nearly half die out within a game. Revivals are rare by design and none happened
+  in twelve games.
+- **Cadets**: about a third of the schools of 10+ members produce one, at the top of the spec's starting range (a
+  fifth to a third). About 30% of cadets are hostile.
+- **Prompts did not fall.** The prompt rule (`appointments._stake`) never used the whole lineage: it asks when the
+  player's own students, co-advised students, played characters, friends or rivals are in the running, and that
+  is already narrower than the school. What moved the count is the number of students (founder doctorates 21
+  against 16 in D1), and the per-game spread is 77 to 291. The stake set now uses the school (candidate marks,
+  salience closeness); a narrower prompt rule would have to drop co-advised students, which the spec keeps.
+- **Headless time**: one career_arc game took about 100 s, as before D4.

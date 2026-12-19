@@ -111,6 +111,9 @@ def compute_strain(state: GameState, content: Content, pd: ParadigmDef) -> float
         if f.refuted and f.program_id in progs and (f.refuted_term or 0) >= since
     )
     s += min(b.refutation_cap, b.refutation_weight * refuted)
+    from .doubt import anomaly_strain
+
+    s += anomaly_strain(state, content, progs)  # D3.8: doubts, failed builds and attacks on its programs
     return round(s, 4)
 
 
@@ -382,6 +385,13 @@ def adopt(state: GameState, content: Content, pd: ParadigmDef) -> None:
 
     # Old programs degenerate: their open questions matter less.
     old_progs = set(programs_of(content, old_pd.id))
+    if content.doubt is not None:  # D3.8: the old findings are suddenly suspect, and the doubts come out
+        from .doubt import reinterpret
+
+        reinterpret(state, content, sorted(old_progs))
+    from .schools import paradigm_split
+
+    paradigm_split(state, content, pd.id)  # D4.2: schools divide by who converted
     for p in state.problems.values():
         if p.program_id in old_progs and not p.closed:
             p.importance_true = round(p.importance_true * b.importance_fall, 4)
