@@ -98,3 +98,28 @@ def test_old_ordinarii_retire(content):
     for _ in range(40):
         lifecycle.year_end(state, content)
     assert all(c.position == Position.EMERITUS for c in olds if c.alive)
+
+
+def test_an_ended_game_leaves_nothing_to_decide(content, monkeypatch):
+    """A decision opened in the term the game ends could never be answered (every command is refused after the
+    end), so it would sit over the Reckoning for good."""
+    from doktorvater.engine import turn
+    from doktorvater.engine.decisions import open_decision
+    from doktorvater.engine.model import DecisionOption, GameOver
+    from doktorvater.engine.view import player_view
+
+    state = new_game(content, 1)
+    resolve_all(state, content)
+
+    def last_phase(ctx):
+        open_decision(ctx.state, "recruit", "Candidates for doctoral work", [DecisionOption(id="none", label="None")],
+                      character_id=ctx.state.player_character_id)
+        ctx.state.game_over = GameOver(reason="extinction", term_index=ctx.state.date.index)
+
+    monkeypatch.setattr(turn, "PHASES", (last_phase,))
+    turn.advance_term(state, content)
+    assert state.game_over is not None and not state.pending_decisions
+    # an older save that still holds one: the view shows none
+    open_decision(state, "recruit", "Candidates", [DecisionOption(id="none", label="None")],
+                  character_id=state.player_character_id)
+    assert player_view(state, content).pending_decisions == []

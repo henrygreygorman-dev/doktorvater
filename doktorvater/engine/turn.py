@@ -280,11 +280,13 @@ def advance_term(state: GameState, content: Content) -> None:
     for phase in PHASES:
         phase(ctx)
         if state.game_over is not None:
+            state.pending_decisions.clear()  # nothing is left to decide: the game can no longer take an answer
             return
 
     state.date = state.date.next()
     if state.date.year > content.scenario.end_year:
         state.game_over = GameOver(reason="time", term_index=state.date.index)
+        state.pending_decisions.clear()
         state.add_log(f"The century closes in {content.scenario.end_year}.", kind="milestone")
         return
     prepare_next_term(state, content)

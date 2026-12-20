@@ -1232,7 +1232,8 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
             and p.position not in (Position.EMERITUS, Position.STUDENT)
         ),
         log=[e.model_copy() for e in log],
-        pending_decisions=[Decision.model_validate(d.model_dump()) for d in state.pending_decisions],  # (a deep copy)
+        pending_decisions=[Decision.model_validate(d.model_dump()) for d in state.pending_decisions]  # (a deep copy)
+        if state.game_over is None else [],  # (an ended game takes no answers: older saves may still hold some)
         interaction_queue=_queue_views(state, content),
     )
     view._parts = parts
