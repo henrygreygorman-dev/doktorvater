@@ -31,8 +31,10 @@ def rule_applies(state: GameState, rule: ExclusionRule, c: Character, university
     year = state.date.year
     if year < rule.from_year:
         return False
+    polity = state.universities[university_id].state if university_id in state.universities else None
+    if rule.polities is not None and polity not in rule.polities:
+        return False
     if rule.until:
-        polity = state.universities[university_id].state if university_id in state.universities else None
         last = rule.until.get(polity or "", rule.until.get("default", 9999))
         if year > last:
             return False

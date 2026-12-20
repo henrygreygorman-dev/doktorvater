@@ -166,6 +166,17 @@ class GameSummary:
     system_return: int = 0  # ... came back
     commission_seats: int = 0
     th_doctorates: int = 0  # doctorates completed at a Technische Hochschule (from 1899)
+    # 12, D7: campaigns and the German-speaking world
+    campaign_touched_share: float = 0.0  # steps taken / academic-years in scope
+    campaign_warnings: int = 0
+    campaign_investigations: int = 0
+    campaign_dismissals: int = 0
+    campaign_refuge: int = 0
+    campaign_refuge_1830_50s: int = 0  # moves to a refuge in the 1830s-1850s
+    campaign_complied: int = 0
+    kk_touched_share: float = 0.0  # Catholic academics in Prussia, 1871-78: steps / academic-years
+    player_campaign_events: int = 0
+    abroad_ordinarii: int = 0  # full professors at the end in Zurich, Basel, Vienna, Prague, Pest
     # 10, M9: stress
     terms_stress_level: tuple[int, int, int, int] = (0, 0, 0, 0)  # terms the played character spent at each level
     player_episodes: int = 0
@@ -442,6 +453,26 @@ def _d1(state: GameState, content: Content) -> dict[str, object]:
         **_d4(state),
         **_d5(state, content, played),
         **_d6(state, content),
+        **_d7(state, content),
+    )
+
+
+def _d7(state: GameState, content: Content) -> dict[str, object]:
+    from ..engine.model import Position
+
+    tc = state.tier_counts
+    abroad = {uid for uid, u in content.universities.items()
+              if content.polities[u.state].bloc != "german_states"}
+    return dict(
+        campaign_touched_share=round(tc.get("campaign_touched", 0) / max(1, tc.get("campaign_inscope", 0)), 3),
+        campaign_warnings=tc.get("campaign_warnings", 0), campaign_investigations=tc.get("campaign_investigations", 0),
+        campaign_dismissals=tc.get("campaign_dismissals", 0), campaign_refuge=tc.get("campaign_refuge", 0),
+        campaign_refuge_1830_50s=sum(tc.get(f"campaign_refuge_{d}s", 0) for d in (1830, 1840, 1850)),
+        campaign_complied=tc.get("campaign_complied", 0),
+        kk_touched_share=round(tc.get("kk_touched", 0) / max(1, tc.get("kk_inscope", 0)), 3),
+        player_campaign_events=tc.get("campaign_events", 0),
+        abroad_ordinarii=sum(1 for c in state.living_characters()
+                             if c.position == Position.ORDINARIUS and c.university_id in abroad),
     )
 
 

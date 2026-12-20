@@ -25,7 +25,7 @@ from ..characters import generate_character
 from ..content import Content
 from ..decisions import open_decision, register_resolver
 from ..model import AppointmentRecord, Character, DecisionOption, EventHook, GameState, Position, Vacancy
-from . import awareness, rules, stress
+from . import awareness, places, rules, stress
 from .careers import called_back
 from .lineage import current_students, descendants
 from .relationships import close_to_player, friendship, matters_to_player
@@ -99,6 +99,8 @@ def _eligible(state: GameState, content: Content, c: Character, vac: Vacancy, *,
         return False
     if check_rules and barred(state, content, c, vac) is not None:
         return False
+    if not places.can_teach_at(state, content, c, vac.university_id):
+        return False  # D7.4: they cannot lecture in its language
     if c.position == Position.PRIVATDOZENT:
         return True
     if c.position == Position.NONE:
@@ -212,6 +214,7 @@ def visible_standing(state: GameState, content: Content, vac: Vacancy, c: Charac
     score = (c.prestige + ab.respectability_weight * c.stats_true.respectability) * fit(state, content, c, vac.discipline_id, work)
     score *= technical_call_factor(state, content, c, vac.university_id)  # D6.5: the status gap
     score -= rules.formal_penalty(state, content, c, vac.rank, vac.university_id)
+    score -= places.standing_penalty(state, content, c, vac.university_id)  # D7.4: a foreigner, across the border
     score -= rules.vote_penalty(content, faculty, c, visible_only=not all_prejudice)
     score += ab.faculty_friendship_weight * sum(friendship(state, f.id, c.id) for f in faculty)
     if c.public_rep:  # D1.4: how the faculty's camps see the candidate in public
@@ -563,7 +566,10 @@ def resolve_vacancies(state: GameState, content: Content) -> list[tuple[str, str
                 _offer_call(state, content, vac)
                 break
             if c.id != state.player_character_id and moving and holds_chair:
-                if not rng.bernoulli(ab.npc_accept_call_chance):
+                accept = ab.npc_accept_call_chance
+                if places.crosses_border(state, content, c, vac.university_id):
+                    accept *= content.campaigns.settings.cross_border_accept  # D7.4: the cost of moving abroad
+                if not rng.bernoulli(accept):
                     stress.choice(state, content, c, _call_key(state, c, vac, accept=False))
                     record_decline(state, c, vac)
                     state.add_log(f"{c.name} declines a call to {chair_title(content, state, vac)}.",

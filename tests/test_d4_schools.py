@@ -34,8 +34,8 @@ def test_genealogy_is_untouched_by_splits(content):
     state = _played(content, 3 * 40)
     before = {e.character_id for e in lineage.descendants(state, state.lineage_root_id)}
     sc = schools.school_of(state, state.characters[state.lineage_root_id])
-    member = next((m for m in schools.living_members(state, sc)
-                   if m.id not in (sc.founder_id, state.player_character_id) and m.advisor_ids), None)
+    member = next((m for m in schools.living_members(state, sc)  # (a descendant: a revival can bring in outsiders)
+                   if m.id not in (sc.founder_id, state.player_character_id) and m.advisor_ids and m.id in before), None)
     if member is None:
         return
     cadet = schools.found_cadet(state, content, member, sc)

@@ -183,7 +183,10 @@ def test_neglect_costs_affinity_and_weights_split_time(content):
 # --- graduation and careers ----------------------------------------------------------------------
 
 
-def test_graduation_needs_time_and_a_publication(content):
+def test_graduation_needs_time_and_a_publication(content, monkeypatch):
+    from doktorvater.engine.systems import careers
+
+    monkeypatch.setattr(careers, "after_doctorate", lambda state, content, s: False)  # (most doctors leave: not this one)
     state = new_game(content, 1)
     sb = content.balance.students
     s = _new_student(state, content, state.player, terms=sb.min_terms)

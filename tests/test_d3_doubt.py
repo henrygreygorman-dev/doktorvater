@@ -28,6 +28,10 @@ def _published(state, content, author, problem_id, *, sound=True, importance=8.0
     )
     state.findings[f.id] = f
     research.publish(state, content, f)
+    if f.in_press:  # an editor sat on it: these tests want it in print now
+        state.submissions = [s for s in state.submissions if s.finding_id != f.id]
+        f.in_press = False
+        research.print_finding(state, content, f)
     return f
 
 

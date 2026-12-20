@@ -56,6 +56,23 @@
   surnames: [Bühler, Keller, Meier, Huber, Gerber, Brunner, Frei, Steiner, Zürcher,
              Baumgartner, Wyss, Hess]
 
+# D7.4: the Habsburg lands. Educated Czechs and Hungarians could teach in German as well.
+- id: czech
+  religions: [catholic]
+  languages: [czech, german]
+  male: [Jan, Josef, František, Václav, Karel, Antonín, Jaroslav, Vojtěch, Tomáš, Ladislav, Bohumil, Vincenc]
+  female: [Marie, Anna, Božena, Ludmila, Kateřina, Josefa, Terezie, Barbora]
+  surnames: [Novák, Dvořáček, Černý, Procházka, Kučera, Veselý, Horák, Pokorný, Pospíšil, Hájek, Jelínek,
+             Růžička, Kratochvíl, Sedláček, Vondráček, Šimek]
+
+- id: hungarian
+  religions: [catholic, protestant, jewish]
+  languages: [hungarian, german]
+  male: [János, István, László, József, Ferenc, Sándor, Imre, Gyula, Lajos, Károly, Mihály, Ignác]
+  female: [Mária, Erzsébet, Katalin, Ilona, Julianna, Anna, Terézia, Zsófia]
+  surnames: [Nagy, Kovács, Tóth, Szabó, Horváth, Varga, Kiss, Molnár, Németh, Farkas, Balogh, Papp,
+             Takács, Juhász, Mészáros, Fodor]
+
 # M11: local scholars met in the field (fieldwork.yaml places). No university draws from these.
 - id: italian
   religions: [catholic]

@@ -823,6 +823,7 @@ class GameState(Model):
     bond_last: dict[str, int] = Field(default_factory=dict)  # person -> term of their last friendship/rivalry event
     contact: dict[str, int] = Field(default_factory=dict)  # person -> term the player last interacted with them
     contact_count: dict[str, int] = Field(default_factory=dict)  # person -> interactions this term (reset each term)
+    campaign_marks: dict[str, int] = Field(default_factory=dict)  # D7: "<campaign>|<character>" -> 1 warned, 2 investigated, 3 done
     tier_counts: dict[str, int] = Field(default_factory=dict)  # touch / engage / invest (the player's) and dyad / bond / chain events, over the game
     trips: list[Trip] = Field(default_factory=list)  # D5.4: digs and expeditions (not archive trips)
     appointment_record: list[AppointmentRecord] = Field(default_factory=list)

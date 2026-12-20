@@ -21,7 +21,8 @@ exclusion_rules:
     description: Women may not matriculate.
     who: {sex: [female]}
     blocks: enrollment
-    until: {default: 1908, baden: 1900, bavaria: 1903, wuerttemberg: 1904, saxony: 1906}
+    until: {default: 1908, baden: 1900, bavaria: 1903, wuerttemberg: 1904, saxony: 1906,
+            zurich: 1864, basel: 1890, hungary: 1895, austria: 1897}  # D7.4: Zurich admits women from the 1860s
     petition:
       label: Petition the faculty to let her audit
       prestige: 15
@@ -46,3 +47,25 @@ exclusion_rules:
       - {until: 1847, ordinarius: 80, extraordinarius: 30}
       - {until: 1869, ordinarius: 50, extraordinarius: 20}
       - {until: 9999, ordinarius: 30, extraordinarius: 10}
+
+  # D7.3: Parität. Catholics were underrepresented in Prussian chairs outside the Catholic faculties throughout the
+  # century; the Kulturkampf made it worse. A content rule, adjustable.
+  - id: paritaet
+    description: Prussian faculties seldom call Catholics, least of all during the Kulturkampf.
+    who: {religion: [catholic]}
+    polities: [prussia]
+    penalties:
+      - {until: 1870, ordinarius: 8, extraordinarius: 3}
+      - {until: 1890, ordinarius: 15, extraordinarius: 6}
+      - {until: 9999, ordinarius: 10, extraordinarius: 4}
+
+  # D7.4: the Habsburg universities were Catholic institutions; Protestants and Jews were called rarely before the
+  # reforms, and still against resistance after them.
+  - id: habsburg_confession
+    description: Austrian faculties and the ministry prefer Catholics.
+    who: {religion: [protestant, jewish]}
+    polities: [austria_vormaerz, austria]
+    penalties:
+      - {until: 1848, ordinarius: 40, extraordinarius: 15}
+      - {until: 1867, ordinarius: 20, extraordinarius: 8}
+      - {until: 9999, ordinarius: 8, extraordinarius: 3}

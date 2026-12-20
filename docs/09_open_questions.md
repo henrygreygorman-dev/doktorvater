@@ -763,3 +763,94 @@ Seed 2 (the founder's death in the first term) is left out of the averages marke
 - **The founder's numbers fell for the reason above**; conditioned on the founder's surviving to 1835 they are unchanged.
 - **Headless time:** a career_arc game takes about 156 s against about 100 s in D5 (1.56× for two discipline pairs,
   within the target of 1.3× a pair). The first version, with 63 new chairs and unscaled chair growth, took 236 s.
+
+## D7 decisions (campaigns and the German-speaking world)
+
+- **A campaign is content** (`content/campaigns.yaml`, `systems/campaigns.py`): years, the states it reaches, phases
+  (years, intensity, a measure, optionally the positions it reaches), the currents it heats, its targets, its exits
+  (refuge universities in order) and the events written for it elsewhere. Rules it applies beyond its measures stay
+  where they were: appointment preferences in rules.yaml (Parität), ministry favor in world.yaml.
+- **Exposure** is a sum: a base, ideology, positions on the campaign's currents (a sign says which pole exposes),
+  standing with public factions, traits, visible acts (marks such as `sided_liberal_1848`) and work in a program
+  (socialists of the chair), times 1 + 0.5 × prestige/200 (the prominent are watched). Religion and origin are gates.
+  It is never shown.
+- **The ladder:** a yearly chance of 0.12 × intensity × exposure of a step, and 2.5× that once someone is in the file.
+  Steps: a warning, an investigation (15 stress), then the phase's measure: nothing worse (`warning_only`), an
+  undertaking (`oath`; NPCs comply 70%, less if courageous, combative, stubborn or convinced), or removal
+  (`dismissal`; the faculty saves half). Those who would lose their post leave for a refuge 35% of the time if one will
+  have them. Each campaign pursues each character once.
+- **The player meets it through events** (hook `campaign`, data: campaign, stage, relation), so every choice is data.
+  The verbs are institutional: keep to your subject, go on, look abroad; answer for yourself, give names (a ledger
+  act), refuse, resign; sign (an omission), refuse, leave; petition, leave, accept. The Kulturkampf has its own
+  declaration (12, D7.3): declare for the state, join the Old Catholics, refuse the state, move to Bavaria, Austria or
+  Switzerland, keep quiet. A Jewish scholar meets the antisemitism dispute as a pamphlet and a candidacy set aside,
+  never as abusive text.
+- **Everyone is touched:** when a student, colleague, friend or member of the player's school is investigated,
+  dismissed or driven out, the player hears of it (at most two a year) and is asked: sign a statement, speak for
+  them, shelter them, write abroad for them, or stay silent (a ledger omission naming them).
+- **The eight campaigns:** the demagogue persecution (1819–28), Vormärz censorship (1830–47; the Göttingen Seven
+  linked), the Hermes and Cologne affairs (1835–41, Catholics in Prussia), the reaction after 1848 (1849–58; the
+  1849 events linked), the constitutional conflict (1862–66, warnings only), the Kulturkampf (1871–87, six phases),
+  the Socialist law (1878–90, warnings; the lex Arons 1898–1900, Privatdozenten only) and the Berlin antisemitism
+  dispute (1879–81, linked). The single Kulturkampf event of M5 is gone; phase news replaces it.
+- **Parität** is a penalty rule for Catholics in Prussian appointments (8 to 1870, 15 to 1890, 10 after; standing
+  points). Rules can now be scoped to states (`polities`). The Görres Society (1876) appears in the phase news and
+  Fribourg (1889) as news; neither is an institution in the game.
+- **The German-speaking world:** Zurich (1833), Basel, Vienna, Prague and Pest, each small (four to six chairs) and
+  growing at 0.3× (`chair_growth`), so they stay in the background tier.
+  - **Rule sets** are polity fields: generosity and ministry activism as before, plus a bloc (German states, Swiss,
+    Austria, Hungary), refuge and hires-foreigners flags. Confession is a rule (`habsburg_confession`: Protestants and
+    Jews called rarely in Austria, less so after 1848 and 1867). Language is a university field by year; name groups
+    say which languages a scholar can teach in (Czech and Hungarian groups added; both teach in German too).
+  - **Calls across blocs** are gated by language, cost 4 standing points with the faculty (not in Zurich or Basel,
+    which hire foreigners because they must), and are accepted 0.6× as often.
+  - **Vienna, Prague and Pest** start under a Vormärz polity (stingy, interventionist) and move to the reformed
+    Austrian polity in 1849 (the Thun-Hohenstein event, `set_polity`); Pest answers to Hungary from 1867. Pest teaches
+    in Hungarian from 1844. Prague splits in 1882: a Czech university is founded from it and its Czech scholars go
+    over (`split_from`, `takes_origin`); a Czech player chooses.
+  - **Women:** Zurich admits them to matriculate from 1864, Basel 1890, Hungary 1895, Austria 1897.
+  - **Refuge:** a move takes an empty chair in the field, or a new extraordinary professorship, and costs 15% of
+    prestige and 12 stress. Dorpat, Graz, Innsbruck, Czernowitz and Bern are left for later, as the spec says.
+- **Not built:** Censorship as a separate mechanic (it is the campaigns' warnings); exam requirements; the Polytechnic
+  at Zurich (1855; the THs cover the type); appointment by faculty list against ministry beyond ministry activism;
+  national conflict at Prague beyond the split, its news and the heat on the national current.
+- **Chair growth is measured within a bloc:** a university's standing and funding are compared with the mean of its
+  own bloc's universities. Against all of them, the small universities abroad pulled the mean down and flattered the
+  German ones into growing faster.
+- **Jena, Königsberg, Munich and Bonn** all exist since M10 (the check D7.4 asks for).
+- **Tests made robust where the new places shifted the shared random stream:** a doctorate that must not leave the
+  universities (test_students), a result that must be in print now (test_d3_doubt), a school member who must be a
+  descendant, since a revival can bring outsiders into a school (test_d4_schools).
+
+### D7 read (12 games, career_arc; d6a is the D6 read)
+
+| | D6 | D7 |
+|---|---|---|
+| steps taken per academic-year in scope | — | 0.02 |
+| warnings, investigations a game | — | 263, 128 |
+| dismissals a game (undertakings given) | — | 16.1 (4.7) |
+| moves to a refuge a game (in the 1830s–50s) | — | 8.3 (4.9) |
+| Catholic academics in Prussia, 1871–78: steps per academic-year | — | 0.15 |
+| campaign events for the player a game | — | 17 |
+| full professors abroad at the end | — | 43 |
+| ordinarii at the end: natural history, philosophy, political economy, engineering | 21.5, 21.3, 15.8, 14.5 | 27.3, 31.5, 16.1, 18.9 |
+| appointment prompts a game | 186 | 178 |
+| decisions/term, median (p90) | 2.42 (4.00) | 2.58 (4.50) |
+| founder's doctorates | 12.6 | 14.4 |
+| player published (played characters) | 8.0 (37.0) | 9.1 (36.5) |
+| home-field lineage share | 0.31 | 0.29 |
+| squeeze | 0.10 | 0.10 |
+
+- **A minority is touched:** two academic-years in a hundred in scope see a step; most of those are warnings that go
+  no further. Catholics in Prussia during the acute Kulturkampf see one about every seven years each: visible, not
+  universal.
+- **Dismissals and refuge at plausible rates:** sixteen dismissals a game over about five decades in which campaigns
+  can dismiss, three a decade; about five moves to Switzerland or Basel in the 1830s–50s, between one and two a
+  decade.
+- **The squeeze holds** (0.10). Decisions rise a little (median 2.58, p90 4.5): seventeen campaign events a game, and
+  the friends and students whose troubles reach the player.
+- **The new universities stay small:** 43 full professors abroad at the end (the ordinarii counts above include
+  them).
+- **Headless time:** a career_arc game takes about 192 s against about 156 s in D6 (1.23×, within the target of 1.3×);
+  the 12-game read takes the same wall time as D6's (391 s). The first version, with unchecked chair growth abroad,
+  took 213 s.

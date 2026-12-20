@@ -555,6 +555,23 @@ def _apply(state: GameState, content: Content, e: dict[str, Any], ctx: Ctx) -> N
             for lst in (c.traits, c.hidden_traits):
                 if e["remove"] in lst:
                     lst.remove(e["remove"])
+    elif t in ("move", "campaign"):  # D7: a move to a refuge; a campaign spares or dismisses someone
+        from . import campaigns
+
+        k = campaigns.get(content, str(ctx.data.get("campaign", "")))
+        if t == "move":
+            to = e.get("to", "exits")
+            uid = campaigns.refuge_for(state, content, k, c, None if to == "exits" else list(to))
+            if uid is not None:
+                campaigns.move_to(state, content, c, uid, k)
+            elif e.get("or_dismiss"):
+                campaigns.dismiss(state, content, c, k)
+            else:
+                state.add_log(f"{c.name} finds no place abroad and stays.", kind="career", character_ids=[c.id])
+        elif e.get("action") == "dismiss":
+            campaigns.dismiss(state, content, c, k)
+        elif k is not None:  # spare: the campaign is done with them
+            campaigns.set_mark(state, k.id, c, campaigns.DONE)
     elif t == "dismiss":
         from . import stress
 
@@ -863,6 +880,18 @@ def _stress_tip(state: GameState, content: Content, o: EventOptionDef, target: C
                     out.append(f"{who.name}\u2019s chances for the post {_arrow(amount, 20)}")
             elif t in ("dismiss", "leave_academia"):
                 out.append(f"{'you leave' if who is None or who.id == target.id else who.name + ' leaves'} the university")
+            elif t == "campaign":  # D7
+                you = who is None or who.id == target.id
+                if e.get("action") == "dismiss":
+                    out.append("you lose your post" if you else f"{who.name} loses {_pronouns(who)['his']} post")
+                else:
+                    out.append("the authorities leave you be" if you else f"the authorities leave {who.name} be")
+            elif t == "move":
+                to = e.get("to", "exits")
+                uid = str(ctx.data.get("refuge", "")) if to == "exits" else (to[0] if to else "")
+                where = state.universities[uid].name if uid in state.universities else "abroad"
+                you = who is None or who.id == target.id
+                out.append(f"{'you take' if you else who.name + ' takes'} a post at {where}, at a cost in standing")
             elif t == "public" and who is not None:
                 for fid, v in sorted(e.get("factions", {}).items()):
                     if v and fid in content.factions:
@@ -871,7 +900,8 @@ def _stress_tip(state: GameState, content: Content, o: EventOptionDef, target: C
     walk(o.effects, False)
     if o.stance:
         sure += _stand_words(state, content, stance_of(o, ctx))
-    lines = [stress.describe_parts(parts)] if parts else []
+    lines = [fmt(state, content, o.tip, ctx)] if o.tip else []
+    lines += [stress.describe_parts(parts)] if parts else []
     lines += others
     if sure:
         lines.append(_sentence(sure))
@@ -1145,8 +1175,11 @@ def run_events(state: GameState, content: Content) -> None:
         for ev in evs:
             if any(str(h.data.get(k)) not in want for k, want in ev.trigger.data_in.items()):
                 continue  # e.g. a fieldwork event for another kind of trip or another place
-            if _eligible_now(state, ev) and try_fire(state, content, ev, h.roles, h.data) and one:
-                break
+            if _eligible_now(state, ev) and try_fire(state, content, ev, h.roles, h.data):
+                if h.kind == "campaign":  # D7: counted for the balance read
+                    state.tier_counts["campaign_events"] = state.tier_counts.get("campaign_events", 0) + 1
+                if one:
+                    break
 
     random_left = content.balance.events.max_random_per_term
     for ev in scheduled:

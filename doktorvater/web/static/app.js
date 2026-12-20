@@ -319,6 +319,15 @@ function timesHtml() {
     }
     h += `</ul>`;
   }
+  const camps = V.campaigns || [];  // D7: campaigns under way
+  if (camps.length) {
+    h += `<h3 class="times"${tip("Campaigns: years of pressure on a group, in some states. Warnings, investigations, oaths and dismissals follow; Switzerland takes some of those driven out.")}>Campaigns</h3><ul class="times">`;
+    for (const k of camps) {
+      const where = k.here ? "in your state" : "elsewhere";
+      h += `<li${tip(`${k.name}: ${k.phase}`)}><span class="${k.here ? "red" : "muted"}">${esc(k.name)}</span><br><span class="muted">${where}${k.you ? ` · you: ${esc(k.you)}` : ""}</span></li>`;
+    }
+    h += `</ul>`;
+  }
   const st = V.public_standing || [];
   h += `<div class="standing"><span class="muted"${tip("How the educated public sees you, by camp. Public stands (petitions, declarations, protests) and work on debated questions move it.")}>In public:</span> ${st.length ? standingText(st) : `<span class="muted">little known</span>`}</div>`;
   return h;

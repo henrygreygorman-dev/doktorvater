@@ -339,56 +339,7 @@
   effects:
     - {type: notice, text: "The German Empire is proclaimed at Versailles, January 1871."}
 
-- id: kulturkampf_1872
-  title: The Kulturkampf
-  currents: [confession]
-  trigger: {years: [1872, 1872], terms: [summer]}
-  target: none
-  text: >
-    The Reichstag has banned the Jesuits. In Prussia, the state and the Catholic Church are at war
-    over schools, seminaries and appointments, and Catholic professors are watched.
-  npcs: {select: academic, where: {religion: [catholic], polity: [prussia]}}
-  npc_effects:
-    - {type: stat, stat: respectability, amount: -1}
-    - type: chance
-      p: 0.3
-      then:
-        - {type: ideology, to: political_catholic}
-
-- id: kulturkampf_1872_player
-  title: The Kulturkampf
-  currents: [confession]
-  trigger: {years: [1872, 1872], terms: [summer]}
-  conditions:
-    - {role: player, religion: [catholic], polity: [prussia]}
-  text: >
-    The Jesuits are banned and the ministry wants Catholic professors to show which side they are on.
-    A declaration of loyalty to the state is going round; so is a protest.
-  options:
-    - id: protest
-      stance: {confession: -1}
-      stress_choice: take_a_stand
-      against_ideologies: [state_reformer, liberal]
-      label: Sign the Catholic protest
-      npc_mods: {"ideology:political_catholic": 4, conviction: 2}
-      effects:
-        - {type: influence, amount: -5}
-        - {type: conviction, amount: 0.1}
-        - {type: friendship, amount: 10, with: {select: academic, where: {religion: [catholic]}}}
-    - id: loyal
-      stance: {confession: 1}
-      against_ideologies: [political_catholic]
-      label: Sign the declaration of loyalty
-      npc_mods: {"ideology:state_reformer": 3, "ideology:liberal": 2}
-      effects:
-        - {type: influence, amount: 4}
-        - {type: friendship, amount: -10, with: {select: academic, where: {ideology: [political_catholic]}}}
-    - id: quiet
-      stress_choice: keep_head_down
-      label: Sign nothing
-      npc_mods: {"trait:cautious": 2}
-      effects:
-        - {type: stat, stat: respectability, amount: -1}
+# The Kulturkampf is a campaign now (campaigns.yaml, 12 D7.3); its events are at the end of this file.
 
 # --- 1879-80 ----------------------------------------------------------------------------------------------------
 
@@ -3013,3 +2964,409 @@
             - {type: stress, amount: 8, reason: "{student}'s death"}
           else:
             - {type: affinity, role: student, amount: -10}
+
+# =====================================================================================================================
+# D7: campaigns (campaigns.yaml) and the German-speaking world
+# =====================================================================================================================
+#
+# Campaign events fire on hook "campaign" with data: campaign, campaign_name, phase, stage (warning, investigation,
+# oath, dismissal, spared, dismissed, left), relation (self, student, colleague, friend, school) and refuge (the
+# first exit that exists). The pursued character is the role "subject". Verbs are institutional only.
+
+- id: campaign_warning
+  title: A warning
+  trigger:
+    hook: campaign
+    once: false
+    data_in: {stage: [warning], relation: [self], campaign: [demagogue_persecution, vormaerz_censorship, hermes_cologne, reaction_1850s, konfliktzeit, kulturkampf, socialist_law]}
+  gate: false
+  text: >
+    A letter from the curator of {player_university}, written in the ministry's name, reminds you of your duties
+    ({campaign_name}). Your lectures have been noted, and so have the company you keep and what you have said in
+    public. Nothing is decided. It is a warning.
+  options:
+    - id: moderate
+      stress_choice: keep_head_down
+      label: Keep to your subject and away from politics
+      tip: Half the time the authorities lose interest. Your students will notice the change.
+      effects:
+        - {type: chance, p: 0.5, then: [{type: campaign, action: spare}]}
+        - {type: students_affinity, amount: 0, by_ideology: {liberal: -4}}
+    - id: carry_on
+      stress_choice: take_a_stand
+      label: Go on as before
+      effects:
+        - {type: conviction, amount: 0.05}
+    - id: abroad
+      label: Look for a post abroad before it comes to more
+      tip: A post in a refuge if one will have you, at a cost in standing; you leave your university behind.
+      effects:
+        - {type: move, to: exits}
+
+- id: campaign_investigation
+  title: An investigation
+  trigger:
+    hook: campaign
+    once: false
+    data_in: {stage: [investigation], relation: [self], campaign: [demagogue_persecution, vormaerz_censorship, hermes_cologne, reaction_1850s, konfliktzeit, kulturkampf, socialist_law]}
+  gate: false
+  text: >
+    The ministry has opened an investigation of you ({campaign_name}). A commissioner asks for your lecture notes
+    and your letters, and for the names of those you have met.
+  options:
+    - id: answer_for_self
+      label: Answer for yourself and no one else
+      tip: The commissioner may be satisfied; he may not.
+      effects:
+        - {type: chance, p: 0.4, then: [{type: campaign, action: spare}]}
+        - {type: conviction, amount: 0.03}
+    - id: give_names
+      against_ideologies: [liberal, political_catholic]
+      defining: true
+      label: Give the commissioner the names he asks for
+      tip: The matter is closed for you. Others will be asked about.
+      effects:
+        - {type: campaign, action: spare}
+        - {type: influence, amount: 3}
+        - type: ledger
+          kind: act
+          text: "Gave names to a ministry commissioner ({campaign_name}), {year}."
+          group_text: "Gave names to the ministry's commissioners."
+    - id: refuse
+      stress_choice: take_a_stand
+      label: Refuse to hand over your notes
+      effects:
+        - {type: prestige, amount: 5}
+        - {type: conviction, amount: 0.05}
+    - id: abroad
+      label: Resign and take a post abroad
+      effects:
+        - {type: move, to: exits}
+
+- id: campaign_oath
+  title: The undertaking
+  trigger:
+    hook: campaign
+    once: false
+    data_in: {stage: [oath], relation: [self], campaign: [demagogue_persecution, vormaerz_censorship, hermes_cologne, reaction_1850s, socialist_law]}
+  gate: false
+  text: >
+    Every professor in your state is to sign an undertaking ({campaign_name}): loyalty to the government's
+    measures, and nothing taught against them. Those who refuse will lose their posts.
+  options:
+    - id: sign
+      stress_choice: keep_head_down
+      against_ideologies: [liberal, political_catholic]
+      label: Sign
+      effects:
+        - {type: campaign, action: spare}
+        - type: ledger
+          kind: omission
+          text: "Signed the undertaking the ministry required ({campaign_name}), {year}."
+          group_text: "Signed what the ministry put in front of them."
+    - id: refuse
+      stress_choice: take_a_stand
+      defining: true
+      label: Refuse, and lose your post
+      effects:
+        - {type: prestige, amount: 10}
+        - {type: conviction, amount: 0.1}
+        - {type: campaign, action: dismiss}
+    - id: abroad
+      label: Refuse, and take a post abroad
+      effects:
+        - {type: move, to: exits, or_dismiss: true}
+
+- id: campaign_dismissal
+  title: Removal from your post
+  trigger:
+    hook: campaign
+    once: false
+    data_in: {stage: [dismissal], relation: [self]}
+  gate: false
+  text: >
+    The ministry has decided that you are to be removed from your post ({campaign_name}). The faculty may still
+    speak for you, and colleagues abroad have written.
+  options:
+    - id: petition
+      label: Ask the faculty to petition the ministry for you
+      tip: If it fails, you are dismissed.
+      effects:
+        - type: chance
+          p: 0.4
+          then:
+            - {type: campaign, action: spare}
+            - {type: log, text: "The faculty's petition saves {target}'s post."}
+          else:
+            - {type: campaign, action: dismiss}
+    - id: abroad
+      label: Take a post abroad
+      effects:
+        - {type: move, to: exits, or_dismiss: true}
+    - id: accept
+      label: Accept dismissal and go on as a private scholar
+      effects:
+        - {type: conviction, amount: 0.05}
+        - {type: campaign, action: dismiss}
+
+- id: campaign_spared
+  title: The file is closed
+  trigger:
+    hook: campaign
+    once: false
+    data_in: {stage: [spared], relation: [self], campaign: [demagogue_persecution, vormaerz_censorship, hermes_cologne, reaction_1850s, konfliktzeit, kulturkampf, socialist_law]}
+  gate: false
+  notice: true
+  text: >
+    The investigation ({campaign_name}) has been closed without further steps. The file stays where it is.
+
+# The Kulturkampf: what a Catholic professor faces under the May Laws (12, D7.3).
+- id: kulturkampf_declaration
+  title: The May Laws
+  currents: [confession]
+  trigger:
+    hook: campaign
+    once: false
+    data_in: {stage: [oath], relation: [self], campaign: [kulturkampf]}
+  gate: false
+  text: >
+    The May Laws are in force. The ministry asks Catholic professors to declare that they will obey the state's
+    laws on the Church; the bishops forbid it. In Munich, Döllinger has refused the dogma of papal infallibility
+    and been excommunicated, and an Old Catholic church is forming around those who followed him.
+  options:
+    - id: state
+      stance: {confession: 1}
+      stress_choice: keep_head_down
+      against_ideologies: [political_catholic]
+      label: Declare for the state's laws
+      tip: Your post is safe; the Catholic camp will not forget it.
+      effects:
+        - {type: campaign, action: spare}
+        - {type: friendship, amount: -10, with: {select: academic, where: {ideology: [political_catholic]}}}
+    - id: old_catholic
+      stance: {confession: 0.6}
+      defining: true
+      label: Refuse infallibility and join the Old Catholics
+      tip: The state lets you keep your chair; the Church casts you out.
+      effects:
+        - {type: campaign, action: spare}
+        - {type: mark, add: old_catholic}
+        - {type: conviction, amount: 0.05}
+        - {type: friendship, amount: -15, with: {select: academic, where: {ideology: [political_catholic]}}}
+    - id: refuse
+      stance: {confession: -1}
+      stress_choice: take_a_stand
+      against_ideologies: [liberal, state_reformer]
+      defining: true
+      label: Refuse the state, and keep faith with the bishops
+      tip: You lose your chair.
+      effects:
+        - {type: friendship, amount: 10, with: {select: academic, where: {religion: [catholic]}}}
+        - {type: conviction, amount: 0.1}
+        - {type: campaign, action: dismiss}
+    - id: move
+      label: Take a post in Bavaria, Austria or Switzerland
+      effects:
+        - {type: move, to: exits, or_dismiss: true}
+    - id: quiet
+      stress_choice: keep_head_down
+      label: Keep quiet and hope to be overlooked
+      tip: Often it works.
+      effects:
+        - {type: chance, p: 0.6, then: [{type: campaign, action: spare}], else: [{type: campaign, action: dismiss}]}
+
+# The antisemitism dispute: a Jewish scholar's own experience of it (12, D7.2).
+- id: antisemitism_dispute_self
+  title: Your name in the dispute
+  currents: [emancipation]
+  trigger:
+    hook: campaign
+    once: false
+    data_in: {stage: [warning, investigation], relation: [self], campaign: [antisemitism_dispute]}
+  gate: false
+  text: >
+    In the course of the dispute your name appears in a pamphlet against Jewish professors, and a colleague tells
+    you that your candidacy for a chair elsewhere was set aside "given the climate".
+  options:
+    - id: answer
+      stance: {emancipation: 1}
+      stress_choice: take_a_stand
+      label: Answer in print, under your own name
+      effects:
+        - {type: conviction, amount: 0.05}
+        - {type: prestige, amount: 3}
+    - id: friends
+      label: Ask friends on the faculty to speak for you
+      effects:
+        - {type: demand_months, pool: correspond, months: 0.25, terms: 1, reason: "letters to friends"}
+        - {type: friendship, amount: 5, with: {select: academic, where: {same_university_as_player: true, ideology: [liberal]}}}
+    - id: work
+      stress_choice: keep_head_down
+      label: Let it pass and go on with your work
+
+# Everyone is touched: someone close is pursued (12, D7.1).
+- id: campaign_close_investigated
+  title: An investigation close to you
+  trigger:
+    hook: campaign
+    once: false
+    data_in: {stage: [investigation], relation: [student, colleague, friend, school]}
+  roles:
+    subject: {select: any}
+  text: >
+    {subject} ({subject_university}) is under investigation ({campaign_name}). Friends are collecting signatures
+    for a statement in {subject_his} support, and the commissioner would like a word with you about {subject_him}.
+  options:
+    - id: sign
+      stress_choice: take_a_stand
+      label: Sign the statement in {subject_his} support
+      effects:
+        - {type: friendship, amount: 15, with_role: subject}
+        - {type: influence, amount: -3}
+        - {type: chance, p: 0.25, then: [{type: campaign, role: subject, action: spare}]}
+    - id: speak
+      label: Speak for {subject_him} to the commissioner
+      requires: {prestige: 40}
+      effects:
+        - {type: friendship, amount: 20, with_role: subject}
+        - {type: influence, amount: -5}
+        - {type: chance, p: 0.4, then: [{type: campaign, role: subject, action: spare}]}
+    - id: silent
+      stress_choice: keep_head_down
+      label: Say nothing
+      effects:
+        - {type: friendship, amount: -5, with_role: subject}
+        - type: ledger
+          kind: omission
+          text: "Kept silent when {subject} was investigated ({campaign_name}), {year}."
+          group_text: "Kept silent when colleagues were investigated."
+          affected: [subject]
+
+- id: campaign_close_dismissed
+  title: Dismissed
+  trigger:
+    hook: campaign
+    once: false
+    data_in: {stage: [dismissed], relation: [student, colleague, friend, school]}
+  roles:
+    subject: {select: any}
+  text: >
+    {subject} has been dismissed ({campaign_name}) and is without a post or a salary.
+  options:
+    - id: shelter
+      label: Take {subject_him} into your work as a private assistant (300 marks)
+      requires: {money: 300}
+      effects:
+        - {type: money, amount: -300}
+        - {type: friendship, amount: 25, with_role: subject}
+        - {type: stress, role: subject, amount: -10, reason: "a friend's help"}
+    - id: lobby
+      label: Write to colleagues abroad to find {subject_him} a post
+      tip: A quarter month of letters. It may come to nothing.
+      effects:
+        - {type: demand_months, pool: correspond, months: 0.25, terms: 1, reason: "letters for {subject}"}
+        - {type: friendship, amount: 12, with_role: subject}
+        - {type: chance, p: 0.5, then: [{type: move, role: subject, to: exits}]}
+    - id: silent
+      stress_choice: keep_head_down
+      label: Do nothing
+      effects:
+        - type: ledger
+          kind: omission
+          text: "Did nothing when {subject} was dismissed ({campaign_name}), {year}."
+          group_text: "Did nothing when colleagues were dismissed."
+          affected: [subject]
+
+- id: campaign_close_left
+  title: Gone abroad
+  trigger:
+    hook: campaign
+    once: false
+    data_in: {stage: [left], relation: [student, colleague, friend, school]}
+  roles:
+    subject: {select: any}
+  notice: true
+  text: >
+    {subject} has left for {subject_university} ({campaign_name}). A letter arrives from there: the salary is
+    small, the welcome warm.
+
+# --- The German-speaking world (12, D7.4) -----------------------------------------------------------------------
+
+- id: hungarian_language_1844
+  title: Hungarian in the lecture halls
+  currents: [national]
+  trigger: {years: [1844, 1844], terms: [summer]}
+  target: none
+  text: >
+    The Hungarian diet makes Hungarian the language of instruction at Pest. Professors who cannot lecture in it
+    keep their chairs, but no more will be called who cannot.
+  effects:
+    - {type: log, text: "Hungarian becomes the language of instruction at the University of Pest, 1844.", kind: institution}
+
+- id: thun_hohenstein_reform
+  title: The Thun-Hohenstein reforms
+  trigger: {years: [1849, 1849], terms: [vacation]}
+  target: none
+  text: >
+    Count Thun-Hohenstein, the new Austrian minister of education, remakes the Habsburg universities on the
+    Prussian model: freedom to teach and to learn, the Privatdozent, research seminars. Vienna, Prague and Pest
+    begin to call scholars from the German states.
+  effects:
+    - {type: set_polity, university: vienna, polity: austria}
+    - {type: set_polity, university: prague, polity: austria}
+    - {type: set_polity, university: budapest, polity: austria}
+    - {type: log, text: "The Thun-Hohenstein reforms open the Austrian universities to research, 1849.", kind: institution}
+
+- id: ausgleich_1867
+  title: The Compromise
+  trigger: {years: [1867, 1867], terms: [summer]}
+  target: none
+  text: >
+    The Compromise divides the Habsburg monarchy in two. The university at Pest answers to a Hungarian ministry now.
+  effects:
+    - {type: set_polity, university: budapest, polity: hungary}
+    - {type: log, text: "After the Compromise of 1867 the University of Pest answers to the Hungarian ministry.", kind: institution}
+
+- id: prague_split_news
+  title: Prague divided
+  currents: [national]
+  trigger: {years: [1882, 1882], terms: [winter]}
+  target: none
+  text: >
+    The University of Prague has been divided into a German and a Czech university. Professors, students and
+    collections are being shared out, and the dispute over who gets what is bitter.
+  effects:
+    - {type: heat, current: national, amount: 0.1}
+    - {type: log, text: "The University of Prague divides into a German and a Czech university, 1882.", kind: institution}
+
+- id: prague_split_player
+  title: Which university?
+  currents: [national]
+  trigger: {years: [1882, 1882], terms: [winter]}
+  conditions:
+    - {role: player, university: [prague], origin: [czech], position: [privatdozent, extraordinarius, ordinarius]}
+  text: >
+    The university is divided. Your Czech colleagues have gone over to the new Czech university and expect you to
+    follow; the German faculty would keep you, and so would its better-equipped institutes.
+  options:
+    - id: czech
+      stance: {national: -0.5}
+      label: Go over to the Czech university
+      effects:
+        - {type: move, to: [prague_czech]}
+    - id: german
+      stance: {national: 0.3}
+      label: Stay with the German university
+      effects:
+        - {type: friendship, amount: -10, with: {select: academic, where: {origin: [czech]}}}
+
+- id: fribourg_1889
+  title: A Catholic university
+  currents: [confession]
+  trigger: {years: [1889, 1889], terms: [winter]}
+  target: none
+  text: >
+    The canton of Fribourg founds a Catholic university, open to scholars from every country. After the
+    Kulturkampf, Catholic scholars have a place of their own.
+  effects:
+    - {type: log, text: "A Catholic university is founded at Fribourg in Switzerland, 1889.", kind: institution}

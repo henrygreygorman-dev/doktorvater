@@ -135,6 +135,16 @@ class CircleView(V):
     locked: str | None = None
 
 
+class CampaignView(V):
+    """A campaign under way (12, D7.1), as the player knows it: public news, and what has happened to them."""
+
+    id: str
+    name: str
+    phase: str  # the news of the current phase
+    here: bool  # it reaches the player's state
+    you: str  # "", "warned", "under investigation", "behind you" (the player's own file; exposure stays hidden)
+
+
 class CurrentView(V):
     """A live debate as the player feels it (12, D1): how hot, and where they themselves stand."""
 
@@ -667,6 +677,7 @@ class PlayerView(V):
     pending_decisions: list[Decision]
     interaction_queue: list[QueuedView] = []  # M9: planned interactions, paid next term
     currents: list[CurrentView] = []  # D1: the world's weather, and where the player stands
+    campaigns: list[CampaignView] = []  # D7: campaigns under way
     public_standing: list[StandingView] = []  # D1.4: the player's own public reputation, roughly
     school: "SchoolView | None" = None  # D4: the player's school
     prompt_cap: int = 3  # D1.5: how many choices a term reach the player
@@ -1197,6 +1208,7 @@ def player_view(state: GameState, content: Content, log_tail: int | None = 200, 
                              and c.university_id == p.university_id and c.position != Position.STUDENT),
         schools={state.characters[r].name: n for r, n in sorted(state.schools.items()) if r in state.characters},
         currents=current_views(state, content) if content.currents else [],
+        campaigns=campaign_views(state, content),
         public_standing=standing_views(content, p) if p.alive else [],
         school=school_view(state, content) if state.school_units else None,
         prompt_cap=state.prompt_cap,
@@ -1796,6 +1808,20 @@ def _culture_fields(state: GameState, content: Content, p) -> dict:  # type: ign
                              f"fields fall vacant, help with the costs of fieldwork, and standing with their camp; their "
                              f"views rub off. Keep up the letters (at least {content.culture.patron_letters:g} months of "
                              f"correspondence a term) or it cools.")
+    return out
+
+
+def campaign_views(state: GameState, content: Content) -> list[CampaignView]:
+    from .systems import campaigns
+
+    p = state.player
+    out = []
+    for k, ph in campaigns.active(state, content):
+        m = campaigns.mark(state, k.id, p)
+        you = {0: "", 1: "warned", 2: "under investigation"}.get(m, "behind you")
+        out.append(CampaignView(id=k.id, name=k.name, phase=" ".join(ph.text.split()),
+                                here=p.alive and campaigns.reaches(state, k, p), you=you))
+    out.sort(key=lambda v: (not v.here, v.name))
     return out
 
 

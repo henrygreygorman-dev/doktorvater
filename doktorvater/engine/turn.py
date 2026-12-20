@@ -29,6 +29,7 @@ from .systems import (
     currents,
     doubt,
     collections,
+    campaigns,
     commissions,
     dyads,
     reception,
@@ -220,6 +221,7 @@ def phase_aging_and_mortality(ctx: TermContext) -> None:
         collections.year_end(ctx.state, ctx.content)  # D6.2: natural history collections grow and burn
         reception.year_end(ctx.state, ctx.content)  # D6.3: philosophical systems rise and fall
         commissions.year_end(ctx.state, ctx.content)  # D6.4: seats on ministerial commissions
+        campaigns.year_end(ctx.state, ctx.content)  # D7.1: campaigns press on their targets
         knowledge.year_end(ctx.state, ctx.content)
         stress.year_end(ctx.state, ctx.content)
         careers.year_end(ctx.state, ctx.content)

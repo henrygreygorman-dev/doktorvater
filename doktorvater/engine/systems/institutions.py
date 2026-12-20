@@ -20,16 +20,22 @@ def chair_growth_chance(state: GameState, content: Content, uid: str, discipline
     discs = active(state, content)
     rep = {d: state.discipline_reputation.get(d, 0.0) + ib.reputation_smoothing for d in discs}
     rep_factor = rep[discipline_id] / (sum(rep.values()) / len(discs))
-    unis = sorted(state.universities)
+    uni = state.universities[uid]
+    pol = content.polities.get(uni.state)
+    bloc = pol.bloc if pol is not None else None
+    # D7.4: measured against the universities of its own bloc (the small ones abroad would flatter the German ones)
+    unis = [u for u in sorted(state.universities)
+            if (content.polities[state.universities[u].state].bloc if state.universities[u].state in content.polities
+                else None) == bloc]
     standing = [state.universities[u].prestige_by_discipline.get(discipline_id, 0.0) for u in unis]
     mean_standing = sum(standing) / len(standing) or 1.0
-    uni = state.universities[uid]
     prestige_factor = max(0.0, uni.prestige_by_discipline.get(discipline_id, 0.0)) / mean_standing
     mean_funding = sum(state.universities[u].funding for u in unis) / len(unis) or 1.0
     funding_factor = uni.funding / mean_funding
     return min(
         1.0,
         ib.chair_growth_base
+        * (pol.chair_growth if pol is not None else 1.0)  # D7.4: the small universities abroad grow slowly
         * min(1.0, ib.reference_disciplines / len(discs))  # D6: more fields share the same ministries' money
         * rep_factor ** ib.reputation_exponent
         * prestige_factor ** ib.prestige_exponent
@@ -49,12 +55,29 @@ def found_and_rename(state: GameState, content: Content) -> None:
                 state.universities[uid] = build_university(content, u, year)
                 state.add_log(f"The University of {u.name_in(year)} is founded, with {len(u.chairs)} chairs to fill.",
                               kind="institution")
+                if u.split_from in state.universities and u.takes_origin:
+                    _split(state, content, u.split_from, uid, u.takes_origin)
             continue
         name = u.name_in(year)
         if state.universities[uid].name != name:
             old = state.universities[uid].name
             state.universities[uid].name = name
             state.add_log(f"The University of {old} moves and becomes the University of {name}.", kind="institution")
+
+
+def _split(state: GameState, content: Content, parent_id: str, new_id: str, origins: list[str]) -> None:
+    """A university divides (Prague, 1882, 12 D7.4): its scholars of these origins go to the new one. The player
+    chooses for themself, through an event."""
+    from . import places
+
+    parent = state.universities[parent_id]
+    movers = sorted({ch.holder_id for ch in parent.chairs if ch.holder_id is not None})
+    for cid in movers:
+        c = state.characters[cid]
+        if c.origin in origins and c.id != state.player_character_id:
+            places.seat(state, content, c, new_id)
+            state.add_log(f"{c.name} goes over to the new University of {state.universities[new_id].name}.",
+                          kind="institution", character_ids=[c.id])
 
 
 def year_end(state: GameState, content: Content) -> None:
@@ -100,7 +123,8 @@ def catch_up(state: GameState, content: Content) -> None:
                 continue
             if sum(1 for ch in best.chairs if ch.discipline_id == d) >= ib.max_chairs_per_discipline:
                 continue
-            chance = (ab.catchup_base * content.polities[pid].generosity * (1.0 - standing)
+            chance = (ab.catchup_base * content.polities[pid].generosity * content.polities[pid].chair_growth
+                      * (1.0 - standing)
                       * min(1.0, ib.reference_disciplines / len(active(state, content))))  # D6
             if state.rng.bernoulli(chance):
                 best.chairs.append(Chair(discipline_id=d, rank="ordinarius"))

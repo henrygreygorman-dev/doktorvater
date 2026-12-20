@@ -1,0 +1,270 @@
+# Campaigns (12, D7.1): period pressure on groups over years.
+#
+# Each year every academic in scope (holding a post in one of the campaign's states, and in the phase's positions)
+# has an exposure score: targets.base + ideology + lean on currents (w > 0: the current's first pole exposes,
+# w < 0: the second) + standing with public factions + traits + visible acts (marks) + work in a program, all
+# times 1 + stature_weight x prestige/200. religion and origin, if given, are gates.
+# A yearly chance of step_rate x intensity x exposure moves them up the ladder: a warning, an investigation, then
+# the phase's measure:
+#   warning_only - nothing worse (the file is closed)
+#   oath         - an undertaking to sign; NPCs mostly comply, the rest are dismissed or leave
+#   dismissal    - removal; the faculty saves some (spared), some leave for a refuge (exits)
+# Exposure is never shown. The player meets each step through events with hook "campaign" in events.yaml
+# (data: campaign, stage, relation, phase); friends, students and colleagues who are pursued reach the player
+# through the same hook with relation student, colleague, friend or school.
+#
+# Dates and measures are simplified: these are pressures, not a chronicle.
+
+settings:
+  step_rate: 0.12
+  escalation: 2.5
+  stature_weight: 0.5
+  investigation_stress: 15
+  npc_comply: 0.7
+  spared: 0.5
+  npc_leave: 0.35
+  max_asks_per_year: 2
+  refuge_prestige_loss: 0.15
+  refuge_stress: 12
+  cross_border_accept: 0.6
+  cross_border_standing: 4
+
+campaigns:
+  - id: demagogue_persecution
+    name: The demagogue persecution
+    years: [1819, 1828]
+    polities: [prussia, hanover, baden, saxony, hesse_kassel, bavaria, wuerttemberg, hesse_darmstadt, saxe_weimar, austria_vormaerz]
+    currents: {liberal_conservative: 0.1, national: 0.05}
+    targets:
+      ideology: {liberal: 0.5}
+      lean: {liberal_conservative: 0.6, national: 0.5, romanticism: 0.2}
+      public: {liberal: 0.4, radical: 0.8, national: 0.4}
+      traits: {combative: 0.1}
+    phases:
+      - id: decrees
+        years: [1819, 1820]
+        intensity: 1.0
+        measure: dismissal
+        text: >-
+          The Carlsbad Decrees put every university under a government plenipotentiary. Professors who spread
+          "harmful doctrines" may be removed, and a central commission at Mainz investigates the fraternities
+          and their teachers.
+      - id: commission
+        years: [1821, 1828]
+        intensity: 0.4
+        measure: dismissal
+        text: The Mainz commission goes on with its investigations into "demagogic activities".
+    exits: [basel, zurich]
+
+  - id: vormaerz_censorship
+    name: Vormärz censorship
+    years: [1830, 1847]
+    polities: [prussia, hanover, baden, saxony, hesse_kassel, bavaria, wuerttemberg, hesse_darmstadt, saxe_weimar, austria_vormaerz]
+    currents: {liberal_conservative: 0.08}
+    events: [goettingen_seven, goettingen_seven_news]
+    targets:
+      ideology: {liberal: 0.4}
+      lean: {liberal_conservative: 0.6, science_faith: 0.3}
+      public: {liberal: 0.3, radical: 0.8}
+      programs: [left_hegelian, materialism]
+      program_weight: 0.6
+    phases:
+      - id: after_july
+        years: [1830, 1834]
+        intensity: 0.4
+        measure: warning_only
+        text: >-
+          After the July Revolution in Paris and the Hambach Festival, the Federal Diet tightens censorship and
+          bans political associations.
+      - id: young_germany
+        years: [1835, 1838]
+        intensity: 0.7
+        measure: dismissal
+        text: >-
+          The Federal Diet bans the writings of "Young Germany". Censors read lecture announcements; the
+          Göttingen Seven show what a protest costs.
+      - id: late_vormaerz
+        years: [1839, 1847]
+        intensity: 0.3
+        measure: dismissal
+        text: Censorship holds. The left Hegelians lose their licences to teach and their journals.
+    exits: [zurich, basel]
+
+  - id: hermes_cologne
+    name: The Hermes and Cologne affairs
+    years: [1835, 1841]
+    polities: [prussia]
+    currents: {confession: 0.1}
+    targets:
+      religion: [catholic]
+      base: 0.3
+      ideology: {political_catholic: 0.8}
+      lean: {confession: -0.6}
+      public: {catholic: 0.6}
+    radicalize: {to: political_catholic, chance: 0.2}
+    phases:
+      - id: hermes
+        years: [1835, 1836]
+        intensity: 0.6
+        measure: warning_only
+        text: >-
+          Rome condemns the writings of the late Bonn theologian Georg Hermes. His followers at Bonn and Breslau
+          are caught between the bishops and the Prussian state.
+      - id: cologne
+        years: [1837, 1841]
+        intensity: 0.8
+        measure: oath
+        text: >-
+          The Archbishop of Cologne is arrested over mixed marriages. Catholic professors are asked to declare
+          their loyalty to the state.
+    exits: [munich, wuerzburg, vienna]
+
+  - id: reaction_1850s
+    name: The reaction after 1848
+    years: [1849, 1858]
+    polities: [prussia, saxony, hanover, hesse_kassel, bavaria, baden, wuerttemberg, hesse_darmstadt, austria]
+    currents: {liberal_conservative: 0.1}
+    events: [reaction_1849, reaction_1849_player]
+    targets:
+      ideology: {liberal: 0.4}
+      lean: {liberal_conservative: 0.6, national: 0.3}
+      public: {liberal: 0.5, radical: 1.0}
+      marks: {sided_liberal_1848: 0.8}
+    phases:
+      - id: purge
+        years: [1849, 1853]
+        intensity: 1.0
+        measure: dismissal
+        text: >-
+          The revolution is over. Governments purge the faculties of the men of 1848: those who sat in the
+          parliaments or signed the addresses lose their chairs.
+      - id: settled
+        years: [1854, 1858]
+        intensity: 0.35
+        measure: warning_only
+        text: Reaction settles in. Political lectures are watched, and appointments go to the reliable.
+    exits: [zurich, basel]
+
+  - id: konfliktzeit
+    name: The constitutional conflict
+    years: [1862, 1866]
+    polities: [prussia]
+    currents: {liberal_conservative: 0.08}
+    targets:
+      ideology: {liberal: 0.6}
+      lean: {liberal_conservative: 0.5}
+      public: {liberal: 0.5}
+    phases:
+      - id: conflict
+        years: [1862, 1866]
+        intensity: 0.6
+        measure: warning_only
+        text: >-
+          Bismarck governs without a budget to pay for the army. Professors who sit with the Progressives are
+          reminded who pays them.
+    exits: []
+
+  # D7.3: replaces the single Kulturkampf event of M5.
+  - id: kulturkampf
+    name: The Kulturkampf
+    years: [1871, 1887]
+    polities: [prussia, baden, hesse_darmstadt, reichsland]
+    currents: {confession: 0.15, science_faith: 0.05}
+    targets:
+      religion: [catholic]
+      base: 0.35
+      ideology: {political_catholic: 0.9}
+      lean: {confession: -0.7, science_faith: -0.2}
+      public: {catholic: 0.7}
+    radicalize: {to: political_catholic, chance: 0.25}
+    phases:
+      - id: k1871
+        years: [1871, 1871]
+        intensity: 0.5
+        measure: warning_only
+        text: >-
+          The Catholic section of the Prussian ministry of culture is abolished. Döllinger is excommunicated for
+          refusing the dogma of papal infallibility, and the pulpit paragraph makes political sermons a crime.
+      - id: k1872
+        years: [1872, 1872]
+        intensity: 0.8
+        measure: warning_only
+        text: >-
+          The school supervision law takes the schools from the clergy; the Reichstag bans the Jesuits. Catholic
+          professors are watched.
+      - id: may_laws
+        years: [1873, 1875]
+        intensity: 1.0
+        measure: oath
+        text: >-
+          The May Laws put the training and examination of priests under the state; civil marriage becomes
+          compulsory; bishops are imprisoned or driven abroad. Catholic professors are asked to declare for the
+          state's laws.
+      - id: deadlock
+        years: [1876, 1877]
+        intensity: 0.7
+        measure: oath
+        text: >-
+          The struggle goes on. Catholic scholars found the Görres Society to keep their scholarship alive
+          without the state's favor.
+      - id: softening
+        years: [1878, 1879]
+        intensity: 0.35
+        measure: warning_only
+        text: Leo XIII is pope, and Bismarck needs the Center party against the socialists. The struggle softens.
+      - id: peace
+        years: [1880, 1887]
+        intensity: 0.12
+        measure: warning_only
+        text: The "peace laws" undo the Kulturkampf piece by piece.
+    exits: [munich, wuerzburg, vienna, prague, basel]
+
+  - id: socialist_law
+    name: The Socialist law
+    years: [1878, 1900]
+    polities: [prussia, saxony, hanover, hesse_kassel, baden, bavaria, wuerttemberg, hesse_darmstadt, saxe_weimar, reichsland]
+    currents: {social_question: 0.12}
+    targets:
+      lean: {social_question: 0.8}
+      public: {radical: 1.0}
+      programs: [historical_economics]
+      program_weight: 0.4
+    phases:
+      - id: law
+        years: [1878, 1890]
+        intensity: 0.6
+        measure: warning_only
+        text: >-
+          After two attempts on the Emperor's life, the Socialist law bans social-democratic associations,
+          meetings and papers. "Socialists of the chair" who write on the labor question are suspected of
+          feeding the movement.
+      - id: arons
+        years: [1898, 1900]
+        intensity: 0.8
+        measure: dismissal
+        positions: [privatdozent]
+        text: >-
+          The "lex Arons" brings Privatdozenten under state discipline: a Berlin physicist who supports the
+          Social Democrats can now be removed from the faculty.
+    exits: [zurich]
+
+  # Already in M5 as an event; linked here as a campaign.
+  - id: antisemitism_dispute
+    name: The Berlin antisemitism dispute
+    years: [1879, 1881]
+    polities: [prussia, saxony, hanover, hesse_kassel, baden, bavaria, wuerttemberg, hesse_darmstadt, saxe_weimar, reichsland]
+    currents: {emancipation: 0.1}
+    events: [antisemitism_dispute_1880]
+    targets:
+      origin: [german_jewish]
+      base: 0.6
+      lean: {emancipation: 0.3}
+    phases:
+      - id: dispute
+        years: [1879, 1881]
+        intensity: 0.5
+        measure: warning_only
+        text: >-
+          A professor's authority is lent to the agitation against Germany's Jews, and Jewish scholars find their
+          appointments and their standing questioned.
+    exits: []

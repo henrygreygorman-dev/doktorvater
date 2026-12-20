@@ -616,6 +616,64 @@ class TechnicalSettings(C):
     prestige_factor: float = 0.85  # what a TH professor's publications bring, before then
 
 
+class CampaignTargets(C):
+    """12, D7.1: who a campaign is after. Exposure adds up; religion and origin, if given, are gates."""
+
+    base: float = 0.0
+    religion: list[str] = []
+    origin: list[str] = []
+    ideology: dict[str, float] = Field(default_factory=dict)
+    lean: dict[str, float] = Field(default_factory=dict)  # current -> w; w > 0: the first pole exposes, w < 0: the second
+    public: dict[str, float] = Field(default_factory=dict)  # faction -> w, x standing with it (0..1)
+    traits: dict[str, float] = Field(default_factory=dict)
+    marks: dict[str, float] = Field(default_factory=dict)  # visible acts (sided_liberal_1848)
+    programs: list[str] = []  # working in these programs (socialists of the chair)
+    program_weight: float = 0.0
+
+
+class CampaignPhase(C):
+    id: str
+    years: tuple[int, int]
+    intensity: float = 1.0
+    measure: Literal["warning_only", "oath", "dismissal"] = "warning_only"
+    positions: list[str] | None = None  # only these positions (the Arons law: Privatdozenten); None: all posts
+    text: str = ""  # news when the phase begins
+
+
+class CampaignDef(C):
+    id: str
+    name: str
+    years: tuple[int, int]
+    polities: list[str] | None = None  # None: everywhere
+    currents: dict[str, float] = Field(default_factory=dict)  # current -> heat added a year, x intensity
+    targets: CampaignTargets = CampaignTargets()
+    phases: list[CampaignPhase]
+    exits: list[str] = []  # refuge universities, in order of preference
+    events: list[str] = []  # events written for it elsewhere (the Göttingen Seven), for reference
+    radicalize: dict[str, Any] = Field(default_factory=dict)  # {to: ideology, chance}: the pursued harden
+    dismissal_note: str = ""
+
+
+class CampaignSettings(C):
+    step_rate: float = 0.12  # yearly chance of a step up the ladder, x exposure x intensity
+    escalation: float = 2.5  # x for the next steps once someone is in the file
+    stature_weight: float = 0.5  # the prominent are watched: exposure x (1 + w x prestige/200)
+    investigation_stress: float = 15.0
+    npc_comply: float = 0.7  # an NPC takes the oath
+    spared: float = 0.5  # an NPC facing dismissal is protected by the faculty
+    npc_leave: float = 0.35  # an NPC who would be dismissed leaves for a refuge instead
+    max_asks_per_year: int = 2  # the player hears of at most this many pursued friends a year
+    refuge_prestige_loss: float = 0.15
+    refuge_stress: float = 12.0
+    cross_border_accept: float = 0.6  # x the chance an NPC accepts a call into another bloc
+    cross_border_standing: float = 4.0  # off a candidate's standing with a faculty in another bloc
+
+
+class CampaignsDef(C):
+    settings: CampaignSettings = CampaignSettings()
+    campaigns: list[CampaignDef] = []
+
+
 class FieldsDef(C):
     collections: CollectionSettings = CollectionSettings()
     reception: ReceptionSettings = ReceptionSettings()
@@ -1189,6 +1247,11 @@ class Polity(C):
     generosity: float = 1.0  # how much the state gives: funding growth and catch-up chairs
     ministry_activism: float = 1.0  # how often the ministry overrides a faculty's choice
     favored_ideologies: list[str] = []  # whom the ministry likes to appoint
+    # D7.4: the German-speaking world beyond the German states.
+    bloc: str = "german_states"  # a call across blocs (to Switzerland, Austria, Hungary) costs more to accept
+    refuge: bool = False  # takes those a campaign has driven out (Switzerland)
+    hires_foreigners: bool = False  # no standing penalty for candidates from another bloc (Zurich must hire them)
+    chair_growth: float = 1.0  # x the chance of new chairs (growth and catch-up): small and background abroad
 
 
 class UniversityDef(C):
@@ -1205,6 +1268,16 @@ class UniversityDef(C):
     founded: int | None = None  # M10: a university founded during the game (Bonn 1818, Strasbourg 1872)
     kind: Literal["university", "technische_hochschule"] = "university"  # D6.5
     later_names: dict[int, str] = Field(default_factory=dict)  # year -> new name (Landshut becomes Munich, 1826)
+    languages: dict[int, str] = Field(default_factory=lambda: {0: "german"})  # D7.4: year -> language of instruction
+    split_from: str | None = None  # D7.4: founded by dividing another university (Prague, 1882)
+    takes_origin: list[str] = []  # ... and takes that university's scholars of these origins with it
+
+    def language_in(self, year: int) -> str:
+        lang = "german"
+        for y in sorted(self.languages):
+            if year >= y:
+                lang = self.languages[y]
+        return lang
 
     def name_in(self, year: int) -> str:
         name = self.name
@@ -1276,6 +1349,7 @@ class ExclusionRule(C):
     description: str
     who: dict[str, list[str]]  # character filter: sex, religion, origin
     blocks: Literal["enrollment", "posts", "none"] = "none"
+    polities: list[str] | None = None  # D7: only in these states (Parität in Prussia); None: everywhere
     from_year: int = 0
     until: dict[str, int] = Field(default_factory=dict)  # polity id or "default" -> last year it applies
     penalties: list[RulePenalty] = []  # informal: subtracted from a candidate's standing, by period
@@ -1291,6 +1365,7 @@ EFFECT_TYPES = frozenset({
     "heat", "public",  # D1: warm a current; move public reputation with factions
     "fodder", "patron",  # D2: questions from an encounter; a patron takes notice
     "chain",  # D5: the next step of an event chain
+    "move", "campaign",  # D7: a move to another university (a refuge); a campaign's mark on a character
 })
 
 
@@ -1317,6 +1392,7 @@ class EventOptionDef(C):
     label: str
     requires: dict[str, Any] = Field(default_factory=dict)  # stats, traits, prestige, money, favor
     effects: list[dict[str, Any]] = []
+    tip: str = ""  # D7: a line for the hover text, before what the effects say
     npc_weight: float = 1.0
     npc_mods: dict[str, float] = Field(default_factory=dict)  # "ideology:liberal": 3, "conviction": 2, ...
     # M9 (10, 9.3): the felt price of the choice.
@@ -1358,6 +1434,7 @@ def _check_effects(effects: list[dict[str, Any]], where: str, errors: list[str])
 class NameGroup(C):
     id: str
     religions: list[str]
+    languages: list[str] = ["german"]  # D7.4: the languages of instruction a scholar of this group can teach in
     male: list[str]
     female: list[str]
     surnames: list[str]
@@ -1483,6 +1560,7 @@ class Content(C):
     doubt: DoubtDef | None = None  # 12, D3
     advising: AdvisingDef = AdvisingDef()  # 12, D5
     fields: FieldsDef = FieldsDef()  # 12, D6
+    campaigns: CampaignsDef = CampaignsDef()  # 12, D7
     currents: dict[str, CurrentDef] = {}  # D1
     factions: dict[str, FactionDef] = {}
     current_settings: CurrentSettings = CurrentSettings()
@@ -1718,6 +1796,42 @@ class Content(C):
             for b in u.catchment_background:
                 if b not in self.backgrounds:
                     errors.append(f"university {u.id}: unknown background {b}")
+            if u.split_from is not None and u.split_from not in self.universities:
+                errors.append(f"university {u.id}: splits from unknown {u.split_from}")
+        langs = {lang for g in self.name_groups.values() for lang in g.languages}
+        for u in self.universities.values():
+            for lang in u.languages.values():
+                if lang not in langs:
+                    errors.append(f"university {u.id}: nobody speaks {lang}")
+        for rule in self.exclusion_rules:
+            for pid in rule.polities or []:
+                if pid not in self.polities:
+                    errors.append(f"rule {rule.id}: unknown polity {pid}")
+        for k in self.campaigns.campaigns:
+            for pid in k.polities or []:
+                if pid not in self.polities:
+                    errors.append(f"campaign {k.id}: unknown polity {pid}")
+            for uid in k.exits:
+                if uid not in self.universities:
+                    errors.append(f"campaign {k.id}: unknown exit {uid}")
+            for cur in [*k.currents, *k.targets.lean]:
+                if self.currents and cur not in self.currents:
+                    errors.append(f"campaign {k.id}: unknown current {cur}")
+            for f in k.targets.public:
+                if self.factions and f not in self.factions:
+                    errors.append(f"campaign {k.id}: unknown faction {f}")
+            for i in k.targets.ideology:
+                if i not in self.ideologies:
+                    errors.append(f"campaign {k.id}: unknown ideology {i}")
+            for p in k.targets.programs:
+                if p not in self.programs:
+                    errors.append(f"campaign {k.id}: unknown program {p}")
+            for e in k.events:
+                if e not in self.events:
+                    errors.append(f"campaign {k.id}: unknown event {e}")
+            for ph in k.phases:
+                if not (k.years[0] <= ph.years[0] <= ph.years[1] <= k.years[1]):
+                    errors.append(f"campaign {k.id}: phase {ph.id} outside the campaign's years")
         for t in self.traits.values():
             if t.opposite is not None:
                 other = self.traits.get(t.opposite)
@@ -1842,6 +1956,7 @@ def load_raw_content(content_dir: Path = DEFAULT_CONTENT_DIR) -> dict[str, Any]:
         **({"doubt": _read_yaml(d / "doubt.yaml")} if (d / "doubt.yaml").exists() else {}),
         **({"advising": _read_yaml(d / "advising.yaml")} if (d / "advising.yaml").exists() else {}),
         **({"fields": _read_yaml(d / "fields.yaml")} if (d / "fields.yaml").exists() else {}),
+        **({"campaigns": _read_yaml(d / "campaigns.yaml")} if (d / "campaigns.yaml").exists() else {}),
     }
 
 

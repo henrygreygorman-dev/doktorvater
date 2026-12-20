@@ -1,4 +1,4 @@
-# Places, confessions and political camps for the MVP (German states, 1810-1914).
+# Places, confessions and political camps: the German states, 1810-1914, and (D7.4) the German-speaking world.
 
 polities:
   # generosity: how much the state gives (funding growth, catch-up chairs).
@@ -15,6 +15,15 @@ polities:
   - {id: hesse_darmstadt, name: Grand Duchy of Hesse, generosity: 0.8, ministry_activism: 0.8, favored_ideologies: [liberal, conservative]}
   - {id: saxe_weimar, name: Grand Duchy of Saxe-Weimar, generosity: 0.7, ministry_activism: 0.5, favored_ideologies: [liberal]}
   - {id: reichsland, name: Reichsland Alsace-Lorraine, generosity: 1.5, ministry_activism: 1.3, favored_ideologies: [state_reformer, conservative]}
+  # D7.4: the German-speaking world beyond. bloc: a call across blocs costs more to accept; refuge: takes those a
+  # campaign has driven out; hires_foreigners: no standing penalty for candidates from another bloc.
+  - {id: zurich, name: Canton of Zurich, generosity: 0.9, ministry_activism: 0.6, favored_ideologies: [liberal], bloc: swiss, refuge: true, hires_foreigners: true, chair_growth: 0.3}
+  - {id: basel, name: Canton of Basel, generosity: 0.6, ministry_activism: 0.4, favored_ideologies: [conservative, liberal], bloc: swiss, refuge: true, hires_foreigners: true, chair_growth: 0.3}
+  # Before the Thun-Hohenstein reforms (1849) a state teaching institution under Metternich's censorship; the
+  # universities move to "austria" in 1849 (event thun_hohenstein_reform) and Pest to "hungary" in 1867.
+  - {id: austria_vormaerz, name: Austrian Empire, generosity: 0.6, ministry_activism: 2.0, favored_ideologies: [conservative, political_catholic], bloc: austria, chair_growth: 0.3}
+  - {id: austria, name: Austrian Empire, generosity: 1.3, ministry_activism: 1.6, favored_ideologies: [conservative, political_catholic, state_reformer], bloc: austria, chair_growth: 0.3}
+  - {id: hungary, name: Kingdom of Hungary, generosity: 1.0, ministry_activism: 1.5, favored_ideologies: [liberal, conservative], bloc: hungary, chair_growth: 0.3}
 
 # Registered confession, i.e. what the state sees.
 religions: [protestant, catholic, jewish, orthodox, muslim]  # the last two only for local scholars met in the field (M11)
@@ -186,6 +195,76 @@ universities:
     chairs: [mathematics, physics, chemistry, philology, philology, history, philosophy, natural_history]
     catchment_religion: {protestant: 5, catholic: 5}
     catchment_origin: {german: 86, german_jewish: 6, swiss: 6, dutch: 2}
+
+  # D7.4: the German-speaking world. Small universities, mostly in the background tier.
+  - id: zurich
+    name: Zurich
+    state: zurich
+    founded: 1833
+    prestige_by_discipline: {mathematics: 5, physics: 4, chemistry: 6, philology: 5, history: 4, philosophy: 6, natural_history: 6, political_economy: 2}
+    funding: 12000
+    equipment: {analytical_laboratory: 1, seminar_library: 1}
+    chairs: [mathematics, chemistry, philology, philosophy, natural_history]
+    catchment_religion: {protestant: 8, catholic: 2}
+    catchment_origin: {swiss: 55, german: 35, german_jewish: 6, polish: 4}
+
+  - id: basel
+    name: Basel
+    state: basel
+    prestige_by_discipline: {mathematics: 8, physics: 3, chemistry: 2, philology: 6, history: 5, philosophy: 4, natural_history: 3}
+    funding: 6000
+    equipment: {seminar_library: 1}
+    chairs: [mathematics, philology, history, philosophy]
+    catchment_religion: {protestant: 9, catholic: 1}
+    catchment_origin: {swiss: 65, german: 33, german_jewish: 2}
+
+  - id: vienna
+    name: Vienna
+    state: austria_vormaerz
+    prestige_by_discipline: {mathematics: 8, physics: 8, chemistry: 7, philology: 7, history: 6, philosophy: 6, natural_history: 8, political_economy: 4}
+    funding: 30000
+    equipment: {astronomical_instruments: 1, galvanic_apparatus: 1, analytical_laboratory: 1, seminar_library: 1}
+    chairs: [mathematics, physics, chemistry, philology, philosophy, natural_history]
+    catchment_religion: {catholic: 9, protestant: 1}
+    catchment_origin: {german: 70, czech: 10, hungarian: 6, german_jewish: 8, polish: 6}
+
+  - id: prague
+    name: Prague
+    state: austria_vormaerz
+    prestige_by_discipline: {mathematics: 6, physics: 5, chemistry: 4, philology: 5, history: 4, philosophy: 6, natural_history: 4}
+    funding: 14000
+    equipment: {galvanic_apparatus: 1, seminar_library: 1}
+    chairs: [mathematics, physics, philology, history, philosophy]
+    catchment_religion: {catholic: 9, protestant: 1}
+    catchment_origin: {german: 52, czech: 38, german_jewish: 10}
+
+  # Prague divides into a German and a Czech university in 1882; the Czech scholars go over to the new one.
+  - id: prague_czech
+    name: Prague (Czech)
+    state: austria
+    founded: 1882
+    split_from: prague
+    takes_origin: [czech]
+    languages: {0: czech}
+    prestige_by_discipline: {mathematics: 4, physics: 4, chemistry: 3, philology: 5, history: 5, philosophy: 4, natural_history: 3}
+    funding: 12000
+    equipment: {seminar_library: 1}
+    chairs: [mathematics, physics, philology, history, philosophy]
+    catchment_religion: {catholic: 10}
+    catchment_origin: {czech: 100}
+
+  # Hungarian becomes the language of instruction by the law of 1844.
+  - id: budapest
+    name: Pest
+    later_names: {1873: Budapest}
+    state: austria_vormaerz
+    languages: {0: german, 1844: hungarian}
+    prestige_by_discipline: {mathematics: 4, physics: 4, chemistry: 4, philology: 5, history: 4, philosophy: 4, natural_history: 3}
+    funding: 12000
+    equipment: {seminar_library: 1}
+    chairs: [mathematics, physics, philology, history, philosophy]
+    catchment_religion: {catholic: 6, protestant: 3, jewish: 2}
+    catchment_origin: {hungarian: 70, german: 20, german_jewish: 10}
 
   # D6.5: the Technische Hochschulen. Money, apparatus and industry; a lower standing and no doctorates until 1899.
   - id: karlsruhe_th
