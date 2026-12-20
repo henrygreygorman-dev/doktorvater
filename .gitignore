@@ -11,3 +11,4 @@ sim_out/
 *.csv
 *.log
 *.err
+site/

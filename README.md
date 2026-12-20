@@ -7,6 +7,8 @@ Think *Crusader Kings*, except the dynasty is a chain of advisors and students, 
 You play one scholar at a time, starting with a mathematician at Göttingen in 1810. You split their limited working life among research, teaching, advising and politics, choose which students to take on, and decide what to publish. When your scholar retires or dies, you carry on as one of their students. The game ends in 1914, or earlier if your lineage dies out.
 
 > **Status:** an early, playable prototype that runs in your browser (or in a terminal). Expect rough balance. See [docs/progress.md](docs/progress.md) for what's built.
+>
+> **Play online:** https://henrygreygorman-dev.github.io/doktorvater/ (nothing to install; the first load takes a few seconds).
 
 ## Install and run
 
@@ -61,7 +63,7 @@ In the browser, hover over almost anything for an explanation, click a person's 
 | `q` | Quit (terminal) |
 | Mouse, `Tab`, arrows, `Enter` | Switch tabs, select rows, press buttons |
 
-To put the browser version on a website (GitHub Pages, say), `uv run python -m doktorvater.web --build site` writes a static folder you can upload as is.
+To put the browser version on a website, `uv run python -m doktorvater.web --build site` writes a static folder you can upload as is. This repository publishes it to GitHub Pages on every push to `main` (`.github/workflows/pages.yml`).
 
 ## The goal
 
@@ -198,3 +200,7 @@ uv run python -m doktorvater.tools.content --tree egyptology    # a program's pr
 - **Bookmarks** (`doktorvater/bookmarks.py`): a later start plays the world headless from 1810 with a fixed seed (the scenario's founder run by the `cautious` policy), caches it per bookmark and content, then seats the new founder with an old teacher, a friend and a rival.
 - **The headless simulator** (`doktorvater/sim/`) plays many games with simple policies (`career_arc`, the default, plus `null`, `max_research`, `school_builder`, `cautious`, `prodigy_hunter`) and writes summary statistics, for balance tuning. Games run in parallel, one process per core (`--jobs N` to choose); the CSV is the same either way.
 - **Design documents** are in `docs/`: start with `01_vision.md` for the full design and `08_mvp_spec.md` for what's being built. `09_open_questions.md` lists what's undecided, and [progress.md](docs/progress.md) tracks the milestones. `CLAUDE.md` is a brief for coding agents.
+
+## License
+
+Doktorvater is free to play, study, change and share for any noncommercial purpose, under the [PolyForm Noncommercial License 1.0.0](LICENSE). Commercial use needs a separate license from the author: ask by opening an issue.
