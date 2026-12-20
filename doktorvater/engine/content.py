@@ -328,6 +328,8 @@ class AppointmentsBalance(C):
     npc_lobby_share: float  # share of an NPC advisor's favor spent on their student's behalf
     poach_prestige_ratio: float  # a sitting professor is a candidate if the new place is this much stronger
     npc_accept_call_chance: float
+    reason_call_accept: float = 0.35  # a post that is no step up, taken only for a reason (a rival, a campaign)
+    rival_move_floor: float = 0.6  # a rival drives one only to a department at least this strong, against one's own
     decline_call_prestige: float  # prestige for turning down a call (the home university matches it)
     decline_call_influence: float
     move_prestige_share: float  # share of the old university's discipline prestige a famous leaver takes along

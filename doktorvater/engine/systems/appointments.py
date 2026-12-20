@@ -113,12 +113,74 @@ def _eligible(state: GameState, content: Content, c: Character, vac: Vacancy, *,
     if vac.rank == "extraordinarius":
         return False
     if c.position == Position.EXTRAORDINARIUS:
-        return True
+        return True  # a full chair is a promotion, wherever it is
     if c.position == Position.ORDINARIUS and c.university_id not in (None, vac.university_id):
-        target = state.universities[vac.university_id].prestige_by_discipline.get(vac.discipline_id, 0.0)
-        current = state.universities[c.university_id].prestige_by_discipline.get(vac.discipline_id, 0.0)
-        return target >= ab.poach_prestige_ratio * max(current, 1.0)
+        # A full professor leaves a chair only for a better one, or for a reason the game knows of.
+        return better_post(state, content, c, vac) or reason_to_leave(state, content, c, vac) is not None
     return False
+
+
+RANK_ORDER = {Position.EXTRAORDINARIUS: 1, Position.ORDINARIUS: 2}
+
+
+def _with_rival_colleague(state: GameState, content: Content) -> set[str]:
+    """Full professors with a rival among the full professors of their own university (cached for the term)."""
+    def build() -> set[str]:
+        rb = content.balance.relationships
+        out: set[str] = set()
+        for uid in sorted(state.universities):
+            fac = faculty_of(state, uid)
+            for i, a in enumerate(fac):
+                for b in fac[i + 1:]:
+                    if friendship(state, a.id, b.id) <= rb.rival_threshold:
+                        out.update((a.id, b.id))
+        return out
+
+    return state.term_cached(("rival_colleague",), build)  # type: ignore[no-any-return]
+
+
+def held_standing(state: GameState, c: Character) -> float:
+    """The standing of the department ``c`` holds a post in: their own field, where they are."""
+    u = state.universities.get(c.university_id or "")
+    return u.prestige_by_discipline.get(c.discipline_id, 0.0) if u is not None else 0.0
+
+
+def post_value(state: GameState, vac: Vacancy) -> tuple[int, float]:
+    """How good a post is: its rank first, then the department's standing in its field."""
+    u = state.universities[vac.university_id]
+    return (2 if vac.rank == "ordinarius" else 1, u.prestige_by_discipline.get(vac.discipline_id, 0.0))
+
+
+def better_post(state: GameState, content: Content, c: Character, vac: Vacancy) -> bool:
+    """Whether the post is a step up from the one ``c`` holds: a higher rank, or the same rank in a clearly
+    stronger department (``poach_prestige_ratio``). The post held is judged in their own field, so a physicist at
+    the best physics department is not lured away by a weak chemistry chair at a place whose chemistry is weaker
+    still."""
+    now = RANK_ORDER.get(c.position, 0)
+    rank, there = post_value(state, vac)
+    if rank != now:
+        return rank > now
+    return there >= content.balance.appointments.poach_prestige_ratio * max(held_standing(state, c), 1.0)
+
+
+def reason_to_leave(state: GameState, content: Content, c: Character, vac: Vacancy) -> str | None:
+    """A reason the game models for taking a post that is no step up: a rival among one's colleagues, or a
+    campaign that has one in its file where one is and doesn't reach the new place. (Money offered to move is not
+    modelled, so it is no reason here.)"""
+    if c.university_id is None:
+        return None
+    from . import campaigns
+
+    ab = content.balance.appointments
+    there = post_value(state, vac)[1]
+    if c.id in _with_rival_colleague(state, content) and there >= ab.rival_move_floor * held_standing(state, c):
+        return "rival"  # away from a rival, to a post not much worse
+    new_state = state.universities[vac.university_id].state
+    for k, _ in campaigns.active(state, content):
+        if campaigns.reaches(state, k, c) and campaigns.mark(state, k.id, c) in (campaigns.WARNED, campaigns.INVESTIGATED) \
+                and k.polities is not None and new_state not in k.polities:
+            return "campaign"
+    return None
 
 
 def post_key(vac: Vacancy) -> str:
@@ -509,11 +571,13 @@ def resolve_vacancies(state: GameState, content: Content) -> list[tuple[str, str
     ab = content.balance.appointments
     rng = state.rng
     now = state.date.index
+    plans: list[tuple[Vacancy, list[str], Character, list[Character]]] = []
+    taken: set[str] = set()  # appointed this term already: nobody takes two posts in a term
     for vac in list(state.vacancies):
         if vac.opened_term >= now or vac not in state.vacancies:
             continue
-        if any(d.payload.get("vacancy_id") == vac.id or d.payload.get("data", {}).get("vacancy_id") == vac.id
-               for d in state.pending_decisions):
+        if any(d.payload.get("vacancy_id") == vac.id or vac.id in d.payload.get("vacancy_ids", [])
+               or d.payload.get("data", {}).get("vacancy_id") == vac.id for d in state.pending_decisions):
             continue  # waiting for the player's answer
         uni = state.universities[vac.university_id]
         if uni.chairs[vac.chair_index].holder_id is not None:
@@ -522,8 +586,9 @@ def resolve_vacancies(state: GameState, content: Content) -> list[tuple[str, str
         if vac.imposed_id is not None:
             # The ministry's candidate, once the player has had their say (or nobody asked them).
             imposed = state.characters.get(vac.imposed_id)
-            if imposed is not None and imposed.alive:
+            if imposed is not None and imposed.alive and imposed.id not in taken:
                 appoint(state, content, imposed, vac)
+                taken.add(imposed.id)
                 continue
             vac.imposed_id = None
         work = work_by_discipline(state)
@@ -557,16 +622,36 @@ def resolve_vacancies(state: GameState, content: Content) -> list[tuple[str, str
                 del state.characters[outsider.id]
             continue
 
-        appointed: Character | None = None
-        for _, cid in scored:
+        plans.append((vac, [cid for _, cid in scored], outsider, cands))
+
+    # Each candidate takes at most one post a term, the one they like best: the vacancies offer their posts in
+    # order of preference, a candidate holds the best offer so far, and a vacancy turned down offers to its next
+    # candidate (deferred acceptance). The player's calls wait for the player, who sees them together.
+    held: dict[str, Vacancy] = {}  # candidate -> the offer they hold
+    holder: dict[str, str] = {}  # vacancy id -> candidate
+    by_id = {vac.id: (vac, order) for vac, order, _, _ in plans}
+    nxt = {vac.id: 0 for vac, _, _, _ in plans}
+    queue = [vac.id for vac, _, _, _ in plans]
+    player_calls: list[Vacancy] = []
+    pid = state.player_character_id
+    while queue:
+        vid = queue.pop(0)
+        vac, order = by_id[vid]
+        i = nxt[vid]
+        while i < len(order):
+            cid = order[i]
+            i += 1
+            if cid in taken:
+                continue
             c = state.characters[cid]
             moving = c.university_id is not None and c.university_id != vac.university_id
             holds_chair = c.position in (Position.ORDINARIUS, Position.EXTRAORDINARIUS)
-            if c.id == state.player_character_id and moving and holds_chair:
-                _offer_call(state, content, vac)
+            if cid == pid and moving and holds_chair:
+                player_calls.append(vac)
+                i = len(order)  # the post waits for the player's answer
                 break
-            if c.id != state.player_character_id and moving and holds_chair:
-                accept = ab.npc_accept_call_chance
+            if cid != pid and moving and holds_chair:
+                accept = ab.npc_accept_call_chance if better_post(state, content, c, vac) else ab.reason_call_accept
                 if places.crosses_border(state, content, c, vac.university_id):
                     accept *= content.campaigns.settings.cross_border_accept  # D7.4: the cost of moving abroad
                 if not rng.bernoulli(accept):
@@ -575,16 +660,41 @@ def resolve_vacancies(state: GameState, content: Content) -> list[tuple[str, str
                     state.add_log(f"{c.name} declines a call to {chair_title(content, state, vac)}.",
                                   kind="appointment", character_ids=[c.id])
                     continue
-            appointed = c
+            cur = held.get(cid)
+            if cur is not None:
+                if post_value(state, vac) <= post_value(state, cur):
+                    _prefers(state, content, c, vac, cur)
+                    continue  # they hold a better offer this term
+                _prefers(state, content, c, cur, vac)
+                del holder[cur.id]
+                queue.append(cur.id)  # the post they let go offers to its next candidate
+            held[cid] = vac
+            holder[vid] = cid
             break
+        nxt[vid] = i
+
+    pl = state.player
+    for vac, _, outsider, cands in plans:
+        cid = holder.get(vac.id)
+        appointed = state.characters[cid] if cid is not None else None
         if appointed is not None:
-            pl = state.player
-            if pl.alive and appointed.id != pl.id and any(c.id == pl.id for c in cands):
+            if pl.alive and appointed.id != pl.id and any(c.id == pl.id for c in cands) \
+                    and vac not in player_calls:
                 stress.choice(state, content, pl, "passed_over")
             appoint(state, content, appointed, vac, digest=None if vac.prompted else digest)
         if outsider is not appointed:
             del state.characters[outsider.id]
+    if player_calls:
+        _offer_calls(state, content, sorted(player_calls, key=lambda v: (tuple(-x for x in post_value(state, v)), v.id)))
     return digest
+
+
+def _prefers(state: GameState, content: Content, c: Character, refused: Vacancy, taken: Vacancy) -> None:
+    """``c`` had two offers in one term and turns one down for the other."""
+    record_decline(state, c, refused)
+    if c.university_id is not None and c.position in (Position.ORDINARIUS, Position.EXTRAORDINARIUS):
+        state.add_log(f"{c.name} declines a call to {chair_title(content, state, refused)}, preferring "
+                      f"{state.universities[taken.university_id].name}.", kind="appointment", character_ids=[c.id])
 
 
 def log_digest(state: GameState, digest: list[tuple[str, str]]) -> None:
@@ -647,43 +757,77 @@ def _ministry_intervenes(state: GameState, content: Content, vac: Vacancy, cands
 
 
 def _offer_call(state: GameState, content: Content, vac: Vacancy) -> None:
+    _offer_calls(state, content, [vac])
+
+
+def _offer_calls(state: GameState, content: Content, vacs: list[Vacancy]) -> None:
+    """The player's calls this term, in one decision (best first): accept one, or decline them all."""
     p = state.player
-    acc, dec = _call_key(state, p, vac, accept=True), _call_key(state, p, vac, accept=False)
     here = state.universities[p.university_id].name
-    there = state.universities[vac.university_id]
-    open_decision(
-        state, CALL,
-        f"You are called to {chair_title(content, state, vac)} (its prestige in the field: "
-        f"{there.prestige_by_discipline.get(vac.discipline_id, 0):.0f}; {here}'s: "
-        f"{state.universities[p.university_id].prestige_by_discipline.get(p.discipline_id, 0):.0f}). "
-        f"Your reputation travels with you; your equipment and library don't, and only students loyal to you will follow. "
-        + (f"The chair is in {content.disciplines[vac.discipline_id].name}: you would change fields. "
-           if vac.discipline_id != p.discipline_id else "") +
-        f"Declining lets {here} keep you, with something to show for it.",
-        [DecisionOption(id=ACCEPT, label=f"Accept the call to {there.name}" + stress.price_label(content, p, acc),
-                        tip=stress.price_tip(content, p, acc)),
-         DecisionOption(id=DECLINE, label=f"Decline and stay at {here}" + stress.price_label(content, p, dec),
-                        tip=stress.price_tip(content, p, dec, extra=f"{there.name} won't call you to this post again."))],
-        character_id=p.id, payload={"vacancy_id": vac.id},
-    )
+    mine = held_standing(state, p)
+
+    def standing(v: Vacancy) -> str:
+        return f"{state.universities[v.university_id].prestige_by_discipline.get(v.discipline_id, 0):.0f}"
+
+    if len(vacs) == 1:
+        vac = vacs[0]
+        head = (f"You are called to {chair_title(content, state, vac)} (its prestige in the field: {standing(vac)}; "
+                f"{here}'s: {mine:.0f}). ")
+    else:
+        head = (f"{len(vacs)} universities call you this term, and you can take only one: "
+                + "; ".join(f"{chair_title(content, state, v)} (prestige in the field {standing(v)})" for v in vacs)
+                + f". {here}'s prestige in your field: {mine:.0f}. ")
+    cross = [v for v in vacs if v.discipline_id != p.discipline_id]
+    text = (head + "Your reputation travels with you; your equipment and library don't, and only students loyal to "
+            "you will follow. "
+            + ("A chair in another field would change yours. " if cross else "")
+            + f"Declining lets {here} keep you, with something to show for it.")
+    options = []
+    for i, vac in enumerate(vacs):
+        acc = _call_key(state, p, vac, accept=True)
+        there = state.universities[vac.university_id]
+        what = there.name if len(vacs) == 1 else f"{there.name} ({content.disciplines[vac.discipline_id].name.lower()}, {vac.rank})"
+        options.append(DecisionOption(id=ACCEPT if i == 0 else f"{ACCEPT}:{vac.id}",
+                                      label=f"Accept the call to {what}" + stress.price_label(content, p, acc),
+                                      tip=stress.price_tip(content, p, acc)))
+    dec = _call_key(state, p, vacs[0], accept=False)
+    names = " or ".join(state.universities[v.university_id].name for v in vacs)
+    options.append(DecisionOption(
+        id=DECLINE, label=f"Decline{' both' if len(vacs) == 2 else ' them all' if len(vacs) > 2 else ''} and stay at {here}"
+        + stress.price_label(content, p, dec),
+        tip=stress.price_tip(content, p, dec, extra=f"{names} won't call you to this post again.")))
+    open_decision(state, CALL, text, options, character_id=p.id,
+                  payload={"vacancy_id": vacs[0].id, "vacancy_ids": [v.id for v in vacs],
+                           "better": [better_post(state, content, p, v) for v in vacs]})
 
 
 @register_resolver(CALL)
 def _resolve_call(state: GameState, content: Content, d, option_id: str) -> None:
-    vac = next((v for v in state.vacancies if v.id == d.payload["vacancy_id"]), None)
-    if vac is None:
+    ids = d.payload.get("vacancy_ids") or [d.payload["vacancy_id"]]
+    vacs = [v for vid in ids for v in state.vacancies if v.id == vid]
+    if not vacs:
         return
     p = state.player
+    chosen = None
     if option_id == ACCEPT:
-        stress.choice(state, content, p, _call_key(state, p, vac, accept=True))
-        appoint(state, content, p, vac)
+        chosen = next((v for v in vacs if v.id == ids[0]), None)
+    elif option_id.startswith(f"{ACCEPT}:"):
+        chosen = next((v for v in vacs if v.id == option_id.split(":", 1)[1]), None)
+    if chosen is not None:
+        stress.choice(state, content, p, _call_key(state, p, chosen, accept=True))
+        for v in vacs:
+            if v is not chosen:
+                record_decline(state, p, v)  # one post a term: the others are turned down
+        appoint(state, content, p, chosen)
         return
-    stress.choice(state, content, p, _call_key(state, p, vac, accept=False))
+    stress.choice(state, content, p, _call_key(state, p, vacs[0], accept=False))
     ab = content.balance.appointments
-    record_decline(state, p, vac)
+    for v in vacs:
+        record_decline(state, p, v)
     p.prestige += ab.decline_call_prestige
     p.influence += ab.decline_call_influence
-    state.add_log(f"{p.name} declines the call to {chair_title(content, state, vac)}; "
+    what = chair_title(content, state, vacs[0]) if len(vacs) == 1 else f"{len(vacs)} calls"
+    state.add_log(f"{p.name} declines {'the call to ' if len(vacs) == 1 else ''}{what}; "
                   f"{state.universities[p.university_id].name} keeps them.", kind="appointment", character_ids=[p.id])
 
 

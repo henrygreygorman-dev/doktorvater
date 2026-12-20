@@ -308,3 +308,89 @@ def test_a_mathematician_can_be_called_to_physics_and_changes_fields(quiet):
     assert state.universities["marburg"].chairs[idx].holder_id == star.id
     assert star.discipline_id == "physics" and star.position == Position.ORDINARIUS
     assert any("turning from Mathematics to Physics" in e.text for e in state.log)
+
+
+# --- better posts, and one post a term ----------------------------------------------------------------
+
+
+def _vacancy(state, uid, discipline, rank="ordinarius", vid="vx"):
+    from doktorvater.engine.model import Chair, Vacancy
+
+    chairs = state.universities[uid].chairs
+    chairs.append(Chair(discipline_id=discipline, rank=rank))
+    vac = Vacancy(id=vid, university_id=uid, chair_index=len(chairs) - 1, discipline_id=discipline, rank=rank,
+                  opened_term=state.date.index - 1, candidate_ids=[])
+    state.vacancies.append(vac)
+    return vac
+
+
+def test_a_chair_is_judged_against_the_one_held_in_ones_own_field(quiet):
+    state = new_game(quiet, 1)
+    unis = state.universities
+    phys = _person(state, quiet, "berlin", "physics", Position.ORDINARIUS)
+    unis["berlin"].prestige_by_discipline.update(physics=80.0, chemistry=10.0)
+    unis["marburg"].prestige_by_discipline.update(chemistry=30.0)
+    vac = _vacancy(state, "marburg", "chemistry")
+    assert not AP.better_post(state, quiet, phys, vac)  # Marburg's chemistry is no step up from Berlin's physics
+    unis["marburg"].prestige_by_discipline.update(chemistry=120.0)
+    assert AP.better_post(state, quiet, phys, vac)
+    eo = _person(state, quiet, "berlin", "physics", Position.EXTRAORDINARIUS)
+    unis["marburg"].prestige_by_discipline.update(physics=5.0)
+    assert AP.better_post(state, quiet, eo, _vacancy(state, "marburg", "physics", vid="vy"))  # a promotion
+
+
+def test_a_full_professor_moves_sideways_only_for_a_reason(quiet):
+    state = new_game(quiet, 1)
+    unis = state.universities
+    a = _person(state, quiet, "leipzig", "chemistry", Position.ORDINARIUS, prestige=80)
+    unis["leipzig"].prestige_by_discipline["chemistry"] = 20.0
+    unis["heidelberg"].prestige_by_discipline["chemistry"] = 20.0
+    vac = _vacancy(state, "heidelberg", "chemistry")
+    assert not AP._eligible(state, quiet, a, vac)
+    rival = next(c for c in AP.faculty_of(state, "leipzig") if c.id != a.id)
+    relationships.change(state, a.id, rival.id, -60.0)
+    state._term_cache.clear()
+    assert AP.reason_to_leave(state, quiet, a, vac) == "rival"
+    assert AP._eligible(state, quiet, a, vac)
+
+
+def test_two_offers_in_one_term_the_better_one_is_taken(quiet):
+    state = new_game(quiet, 1)
+    unis = state.universities
+    star = _person(state, quiet, "giessen", "chemistry", Position.PRIVATDOZENT, prestige=500)
+    unis["heidelberg"].prestige_by_discipline["chemistry"] = 40.0
+    unis["marburg"].prestige_by_discipline["chemistry"] = 15.0
+    weak = _vacancy(state, "marburg", "chemistry", vid="v_weak")
+    strong = _vacancy(state, "heidelberg", "chemistry", vid="v_strong")
+    for v in (weak, strong):
+        v.candidate_ids = AP.candidates_for(state, quiet, v)
+        assert star.id in v.candidate_ids
+    AP.resolve_vacancies(state, quiet)
+    assert star.university_id == "heidelberg" and _chair_of(state, star.id) == ("heidelberg", strong.chair_index)
+    other = unis["marburg"].chairs[weak.chair_index].holder_id
+    assert other is not None and other != star.id  # Marburg's post went to its next candidate
+    held = [cid for u in unis.values() for ch in u.chairs for cid in [ch.holder_id] if cid == star.id]
+    assert len(held) == 1
+
+
+def test_the_players_calls_come_together(quiet):
+    state = new_game(quiet, 1)
+    resolve_all(state, quiet)
+    p = state.player
+    p.prestige = 2000
+    unis = state.universities
+    unis["berlin"].prestige_by_discipline["mathematics"] = 150.0
+    unis["leipzig"].prestige_by_discipline["mathematics"] = 120.0
+    a = _vacancy(state, "leipzig", "mathematics", vid="v_leipzig")
+    b = _vacancy(state, "berlin", "mathematics", vid="v_berlin")
+    for v in (a, b):
+        v.candidate_ids = AP.candidates_for(state, quiet, v)
+    state.pending_decisions.clear()
+    AP.resolve_vacancies(state, quiet)
+    calls = [d for d in state.pending_decisions if d.kind == AP.CALL]
+    assert len(calls) == 1 and set(calls[0].payload["vacancy_ids"]) == {"v_leipzig", "v_berlin"}
+    d = calls[0]
+    assert d.options[0].id == AP.ACCEPT and "Berlin" in d.options[0].label  # the better post first
+    apply_command(state, quiet, ResolveDecision(decision_id=d.id, option_id="accept:v_leipzig"))
+    assert p.university_id == "leipzig"
+    assert p.id in b.declined_ids  # one post a term: Berlin is turned down

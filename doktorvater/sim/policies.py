@@ -19,7 +19,7 @@ from doktorvater.engine.systems.collaboration import COLLAB_INVITE, CREDIT_SPLIT
 from doktorvater.engine.systems.offices import ABSTAIN, ACADEMY_VOTE, EDITOR_DESK, EDITOR_OFFER, NOBEL_NOMINATE, PRIZE_JUDGE
 from doktorvater.engine.systems.paradigms import HINGE_STUDENT, STANCE
 from doktorvater.engine.systems.research import CHOOSE_PROBLEM, PUBLISH_OR_HOLD, READ_OPTION
-from doktorvater.engine.systems.appointments import ACCEPT, APPOINTMENT, CALL, STAY_OUT
+from doktorvater.engine.systems.appointments import ACCEPT, APPOINTMENT, CALL, DECLINE, STAY_OUT
 from doktorvater.engine.systems.events import EVENT, SEEN, SHATTERING
 from doktorvater.engine.systems.students import DONE_OPTION, PETITION_PREFIX, RECRUIT
 from doktorvater.engine.systems.doubt import ATTACKED, LETTER, READING
@@ -133,7 +133,8 @@ class Policy:
         if decision.kind == APPOINTMENT:
             return self.lobby(view, decision)
         if decision.kind == CALL:
-            return ACCEPT if self.accept_calls else next(o.id for o in decision.options if o.id != ACCEPT)
+            better = decision.payload.get("better", [True])  # (the best call is listed first)
+            return ACCEPT if self.accept_calls and better and better[0] else DECLINE
         if decision.kind == SHATTERING:
             return SEEN
         if decision.kind == READING:

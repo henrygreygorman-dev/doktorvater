@@ -854,3 +854,28 @@ Seed 2 (the founder's death in the first term) is left out of the averages marke
 - **Headless time:** a career_arc game takes about 192 s against about 156 s in D6 (1.23×, within the target of 1.3×);
   the 12-game read takes the same wall time as D6's (391 s). The first version, with unchecked chair growth abroad,
   took 213 s.
+
+## Calls: better posts only, and one a term (playtest note after D7)
+
+- **The bug:** a full professor was a candidate for a chair elsewhere if that department was 1.25× as strong as
+  *their own university's department in the chair's field*. Across fields that compared the wrong things: a
+  physicist at the best physics department was "called up" to a middling chemistry chair wherever their own
+  university's chemistry was weaker still. In one 40-year game 247 of 681 full professors' moves went to a weaker
+  department, every one of them across fields.
+- **Now a post is judged against the one held** (`appointments.better_post`): a higher rank is always a step up (an
+  extraordinarius takes a full chair anywhere); at the same rank, the new department must be 1.25× as strong as the
+  holder's present department *in their own field*.
+- **A move that is no step up needs a reason the game models** (`reason_to_leave`): a rival among the full
+  professors of one's university (and then only to a department at least 0.6× as strong: one escapes a colleague,
+  not into exile), or a campaign that has one in its file where one is and doesn't reach the new place. Such calls
+  are accepted 35% of the time (better ones 60%). Money offered to move is not modelled, so it is no reason.
+- **One post a term.** The term's vacancies offer their posts in order of preference; a candidate holds the best
+  offer so far (rank, then the department's standing) and turns the others down, and a vacancy turned down offers to
+  its next candidate (deferred acceptance). The player's calls come together in one decision, best first: accept
+  one (the others are declined) or decline them all.
+- **The sim's player** accepts a call only if it is a step up.
+- **Read (12 games, career_arc; d7b before):** weaker moves by full professors fell to about 12% of their moves, all
+  to a department at least 0.6× as strong or driven by a campaign. Moves overall fell by more than half, and with
+  them the chains of vacancies: appointment prompts 178 → 74 a game, decisions per term 2.58 → 1.83 (p90 4.50 →
+  4.08), back where they were before D5 and inside the cap. The founder's doctorates rose 14.4 → 20.0 (professors
+  stay and keep their students); squeeze 0.10 → 0.14; dismissals and refuge moves unchanged.

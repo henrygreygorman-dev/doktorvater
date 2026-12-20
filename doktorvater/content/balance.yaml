@@ -283,6 +283,8 @@ appointments:                      # 08 "Chairs and appointments"
   npc_lobby_share: 0.5
   poach_prestige_ratio: 1.25
   npc_accept_call_chance: 0.6
+  reason_call_accept: 0.35   # a post that is no step up: considered only with a reason (a rival colleague, a campaign), and taken less often
+  rival_move_floor: 0.6      # a rival drives one only to a department at least this strong against one's own (a campaign, anywhere)
   decline_call_prestige: 10
   decline_call_influence: 5
   move_prestige_share: 0.1
