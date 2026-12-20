@@ -248,7 +248,7 @@ def submit(state: GameState, content: Content, f: Finding) -> bool:
             if ed is not None and state.rng.bernoulli(b.delay_chance * (2.0 if rival else 1.0)):
                 f.in_press = True
                 state.submissions.append(Submission(finding_id=f.id, journal_id=jd.id,
-                                                    until_term=state.date.index + 1, sat_on_by=ed.id))
+                                                    until_term=state.until(1), sat_on_by=ed.id))
                 return False
             return True
         _turn_down(state, f, jd, js, ed)
@@ -423,7 +423,7 @@ def _resolve_desk(state: GameState, content: Content, d: Decision, option_id: st
             _notify(state, f"Your referee found an error in {_names(state, f)}'s paper on “{p.name}”. It goes back to "
                            "them; the journal printed nothing it would have had to retract.")
         else:
-            sub.until_term = state.date.index + 1
+            sub.until_term = state.until(1)
             f.confidence_logodds = round(f.confidence_logodds + b.revise_confidence, 4)
     elif option_id == "reject":
         befriend(b.reject_friendship, "turned down their paper")
@@ -436,7 +436,7 @@ def _resolve_desk(state: GameState, content: Content, d: Decision, option_id: st
         if submit(state, content, f):
             print_finding(state, content, f)
     else:  # sit
-        sub.until_term = state.date.index + b.sit_terms
+        sub.until_term = state.until(b.sit_terms)
         sub.sat_on_by = pl.id
 
 

@@ -257,6 +257,9 @@ PHASES: tuple[Phase, ...] = (
 
 def prepare_next_term(state: GameState, content: Content) -> None:
     """Top up the problem pool and prompt the player if they have nothing to work on."""
+    from .decisions import prune_dead
+
+    prune_dead(state)  # choices opened earlier in the term about someone who has died since
     salience.gate(state, content)  # D1.5: the most salient choices reach the player; the rest wait or are settled
     problems.ensure_minimum_problems(state, content)
     awareness.flush_notice(state)
@@ -277,11 +280,16 @@ def advance_term(state: GameState, content: Content) -> None:
         raise TurnError(f"{len(state.pending_decisions)} decision(s) must be resolved first")
 
     ctx = TermContext(state=state, content=content)
-    for phase in PHASES:
-        phase(ctx)
-        if state.game_over is not None:
-            state.pending_decisions.clear()  # nothing is left to decide: the game can no longer take an answer
-            return
+    try:
+        for phase in PHASES:
+            phase(ctx)
+            if phase is phase_allocation:
+                state._work_begun = True  # durations begun from here on count from the next term (model.work_index)
+            if state.game_over is not None:
+                state.pending_decisions.clear()  # nothing is left to decide: the game can no longer take an answer
+                return
+    finally:
+        state._work_begun = False
 
     state.date = state.date.next()
     if state.date.year > content.scenario.end_year:

@@ -158,7 +158,7 @@ def publish(state: GameState, content: Content, f: Finding) -> None:
 
             f.in_press = True
             state.submissions.append(Submission(finding_id=f.id, journal_id=f.venue_id or "",
-                                                until_term=state.date.index + int(k.get("delay_terms", 2))))
+                                                until_term=state.until(int(k.get("delay_terms", 2)))))
             return
         print_finding(state, content, f)
 

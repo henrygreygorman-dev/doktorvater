@@ -643,7 +643,7 @@ def _resolve_npc_request(state: GameState, content: Content, d, option_id: str) 
         if vac is not None:
             vac.lobby[c.id] = round(vac.lobby.get(c.id, 0.0) + float(d.payload.get("lobby", 10)), 3)
         change(state, p.id, c.id, 8.0)
-        state.month_demands.append(MonthDemand(pool="correspond", months=0.5, until_term=state.date.index + 1,
+        state.month_demands.append(MonthDemand(pool="correspond", months=0.5, until_term=state.until(1),
                                                reason=f"a letter for {c.name}"))
         _log(state, f"{p.name} writes on {c.name}'s behalf.", c)
     else:

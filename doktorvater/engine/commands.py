@@ -401,6 +401,8 @@ def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # 
             raise CommandError(f"too young to retire (minimum age {sb.retire_min_age})")
         if any(d.kind == succession.SUCCESSION for d in state.pending_decisions):
             raise CommandError("a succession is already being decided")
+        if state.pending_decisions:
+            raise CommandError("answer the choices in front of you first")
         if not succession.open_succession(state, content, retiring=True):
             raise CommandError("no one in the lineage is willing and able to carry on")
         return

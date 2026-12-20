@@ -154,7 +154,7 @@ def open_recruitment(state: GameState, content: Content) -> None:
     if not p.alive or p.university_id is None or not can_take_student(state, content, p):
         return
     ids = [cid for cid in state.recruitment_pools.get(pool_key(p.university_id, p.discipline_id), [])
-           if state.characters[cid].position == Position.NONE]
+           if state.characters[cid].position == Position.NONE and state.characters[cid].alive]
     if not ids:
         return
     have, cap = len(current_students(state, p.id)), capacity(p, content)
@@ -199,7 +199,7 @@ def _resolve_recruit(state: GameState, content: Content, d, option_id: str) -> N
         return
     petition = option_id.startswith(PETITION_PREFIX)
     cand = state.characters[option_id.removeprefix(PETITION_PREFIX)]
-    if cand.position != Position.NONE or cand.advisor_ids:
+    if not cand.alive or cand.position != Position.NONE or cand.advisor_ids:
         return  # already taken
     p = state.player
     if petition:

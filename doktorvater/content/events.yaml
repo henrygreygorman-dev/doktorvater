@@ -512,6 +512,7 @@
 
 - id: ministry_imposes_on_you
   title: The ministry's candidate
+  gate: false   # your own post, your own work, your own university: always put to you
   trigger: {hook: ministry_imposes, once: false}
   conditions:
     - {role: imposed, is_player: true}
@@ -674,6 +675,7 @@
 
 - id: priority_dispute_lost
   title: A priority dispute
+  gate: false   # your own post, your own work, your own university: always put to you
   trigger: {hook: near_tie, once: false}
   conditions:
     - {role: loser, is_player: true}
@@ -705,6 +707,7 @@
 
 - id: priority_dispute_won
   title: A priority dispute
+  gate: false   # your own post, your own work, your own university: always put to you
   trigger: {hook: near_tie, once: false}
   conditions:
     - {role: winner, is_player: true}
@@ -731,6 +734,7 @@
 
 - id: refuted_response
   title: Refuted
+  gate: false   # your own post, your own work, your own university: always put to you
   trigger: {hook: refutation, once: false}
   text: >
     {refuter} has refuted your result on “{finding}”. Colleagues are waiting to see what you will do.
@@ -3341,6 +3345,7 @@
 
 - id: prague_split_player
   title: Which university?
+  gate: false   # your own post, your own work, your own university: always put to you
   currents: [national]
   trigger: {years: [1882, 1882], terms: [winter]}
   conditions:

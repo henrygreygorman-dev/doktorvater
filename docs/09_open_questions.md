@@ -879,3 +879,30 @@ Seed 2 (the founder's death in the first term) is left out of the averages marke
   them the chains of vacancies: appointment prompts 178 → 74 a game, decisions per term 2.58 → 1.83 (p90 4.50 →
   4.08), back where they were before D5 and inside the cap. The founder's doctorates rose 14.4 → 20.0 (professors
   stay and keep their students); squeeze 0.10 → 0.14; dismissals and refuge moves unchanged.
+
+## When consequences take effect (audit after the game-over prompt)
+
+A recruiting round opened in a game's last term stayed on screen over the Reckoning: the game refuses every command
+once it is over, so the choice could never be answered. That fix (an ended game clears its open choices) led to an
+audit of the timing of events and other choices. Choices are made *between* terms, after the date has moved on;
+events fire at the end of a term; hooks are raised in the middle of one. What was wrong, and the rule now:
+
+- **Durations count terms of work** (`GameState.work_index`, `until(n)`). A temporary stat change, a claim on the
+  player's months, a paper in press, a Streit, a fieldwork term, the next step of a chain: each counted from "today",
+  so one begun by the player's answer (between terms) lasted a term longer, or came a term later, than the same
+  thing begun by an event. Now the first term of anything is the first term whose work is still to come.
+- **One post a term, for everyone and by every road.** `last_appointed` records the round each person took a post.
+  The ministry cannot place the faculty's passed-over choice if they were placed elsewhere that term (the faculty
+  chooses again); when the player takes one post, their other offers that term (calls, the ministry's own offer)
+  are turned down.
+- **People who die mid-term.** Hooks raised before the term's deaths no longer fire events about the dead (except the
+  death hook itself). At the end of each term a choice about someone who has died since is dropped, and an option
+  naming someone dead (a candidate, a nominee) is locked.
+- **Held-over choices** come back only if they still make sense: the same player (not a predecessor), their people
+  alive, the event's conditions still met; what can be afforded is brought up to date.
+- **Your own life is never settled for you.** The ministry naming you to a chair, your result refuted, a priority
+  dispute over your work, your university splitting: these skip the "ask me less" gate (`gate: false`).
+- **Retiring waits** until the choices in front of the player are answered (otherwise the heir could answer the old
+  professor's calls).
+- **Read (12 games, career_arc, against the calls fix):** within noise. Decisions per term 1.83 → 1.50 (p90 4.08 →
+  4.33), appointment prompts 74 → 69, founder's doctorates 20.0 → 19.9, dismissals 15.0 → 13.8.

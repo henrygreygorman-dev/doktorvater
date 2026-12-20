@@ -313,7 +313,7 @@ def _resolve_split(state: GameState, content: Content, d, option_id: str) -> Non
     if c is None or sc is None:
         return
     if option_id == "reconcile":
-        state.month_demands.append(MonthDemand(pool="correspond", months=0.25, until_term=state.date.index + 1,
+        state.month_demands.append(MonthDemand(pool="correspond", months=0.25, until_term=state.until(1),
                                                reason=f"letters to {c.name}"))
         chance = 0.3 + 0.03 * (p.stats_true.charm - 10) + 0.03 * (c.stats_true.forbearance - 10)
         if state.rng.bernoulli(max(0.05, min(0.9, chance))):

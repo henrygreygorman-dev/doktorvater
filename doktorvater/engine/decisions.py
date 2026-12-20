@@ -60,3 +60,33 @@ def open_decision(
     )
     state.pending_decisions.append(d)
     return d
+
+
+_KEEP = frozenset({"notice", "shattering", "succession"})  # a death may be what they are about
+
+
+def prune_dead(state: GameState) -> None:
+    """Choices opened earlier in a term that someone in them has since died (end of every term).
+
+    A choice about someone dead (the colleague who asked, the student, an event's people) is dropped; an option that
+    names someone dead (a candidate, an heir, a nominee) is locked; a choice left with no open option is dropped.
+    """
+    def dead(x: object) -> bool:
+        c = state.characters.get(x) if isinstance(x, str) else None
+        return c is not None and not c.alive
+
+    keep = []
+    for d in state.pending_decisions:
+        if d.kind in _KEEP:
+            keep.append(d)
+            continue
+        about = [v for k, v in d.payload.items() if k.endswith("_id") or k == "offered_to"]
+        about += [v for r, v in d.payload.get("roles", {}).items() if r != "deceased"]
+        if dead(d.character_id) or any(dead(v) for v in about):
+            continue
+        for o in d.options:
+            if o.enabled and dead(o.id.split(":", 1)[-1]):
+                o.enabled, o.locked_reason = False, "has died"
+        if any(o.enabled for o in d.options):
+            keep.append(d)
+    state.pending_decisions = keep

@@ -528,7 +528,7 @@ def letter(state: GameState, content: Content, c: Character, f: Finding) -> None
     author = lead_author(state, f)
     if c.id == state.player_character_id:
         state.month_demands.append(MonthDemand(pool="correspond", months=settings(content).letter_months,
-                                               until_term=state.date.index + 1, reason=f"a letter to {author.name}"))
+                                               until_term=state.until(1), reason=f"a letter to {author.name}"))
     if author.id == state.player_character_id:
         _open_letter(state, content, c, f)
         return
@@ -801,7 +801,7 @@ def author_answers(state: GameState, content: Content, at: Attack, f: Finding, a
     elif choice in ("reply", "dig_in"):
         lo, hi = s.streit_terms
         state.streits.append(Streit(attack_id=at.id, attacker_id=attacker.id, author_id=author.id, finding_id=f.id,
-                                    until_term=state.date.index + state.rng.randint(lo, hi)))
+                                    until_term=state.until(state.rng.randint(lo, hi))))
         state.add_log(f"{author.name} answers {attacker.name} in print: a Streit over “{p.name}” begins.", kind="streit",
                       character_ids=[author.id, attacker.id])
     elif choice == "patch":

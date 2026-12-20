@@ -159,7 +159,7 @@ def start(state: GameState, content: Content, c: Character, p: Problem, party: l
     fw = p.fieldwork
     fd = content.fieldwork
     assert fw is not None and fd is not None
-    now = state.date.index
+    now = state.work_index  # the first term away
     player = c.id == state.player_character_id
     terms = 1 if player else int(fw["terms"])  # the player pays a term at a time, and stays while they can
     cost = term_cost(p) if player else float(fw.get("cost", 0.0))
@@ -373,7 +373,7 @@ def _another_term(state: GameState, content: Content, c: Character, p: Problem) 
         end(state, content, c, "the money has run out")
         return
     c.money -= cost
-    until = state.date.index + 1
+    until = state.until(1)
     for x in state.living_characters():
         if x.fieldwork_leader_id == c.id and x.fieldwork_until is not None:
             x.fieldwork_until = until

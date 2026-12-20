@@ -85,10 +85,13 @@ def test_advising_style_changes_affinity_and_is_a_command(content):
     if s is None:
         return
     p = state.player
+    s.traits, s.hidden_traits = [], []  # (some students chafe under close supervision: not this one)
     out = {}
+    luck = state.rng.get_state()
     for style in ("hands_off", "close"):
         Session(content, state).command(SetAdvisingStyle(style_id=style))
         s.affinity_to_advisor = 30.0
+        state.rng.set_state(luck)  # the same luck for both: only the style differs
         advise_student(state, content, p, s, 1.0)
         out[style] = s.affinity_to_advisor
     assert out["close"] > out["hands_off"]
@@ -141,11 +144,13 @@ def test_a_chain_fires_its_next_step_when_due(content):
     p = state.player
     other = next(c for c in state.living_characters() if c.id != p.id and c.position == Position.ORDINARIUS)
     state.pending_decisions.clear()
+    state._work_begun = True  # scheduled by an event, in the middle of a term
     dyads.schedule(state, "chain_travel_quarrel", 1, {"other": other.id}, {})
     events.run_events(state, content)
     assert not any(d.payload.get("event_id") == "chain_travel_quarrel" for d in state.pending_decisions)
     state.date = state.date.next()
     events.run_events(state, content)
+    state._work_begun = False
     d = next(d for d in state.pending_decisions if d.payload.get("event_id") == "chain_travel_quarrel")
     before = friendship(state, p.id, other.id)
     Session(content, state).command(ResolveDecision(decision_id=d.id, option_id="let_it"))

@@ -210,7 +210,7 @@ def bond_term(state: GameState, content: Content) -> None:
 
 
 def schedule(state: GameState, event_id: str, terms: int, roles: dict[str, str], data: dict) -> None:  # type: ignore[type-arg]
-    state.chains.append(ChainStep(event_id=event_id, term=state.date.index + max(1, terms), roles=dict(roles),
+    state.chains.append(ChainStep(event_id=event_id, term=state.until(terms), roles=dict(roles),
                                   data={k: v for k, v in data.items() if isinstance(v, (str, int, float, bool))}))
 
 

@@ -149,7 +149,9 @@ def test_the_player_stays_in_the_field_while_the_money_lasts(content):
     assert pl.money == pytest.approx(tc * 1.5)  # a term at a time
     terms = 0
     while fieldwork.in_field(pl, state.date.index) and terms < 10:
+        state._work_begun = True  # (the research phase, as in a term)
         fieldwork.term_update(state, content)
+        state._work_begun = False
         state.date = state.date.next()
         terms += 1
     assert terms == 2 and pl.money == pytest.approx(tc * 0.5)  # past the usual 1 term, until the money ran out

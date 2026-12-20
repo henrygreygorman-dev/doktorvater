@@ -791,6 +791,7 @@ class GameState(Model):
     # Public reputation of each discipline: recent published importance, decaying yearly. Drives new chairs.
     discipline_reputation: dict[str, float] = Field(default_factory=dict)
     vacancies: list[Vacancy] = Field(default_factory=list)
+    last_appointed: dict[str, int] = Field(default_factory=dict)  # who took a post in which round (work_index)
     # Posts someone was called to and declined: character id -> ["university:discipline:rank"]. That department
     # doesn't call them to that post again.
     declined_posts: dict[str, list[str]] = Field(default_factory=dict)
@@ -845,6 +846,7 @@ class GameState(Model):
     _rel_index: dict = PrivateAttr(default_factory=dict)
     _children: tuple | None = PrivateAttr(default=None)  # (characters id, generation, position, version, index)
     _rel_known: set = PrivateAttr(default_factory=set)
+    _work_begun: bool = PrivateAttr(default=False)  # set by the term loop once the term's allocation is made
 
     def model_post_init(self, __context: Any) -> None:
         self._rng = GameRng(seed=self.seed, state=self.rng_state)
@@ -998,6 +1000,20 @@ class GameState(Model):
 
     def note_death(self) -> None:
         self._deaths += 1
+
+    @property
+    def work_index(self) -> int:
+        """The first term whose work is still to come: this term until its allocation is made, and between terms
+        (an answer to a decision takes effect from the term about to run); the next term once the work has begun.
+
+        Durations count from here, so a thing that lasts N terms lasts N terms of work whether an event began it in
+        the middle of a term or the player's answer began it between terms. ``until`` = ``work_index + N - 1``.
+        """
+        return self.date.index + (1 if self._work_begun else 0)
+
+    def until(self, terms: int) -> int:
+        """The last term of something that lasts ``terms`` terms of work (at least one), starting now."""
+        return self.work_index + max(1, int(terms)) - 1
 
     def term_cached(self, key: tuple, build):  # type: ignore[no-untyped-def]
         """A cached value: one slot per name (``key[0]``), rebuilt when the term or the rest of ``key`` changes.

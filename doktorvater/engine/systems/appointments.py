@@ -572,7 +572,7 @@ def resolve_vacancies(state: GameState, content: Content) -> list[tuple[str, str
     rng = state.rng
     now = state.date.index
     plans: list[tuple[Vacancy, list[str], Character, list[Character]]] = []
-    taken: set[str] = set()  # appointed this term already: nobody takes two posts in a term
+    taken = {cid for cid, r in state.last_appointed.items() if r == state.work_index}  # one post a term
     for vac in list(state.vacancies):
         if vac.opened_term >= now or vac not in state.vacancies:
             continue
@@ -687,6 +687,36 @@ def resolve_vacancies(state: GameState, content: Content) -> list[tuple[str, str
     if player_calls:
         _offer_calls(state, content, sorted(player_calls, key=lambda v: (tuple(-x for x in post_value(state, v)), v.id)))
     return digest
+
+
+def appointed_this_term(state: GameState, c: Character) -> bool:
+    """Whether ``c`` has taken a post in this round of appointments (nobody takes two in a term)."""
+    return state.last_appointed.get(c.id) == state.work_index
+
+
+def _decline_other_offers(state: GameState, content: Content, taken: Vacancy) -> None:
+    """The player has taken a post: any other offer still waiting for their answer this term is turned down."""
+    from ..decisions import resolver_for
+
+    for d in list(state.pending_decisions):
+        if d.kind == CALL:
+            vacs = [v for v in state.vacancies if v.id in (d.payload.get("vacancy_ids") or [d.payload.get("vacancy_id")])]
+            state.pending_decisions.remove(d)
+            for v in vacs:
+                if v is not taken:
+                    record_decline(state, state.player, v)
+        elif d.kind == "event":
+            vid = d.payload.get("data", {}).get("vacancy_id")
+            ev = content.events.get(d.payload.get("event_id", ""))
+            if vid is None or vid == taken.id or ev is None:
+                continue
+            takes = {o.id for o in ev.options if any(e.get("type") == "appoint" and "role" not in e for e in o.effects)}
+            if not takes:
+                continue  # not an offer to the player
+            other = next((o.id for o in d.options if o.enabled and o.id not in takes), None)
+            if other is not None:
+                state.pending_decisions.remove(d)
+                resolver_for("event")(state, content, d, other)
 
 
 def _prefers(state: GameState, content: Content, c: Character, refused: Vacancy, taken: Vacancy) -> None:
@@ -835,6 +865,11 @@ def appoint(state: GameState, content: Content, c: Character, vac: Vacancy,
             digest: list[tuple[str, str]] | None = None) -> None:
     """Appoint ``c``. With a ``digest`` list, the log line goes there (unless it's the player or someone close)."""
     ab = content.balance.appointments
+    now = state.work_index
+    state.last_appointed = {k: r for k, r in state.last_appointed.items() if r >= now}
+    state.last_appointed[c.id] = now
+    if c.id == state.player_character_id:
+        _decline_other_offers(state, content, vac)
     new = state.universities[vac.university_id]
     old_id = c.university_id
     called_from = ""

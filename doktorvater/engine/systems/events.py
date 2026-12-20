@@ -385,7 +385,7 @@ def set_stat(state: GameState, content: Content, c: Character, stat: str, amount
     c.stats_true.set(stat, round(after, 2))
     if terms:
         c.modifiers.append(StatModifier(stat=stat, delta=round(after - before, 2),
-                                        until_term=state.date.index + int(terms), reason=reason))
+                                        until_term=state.until(int(terms)), reason=reason))
 
 
 def add_ledger(state: GameState, c: Character, kind: str, text: str, affected: list[str],
@@ -608,7 +608,13 @@ def _apply(state: GameState, content: Content, e: dict[str, Any], ctx: Ctx) -> N
     elif t == "appoint":
         vac = next((v for v in state.vacancies if v.id == ctx.data.get("vacancy_id")), None)
         if vac is not None:
-            appointments.appoint(state, content, c, vac)
+            target = state.characters.get(ctx.target_id or "")
+            if target is not None and target.id != c.id and target.id not in vac.declined_ids:
+                vac.declined_ids.append(target.id)  # they stood aside for someone else
+            if c.alive and not appointments.appointed_this_term(state, c):
+                appointments.appoint(state, content, c, vac)
+            else:
+                vac.imposed_id = None  # gone, or placed elsewhere this term: the faculty chooses again
     elif t == "lobby":
         vac = next((v for v in state.vacancies if v.id == ctx.data.get("vacancy_id")), None)
         if vac is not None:
@@ -622,7 +628,7 @@ def _apply(state: GameState, content: Content, e: dict[str, Any], ctx: Ctx) -> N
         from ..model import MonthDemand
 
         state.month_demands.append(MonthDemand(
-            pool=e["pool"], months=float(e["months"]), until_term=state.date.index + int(e.get("terms", 1)),
+            pool=e["pool"], months=float(e["months"]), until_term=state.until(int(e.get("terms", 1))),
             reason=fmt(state, content, e.get("reason", ev_title(ctx)), ctx)))
     elif t == "reassign_students":
         # The target's doctoral students go to another role's care (quietly).
@@ -1138,6 +1144,28 @@ def _resolve_event(state: GameState, content: Content, d, option_id: str) -> Non
     apply_effects(state, content, o.effects, ctx)
 
 
+def still_open(state: GameState, content: Content, d) -> bool:  # type: ignore[no-untyped-def]
+    """Whether an event's choice, held over a term, still makes sense: asked of the present player, about people
+    still alive, and its conditions still hold. Its options are brought up to date (what can be afforded now)."""
+    ev = content.events.get(d.payload.get("event_id", ""))
+    if ev is None or d.character_id != state.player_character_id:
+        return False
+    target = state.characters.get(d.character_id or "")
+    if target is None or not target.alive:
+        return False
+    roles = dict(d.payload.get("roles", {}))
+    if any(x in state.characters and not state.characters[x].alive for r, x in roles.items() if r != "deceased"):
+        return False
+    ctx = Ctx(ev, roles, dict(d.payload.get("data", {})), d.character_id)
+    if not _conditions_hold(state, content, ev, ctx):
+        return False
+    for opt in d.options:
+        o = next((o for o in ev.options if o.id == opt.id), None)
+        if o is not None:
+            _, opt.enabled, opt.locked_reason = _option_state(state, content, o, target)
+    return any(o.enabled for o in d.options)
+
+
 @register_resolver(SHATTERING)
 def _resolve_shattering(state: GameState, content: Content, d, option_id: str) -> None:
     if option_id == LOOKED_AWAY:
@@ -1168,6 +1196,8 @@ def run_events(state: GameState, content: Content) -> None:
                                   for r in step.roles.values() if r.startswith("c")):
             try_fire(state, content, ev, step.roles, step.data, force=True)
     for h in hooks:
+        if any(x in state.characters and not state.characters[x].alive for r, x in h.roles.items() if r != "deceased"):
+            continue  # raised earlier in the term, about someone who has died since
         evs = by_hook.get(h.kind, [])
         one = h.kind in ONE_PER_HOOK
         if one:  # D5: the occasion brings one event, whichever fits (in random order)

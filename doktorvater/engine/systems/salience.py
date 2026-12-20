@@ -156,9 +156,16 @@ def default_option(d: Decision) -> str | None:
     return enabled[0] if enabled else None
 
 
-def _alive(state: GameState, d: Decision) -> bool:
+def _still_open(state: GameState, content: Content, d: Decision) -> bool:
+    """A choice held over a term comes back only if it still makes sense (its people alive, its conditions met,
+    the same player to answer it)."""
+    if d.kind == "event":
+        from .events import still_open
+
+        return still_open(state, content, d)
     roles = d.payload.get("roles", {})
-    return all(state.characters[x].alive for x in roles.values() if x in state.characters)
+    return d.character_id in (None, state.player_character_id) and all(
+        state.characters[x].alive for x in roles.values() if x in state.characters)
 
 
 def settle(state: GameState, content: Content, d: Decision) -> str | None:
@@ -185,7 +192,7 @@ def gate(state: GameState, content: Content) -> None:
         return
     pending = state.pending_decisions
     gated_now = [d for d in pending if gated(content, d)]
-    back = [d for d in held if _alive(state, d)]
+    back = [d for d in held if _still_open(state, content, d)]
     for d in back:
         d.payload["held_over"] = True
     candidates = gated_now + back
