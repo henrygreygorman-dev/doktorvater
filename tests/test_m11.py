@@ -176,7 +176,7 @@ def test_fieldwork_events_are_filtered_by_kind_and_place(content):
 
 def test_bookmarks_and_first_year_starts_swap_the_founder(content):
     years = [b.year for b in content.scenario.bookmarks]
-    assert len(years) == 8 and years == sorted(years)  # the start screen lists them in order
+    assert len(years) == 9 and years == sorted(years)  # the start screen lists them in order
     state = new_game(content, 3, "berlin_1810")
     p = state.player
     assert (p.university_id, p.discipline_id, p.position) == ("berlin", "philology", Position.ORDINARIUS)
@@ -268,6 +268,20 @@ def test_the_newer_fields_have_a_start(content, bookmark_id, discipline):
     assert (p.name, p.discipline_id, p.university_id) == (bm.founder.name, discipline, uid)
     assert sum(ch.holder_id == p.id and ch.discipline_id == discipline for ch in s.universities[uid].chairs) == 1
     assert any(s.problems[x].discipline_id == discipline for x in p.known_problem_ids)
+    for _ in range(3):
+        resolve_all(s, content)
+        advance_term(s, content)
+    assert s.game_over is None
+
+
+def test_natural_history_can_start_in_the_first_year(content):
+    """No pre-run: the founder holds Heidelberg's own chair and has named problems of the field to work on."""
+    s = bookmarks.start(content, 4, "heidelberg_1810")
+    p = s.player
+    assert s.date.year == 1810 and (p.university_id, p.discipline_id) == ("heidelberg", "natural_history")
+    assert sum(ch.discipline_id == "natural_history" for ch in s.universities["heidelberg"].chairs) == 1
+    assert any(ch.holder_id == p.id and ch.discipline_id == "natural_history" for ch in s.universities["heidelberg"].chairs)
+    assert any(s.problems[x].discipline_id == "natural_history" and not s.problems[x].minor for x in p.known_problem_ids)
     for _ in range(3):
         resolve_all(s, content)
         advance_term(s, content)

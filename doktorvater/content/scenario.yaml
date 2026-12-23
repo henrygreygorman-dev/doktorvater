@@ -71,6 +71,32 @@ bookmarks:
       money: 1200
       prestige: 30
 
+  - id: heidelberg_1810
+    name: The book of nature
+    year: 1810
+    description: >
+      Heidelberg, 1810. The poets in town say nature is one living whole; a young naturalist, an officer's son
+      who would rather be on a mountain than at a lectern, means to go and look. There is a chair and a garden,
+      but no collection worth the name. The Alps are close, the tropics are not, and hardly anything out there
+      has been properly described.
+    founder:
+      name: Karl Albrecht Winterfeld
+      birth_year: 1779
+      sex: male
+      registered_religion: protestant
+      background: officer
+      origin: german
+      university_id: heidelberg
+      position: ordinarius
+      discipline_id: natural_history
+      stats: {insight: 14, rigor: 12, breadth: 17, erudition: 13, sitzfleisch: 11, forbearance: 10, charm: 14, inspiration: 13, respectability: 12}
+      traits: [courageous, generous, eccentric]
+      ideology: liberal
+      conviction: 0.3
+      romantic_axis: 0.6
+      money: 2500
+      prestige: 22
+
   - id: berlin_1818
     name: The system
     year: 1818

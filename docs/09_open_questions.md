@@ -912,7 +912,8 @@ events fire at the end of a term; hooks are raised in the middle of one. What wa
 - **Three more bookmarks**, each where its field's own mechanic is at work: a philosopher in Berlin (1818: systems
   and their reception, a year before the demagogue persecution), a zoologist at Jena (1865: a collection to build,
   species still an open question) and a political economist at Strasbourg (1872: the university opens that year;
-  commissions, the social question). Eight starts in all, listed in order of year.
+  commissions, the social question). A fourth, earlier: a naturalist at Heidelberg in 1810 (no pre-run; no university
+  has a collection yet, and most of the field's named problems are open). Nine starts in all, in order of year.
 - **Descriptions must hold in the simulated world, not only in history.** A later start's world is played up to its
   year, so a named discovery may not have been made: in Jena's world the origin of species is still open in 1865,
   and first on the founder's list. The texts name questions and places, not results.
