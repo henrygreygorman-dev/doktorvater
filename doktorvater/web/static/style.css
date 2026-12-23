@@ -327,8 +327,13 @@ body.nolog .split { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
   align-items: center;
   justify-content: center;
   z-index: 200;
+  overflow: auto;
 }
-.boot-box { text-align: center; max-width: 520px; padding: 20px; }
+/* Fits any window: the list of starts scrolls, so the buttons under it stay in view; in a very small window the
+   whole page scrolls (margin: auto centres without cutting off the top, as align-items: center would). */
+.boot-box { text-align: center; width: 100%; max-width: 760px; padding: 20px; margin: auto; box-sizing: border-box; max-height: 100%; display: flex; flex-direction: column; }
+.boot-box > * { flex: none; }
+.boot-box > #boot-actions { flex: 0 1 auto; min-height: 260px; }
 .boot-box h1 { font-size: 42px; color: var(--accent); margin: 0; }
 .boot-box .sub { color: var(--muted); font-family: var(--serif); font-style: italic; margin-bottom: 26px; }
 #boot-actions { display: flex; flex-direction: column; gap: 8px; align-items: center; margin-top: 16px; }
@@ -368,7 +373,17 @@ blockquote.epigraph .who { font-size: 11px; color: var(--faint); margin-top: 2px
 .drawer .action.locked { opacity: .6; }
 .drawer .action select { max-width: 100%; font-size: 12px; }
 ul.queued li { margin: 3px 0; }
-#boot-actions .bookmarks { display: flex; flex-direction: column; gap: 4px; text-align: left; max-width: 640px; }
+#boot-actions > * { flex: none; }
+#boot-actions > .bookmarks { flex: 0 1 auto; min-height: 90px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
+#boot-actions .bookmarks { display: flex; flex-direction: column; gap: 4px; text-align: left; max-width: 100%; }
+#boot-actions .bookmarks > * { flex: none; }
+@media (max-height: 700px) {
+  .boot-box { padding: 10px 20px; }
+  .boot-box h1 { font-size: 40px; }
+  .boot-box .sub { margin: 4px 0 10px; }
+  #boot-epigraph { display: none; }
+  #boot-status { margin: 4px 0; }
+}
 #boot-actions .bookmark { display: block; cursor: pointer; padding: 2px 6px; border-radius: 4px; }
 #boot-actions .bookmark:hover { background: rgba(127, 127, 127, 0.12); }
 #boot-actions .bookmark input { width: auto; margin-right: 6px; }
