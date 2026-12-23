@@ -906,3 +906,15 @@ events fire at the end of a term; hooks are raised in the middle of one. What wa
   professor's calls).
 - **Read (12 games, career_arc, against the calls fix):** within noise. Decisions per term 1.83 → 1.50 (p90 4.08 →
   4.33), appointment prompts 74 → 69, founder's doctorates 20.0 → 19.9, dismissals 15.0 → 13.8.
+
+## Starts for the D6 fields
+
+- **Three more bookmarks**, each where its field's own mechanic is at work: a philosopher in Berlin (1818: systems
+  and their reception, a year before the demagogue persecution), a zoologist at Jena (1865: a collection to build,
+  species still an open question) and a political economist at Strasbourg (1872: the university opens that year;
+  commissions, the social question). Eight starts in all, listed in order of year.
+- **Descriptions must hold in the simulated world, not only in history.** A later start's world is played up to its
+  year, so a named discovery may not have been made: in Jena's world the origin of species is still open in 1865,
+  and first on the founder's list. The texts name questions and places, not results.
+- **No medicine or law start:** neither is a discipline yet (see D6). Physiology is the nearest thing to medicine;
+  it emerges between 1840 and 1860.

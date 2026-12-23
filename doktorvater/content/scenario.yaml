@@ -71,6 +71,32 @@ bookmarks:
       money: 1200
       prestige: 30
 
+  - id: berlin_1818
+    name: The system
+    year: 1818
+    description: >
+      Berlin, 1818. A philosopher called to the young university of an ambitious state, with a system half built
+      that means to hold everything: logic, nature, the state, history. Systems rise and fall with the times and with
+      the disciples who carry them, and Prussia is about to start watching its professors.
+    founder:
+      name: Johann Eberhard Lindau
+      birth_year: 1772
+      sex: male
+      registered_religion: protestant
+      background: clerk
+      origin: german
+      university_id: berlin
+      position: ordinarius
+      discipline_id: philosophy
+      stats: {insight: 17, rigor: 11, breadth: 16, erudition: 14, sitzfleisch: 13, forbearance: 9, charm: 7, inspiration: 15, respectability: 11}
+      traits: [stubborn, gregarious, vain]
+      ideology: state_reformer
+      conviction: 0.4
+      romantic_axis: 0.2
+      money: 1500
+      prestige: 30
+    advisor_name: Traugott Haberland
+
   - id: giessen_1824
     name: The laboratory
     year: 1824
@@ -121,6 +147,60 @@ bookmarks:
       money: 1500
       prestige: 28
     advisor_name: Barthold Georg Hennings
+
+  - id: jena_1865
+    name: The tree of descent
+    year: 1865
+    description: >
+      Jena, 1865. A young zoologist takes a new chair at a small university with a liberal duke and next to no
+      money. Whether species are fixed or descend from one another is the question of the day, and half his
+      colleagues think it godless to ask. He has cabinets to fill, coasts to collect on, and a mind to draw the
+      family tree of everything alive.
+    founder:
+      name: Emil Rudolph Tannert
+      birth_year: 1834
+      sex: male
+      registered_religion: protestant
+      background: clerk
+      origin: german
+      university_id: jena
+      position: ordinarius
+      discipline_id: natural_history
+      stats: {insight: 15, rigor: 9, breadth: 14, erudition: 13, sitzfleisch: 15, forbearance: 7, charm: 14, inspiration: 16, respectability: 8}
+      traits: [courageous, combative, prolific]
+      ideology: liberal
+      conviction: 0.5
+      romantic_axis: 0.4
+      money: 900
+      prestige: 18
+    advisor_name: Johann Gottfried Osterloh
+
+  - id: strasbourg_1872
+    name: The social question
+    year: 1872
+    description: >
+      Strasbourg, 1872. The new Empire has annexed Alsace and founded a showpiece university there, for a town
+      that did not ask for it. An economist of the historical school arrives with archives to open, wages to
+      count, and the conviction that the state owes its workers something. Ministries will want his advice; not
+      everyone will like it.
+    founder:
+      name: Hermann Adolph Rehbein
+      birth_year: 1837
+      sex: male
+      registered_religion: protestant
+      background: clerk
+      origin: german
+      university_id: strasbourg
+      position: ordinarius
+      discipline_id: political_economy
+      stats: {insight: 13, rigor: 13, breadth: 14, erudition: 16, sitzfleisch: 15, forbearance: 11, charm: 13, inspiration: 13, respectability: 12}
+      traits: [ambitious, gregarious, conciliatory]
+      ideology: state_reformer
+      conviction: 0.4
+      romantic_axis: 0.0
+      money: 1500
+      prestige: 24
+    advisor_name: Wilhelm Albrecht Kastner
 
   - id: leipzig_1879
     name: The new science

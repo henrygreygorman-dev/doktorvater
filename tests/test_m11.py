@@ -174,8 +174,9 @@ def test_fieldwork_events_are_filtered_by_kind_and_place(content):
 
 # --- bookmarks --------------------------------------------------------------------------------------------------
 
-def test_five_bookmarks_and_first_year_starts_swap_the_founder(content):
-    assert len(content.scenario.bookmarks) == 5
+def test_bookmarks_and_first_year_starts_swap_the_founder(content):
+    years = [b.year for b in content.scenario.bookmarks]
+    assert len(years) == 8 and years == sorted(years)  # the start screen lists them in order
     state = new_game(content, 3, "berlin_1810")
     p = state.player
     assert (p.university_id, p.discipline_id, p.position) == ("berlin", "philology", Position.ORDINARIUS)
@@ -234,7 +235,7 @@ def test_web_bridge_lists_bookmarks(content):
     g = WebGame(content)
     marks = json.loads(g.bookmarks())
     assert [m["id"] for m in marks][0] == "goettingen_1810"
-    assert [m["prerun"] for m in marks] == [False, False, True, True, True]
+    assert [m["prerun"] for m in marks] == [m["year"] > 1810 for m in marks]
     v = json.loads(g.new(5, "berlin_1810"))
     assert v["player"]["discipline_id"] == "philology"
 
@@ -248,3 +249,32 @@ def test_leipzig_1879_starts_a_psychologist_in_a_field_that_exists(content, monk
     assert s.player.discipline_id == "psychology" and "psychology" in s.emerged
     assert any(ch.holder_id == s.player_character_id and ch.discipline_id == "psychology"
                for ch in s.universities["leipzig"].chairs)
+
+
+@pytest.mark.parametrize("bookmark_id, discipline", [
+    ("berlin_1818", "philosophy"), ("jena_1865", "natural_history"), ("strasbourg_1872", "political_economy")])
+def test_the_newer_fields_have_a_start(content, bookmark_id, discipline):
+    """The founder holds a chair in the field, knows problems to work on, and the game goes on (a short pre-run,
+    with the bookmark's university opened if it is founded later)."""
+    from doktorvater.engine.setup import build_university, seat_founder
+
+    bm = content.scenario.bookmark(bookmark_id)
+    world = bookmarks.prerun(content, bm.model_copy(update={"year": 1812}))
+    uid = bm.founder.university_id
+    if uid not in world.universities:
+        world.universities[uid] = build_university(content, content.universities[uid], bm.year)
+    s = seat_founder(world, content, bm, 5)
+    p = s.player
+    assert (p.name, p.discipline_id, p.university_id) == (bm.founder.name, discipline, uid)
+    assert sum(ch.holder_id == p.id and ch.discipline_id == discipline for ch in s.universities[uid].chairs) == 1
+    assert any(s.problems[x].discipline_id == discipline for x in p.known_problem_ids)
+    for _ in range(3):
+        resolve_all(s, content)
+        advance_term(s, content)
+    assert s.game_over is None
+
+
+def test_every_start_is_at_a_university_open_by_then(content):
+    for b in content.scenario.bookmarks:
+        u = content.universities[(b.founder or content.scenario.founder).university_id]
+        assert u.founded is None or u.founded <= b.year, b.id

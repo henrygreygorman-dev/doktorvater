@@ -46,7 +46,7 @@ You need [uv](https://docs.astral.sh/uv/), which installs the right Python (3.12
 
    Saves stay in that browser: it autosaves, **Save** and **Load** use one slot, and **Game ▾** saves to and loads from files.
 
-   **Where you start:** the start screen offers five bookmarks: a mathematician at Göttingen in 1810 (the default), a philologist at the new Berlin university (1810), a chemist at Giessen (1824), a historian in Berlin (1834) and a psychologist at Leipzig (1879). The later ones play the world up to their year first; the first time, that takes a while (up to a minute natively, more in the browser).
+   **Where you start:** the start screen offers eight bookmarks: a mathematician at Göttingen in 1810 (the default), a philologist at the new Berlin university (1810), a philosopher in Berlin (1818), a chemist at Giessen (1824), a historian in Berlin (1834), a zoologist at Jena (1865), a political economist at Strasbourg (1872) and a psychologist at Leipzig (1879). The later ones play the world up to their year first; the first time, that takes a while (up to a minute natively, more in the browser).
 
    **Or in a terminal:** `uv run python -m doktorvater.ui` (add `--bookmark leipzig_1879` to skip the start screen). Use a terminal of at least 140 × 40 characters with a Unicode font (on Windows, Windows Terminal). Terminal saves go to `saves/quicksave.json`; the two versions' save files are the same format.
 
