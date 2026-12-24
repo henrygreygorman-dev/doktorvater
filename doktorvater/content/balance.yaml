@@ -60,6 +60,7 @@ research:
   rush_threshold: 0.8
   rush_rigor_penalty: 1.5
   near_tie_threshold: 0.8          # rivals at this fraction of difficulty when a problem closes
+  near_tie_max: 2                  # at most this many of them, the closest to finishing, dispute priority
 
 testing:                           # building on, replication, refutation (08 "Testing and confidence")
   build_success_boost: 0.5

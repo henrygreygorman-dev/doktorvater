@@ -242,3 +242,45 @@ def test_a_problem_whose_foundation_is_refuted_is_set_aside(content):
     assert any("set aside" in d.prompt for d in state.pending_decisions)
     v = player_view(state, content)
     assert v.player.current_problem_id is None or v.player.current_problem_id in v.problems
+
+
+def _race(content, shares, player_share=None):
+    """The player (or, if player_share is given, someone else) prints first; the others stood at these shares."""
+    state = new_game(content, 1)
+    p = next(x for x in state.problems.values() if not x.closed)
+    p.progress_true.clear()
+    others = [c for c in state.living_characters() if c.id != state.player_character_id]
+    winner = state.player if player_share is None else others.pop()
+    # The lowest ids are the furthest behind, so picking by id instead of by progress would show.
+    rivals = sorted(others, key=lambda c: c.id)[:len(shares)]
+    for c, share in zip(rivals, sorted(shares)):
+        p.progress_true[c.id] = share * p.difficulty
+    if player_share is not None:
+        p.progress_true[state.player_character_id] = player_share * p.difficulty
+        state.player.current_problem_id = p.id
+    f = R.create_finding(state, content, winner, p)
+    before = {c.id: state.relationship(c.id, winner.id).friendship for c in rivals}
+    state.event_hooks.clear()
+    R.print_finding(state, content, f)
+    hooks = {h.roles["loser"] for h in state.event_hooks if h.kind == "near_tie"}
+    logged = {e.character_ids[0] for e in state.log if e.kind == "near_tie"}
+    cooled = {c.id for c in rivals if state.relationship(c.id, winner.id).friendship < before[c.id]}
+    return state, [c.id for c in rivals], hooks, logged, cooled
+
+
+def test_only_the_two_closest_dispute_priority(content):
+    _, rivals, hooks, logged, cooled = _race(content, [0.82, 0.85, 0.9, 0.95])
+    assert hooks == logged == cooled == set(rivals[-2:])
+
+
+def test_a_dispute_still_needs_a_near_tie(content):
+    _, rivals, hooks, logged, cooled = _race(content, [0.3, 0.5, 0.9])
+    assert hooks == logged == cooled == {rivals[-1]}
+
+
+def test_the_player_third_in_line_has_no_claim_but_is_told(content):
+    state, rivals, hooks, logged, _ = _race(content, [0.9, 0.95], player_share=0.85)
+    assert not hooks and logged == set(rivals)
+    assert any("% of the way there" in d.prompt for d in state.pending_decisions)
+    state, rivals, hooks, logged, _ = _race(content, [0.82, 0.95], player_share=0.9)
+    assert hooks == {state.player_character_id} and logged == {rivals[-1], state.player_character_id}

@@ -919,3 +919,11 @@ events fire at the end of a term; hooks are raised in the middle of one. What wa
   and first on the founder's list. The texts name questions and places, not results.
 - **No medicine or law start:** neither is a discipline yet (see D6). Physiology is the nearest thing to medicine;
   it emerges between 1840 and 1860.
+
+## Priority disputes: the two closest only (playtest note)
+
+- **At most two people dispute priority over one finding** (`near_tie_max` in `balance.yaml`): of those at 80% or more
+  when it is printed, the two closest to finishing. The cap covers the whole near-tie: the event, the lost friendship
+  and the chronicle line. Anyone further back loses the work, as before, and bears no grudge.
+- **The player is counted like anyone else.** Third in line, you are told how far you had got, but have no claim to press.
+- **Finished results that were held or in press** are not counted: they are scooped, which has its own consequences.

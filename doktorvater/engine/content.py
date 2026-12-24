@@ -85,6 +85,7 @@ class ResearchBalance(C):
     rush_threshold: float
     rush_rigor_penalty: float
     near_tie_threshold: float
+    near_tie_max: int  # only this many, the closest to finishing, dispute priority over one finding
 
 
 class TestingBalance(C):

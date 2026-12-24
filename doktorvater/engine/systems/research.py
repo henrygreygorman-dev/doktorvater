@@ -254,12 +254,13 @@ def _resolve_race(state: GameState, content: Content, f: Finding, p: Problem, wi
             _notice(state, f"You have been scooped. {_names(state, f)} published “{p.name}” first; "
                            "the result you were holding has lost its priority.")
 
-    for cid in sorted(p.progress_true):
-        if cid in winners:
-            continue
+    behind = sorted((cid for cid in p.progress_true if cid not in winners), key=lambda cid: (-p.progress_true[cid], cid))
+    # Only the closest to finishing dispute it; anyone further back just loses the work.
+    disputing = {cid for cid in behind[:content.balance.research.near_tie_max] if p.progress_true[cid] >= near_tie}
+    for cid in sorted(behind):
         progress = p.progress_true[cid]
         c = state.characters[cid]
-        if progress >= near_tie:
+        if cid in disputing:
             for wid in winners:
                 rel = state.relationship(cid, wid)
                 rel.friendship = max(-100.0, rel.friendship - 10.0)
