@@ -1499,9 +1499,20 @@ class Scenario(C):
         raise KeyError(f"unknown bookmark {bookmark_id}")
 
 
+class FieldFind(C):
+    """A question that turns up at a place, whatever the traveller went there for."""
+
+    name: str
+    program: str
+    discipline: str | None = None  # default: the program's first
+    type: Literal["result", "method", "instrument", "corpus"] = "result"
+    years: tuple[int, int] = (0, 9999)
+
+
 class FieldPlace(C):
     id: str
     name: str
+    finds: list[FieldFind] = []
     local_origin: str | None = None  # name group of the local scholars who may join the work
     local_religion: str | None = None
 
@@ -1534,6 +1545,11 @@ class FieldworkDef(C):
     npc_margin: float = 1.25  # an NPC sets out with money for the stay they expect to need x this ...
     npc_max_stretch: float = 3.0  # ... and doesn't go if that stay is over this many times the usual one
     npc_rest_terms: int = 3  # at home before going back to unfinished work
+    find_importance: float = 3.0  # median importance of a question found in the field (minor ones: about 1)
+    find_difficulty: tuple[float, float] = (3.0, 6.0)
+    find_anomaly: float = 1.6  # x importance, for a find the settled views don't explain
+    find_names: list[str] = ["Observations from {place}"]  # when a place's own finds are used up
+    find_adjacency: float = 0.3  # travellers notice questions in fields at least this close to their own
 
 
 class Content(C):
@@ -1735,6 +1751,11 @@ class Content(C):
                     errors.append(f"fieldwork place {pl.id}: unknown local_origin {pl.local_origin}")
                 if pl.local_religion is not None and pl.local_religion not in self.religions:
                     errors.append(f"fieldwork place {pl.id}: unknown local_religion {pl.local_religion}")
+                for fd in pl.finds:
+                    if fd.program not in self.programs:
+                        errors.append(f"fieldwork place {pl.id}: unknown program {fd.program}")
+                    if fd.discipline is not None and fd.discipline not in discs:
+                        errors.append(f"fieldwork place {pl.id}: unknown discipline {fd.discipline}")
             errors += [f"fieldwork perks: unknown background {b}" for b in self.fieldwork.perks if b not in self.backgrounds]
             errors += [f"fieldwork trait_perks: unknown trait {t}" for t in self.fieldwork.trait_perks if t not in self.traits]
         ids = [b.id for b in self.scenario.bookmarks]

@@ -264,7 +264,7 @@ def prepare_next_term(state: GameState, content: Content) -> None:
     prune_dead(state)  # choices opened earlier in the term about someone who has died since
     salience.gate(state, content)  # D1.5: the most salient choices reach the player; the rest wait or are settled
     problems.ensure_minimum_problems(state, content)
-    awareness.flush_notice(state)
+    awareness.flush_notice(state, content)
     relationships.bond_news(state, content)  # friendships and rivalries made or ended this term
     fieldwork.go_home_if_over(state, content, state.player)  # someone else's answer appeared late in the term
     research.set_aside_closed_problem(state, content)  # e.g. what it rested on was refuted this term

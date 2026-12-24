@@ -295,7 +295,7 @@ def _hear_work(state: GameState, c: Character, *, reliability: float, mislead: b
     if pr is None or pr.closed:
         knowledge.learn(state, c.id, "work", "problem", "nothing in particular", "letter", reliability=reliability)
         return None
-    awareness.learn(state, p, pr)
+    awareness.learn(state, p, pr, f"{c.name} tells you of a question")
     frac = pr.progress_true.get(c.id, 0.0) / pr.difficulty if pr.difficulty else 0.0
     if mislead:
         frac *= 0.4

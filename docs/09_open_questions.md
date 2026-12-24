@@ -950,3 +950,21 @@ events fire at the end of a term; hooks are raised in the middle of one. What wa
   unfinished, nobody stuck; 8 to 10 field problems solved instead of 1 to 3; findings up 4 to 11%. To 1914: 42 trips, 21 of
   29 field problems solved. Nearly half the trips end because someone else answers the question first. The livelier
   world has about 9% more people by 1872, and playing it up to a later start takes about 13% longer.
+
+## News in time, and what travel opens (playtest note)
+
+- **News of a question comes when it can be taken up.** What the player learns from a publication, an event's choice or a
+  letter during their turn is told right after it (`awareness.flush_notice` runs after every command as well as at the end
+  of a term), before the choice of a problem, which is drawn up again with the new questions in it. A question that isn't
+  possible yet (too early, or resting on work still to come) is told when it becomes possible, not before.
+- **Questions heard of in the last two years** are always offered in the choose-a-problem dialog, however they rank.
+- **Travel opens questions.** What turns up in the field is no longer another minor problem (which nobody was told of). It is
+  one of the place's own questions (`finds` in `fieldwork.yaml`, once a game each), often in another program or discipline,
+  or an open question the traveller hadn't met, of the program they came for or to be worked on there. A place whose
+  questions are used up yields nothing more by itself. Importance about 3 (minor problems: 1). The whole party learns of it.
+- **Good luck brings questions:** the uncatalogued manuscript, the local scholar and the unexpected find each open one, and
+  a windfall that comes with the work nearly done opens one instead of adding progress that would be wasted.
+- **Trips by others of the lineage** are told in the chronicle, with the traveller's name, not in a notice that reads as if
+  it happened to the player.
+- **Read after:** a trip turns up about one question every two or three terms (40 player trips, four places), none told late.
+  Findings to 1860 as before (three games: 1,853 on average against 1,856).

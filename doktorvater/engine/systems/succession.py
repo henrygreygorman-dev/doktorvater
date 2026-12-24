@@ -80,6 +80,7 @@ def hand_over(state: GameState, content: Content, heir: Character, *, retiring: 
         state.event_flags.remove(reading_flag(old.id))
     state.player_character_id = heir.id
     state.player_history.append(heir.id)
+    state.question_news, state.questions_heard = {}, {}  # the old player's
     awareness.inherit(state, heir, old)  # the heir takes over the working agenda
     knowledge.inherit(state, content, old, heir)  # ...and what the old player knew of people, at half reliability
     state.interaction_queue = []  # the old player's plans

@@ -23,13 +23,20 @@ def knows(c: Character, p: Problem) -> bool:
     return (p.minor and p.discipline_id == c.discipline_id) or p.id in c.known_problem_ids
 
 
-def learn(state: GameState, c: Character, p: Problem, how: str | None = None) -> bool:
-    """Make ``p`` known to ``c``. Returns whether it was new. The player hears about important ones."""
+def learn(state: GameState, c: Character, p: Problem, how: str | None = None, *, tell_minor: bool = False) -> bool:
+    """Make ``p`` known to ``c``. Returns whether it was new. The player is told, as soon as they can work on it
+    (``flush_notice``): at once if it is open, or when it becomes possible.
+    Minor problems of other fields pass without a word unless ``tell_minor``."""
+    from .problems import is_open
+
     if knows(c, p):
         return False
     c.known_problem_ids.append(p.id)
-    if c.id == state.player_character_id and not p.minor and how:
-        state.new_discoveries.append(f"{how}: “{p.name}”")
+    if c.id == state.player_character_id and (tell_minor or not p.minor):
+        if not is_open(state, p):
+            state.question_news[p.id] = "A question you had seen coming can be taken up now"
+        elif how:
+            state.question_news[p.id] = how
     return True
 
 
@@ -234,16 +241,45 @@ def inherit(state: GameState, heir: Character, old: Character) -> None:
             learn(state, heir, p)
 
 
-def flush_notice(state: GameState) -> None:
-    """Tell the player, once a term, what they've found."""
-    from .research import _notice
+def flush_notice(state: GameState, content: Content) -> None:
+    """Tell the player what they've found: at the end of a term, and right after anything they did that taught them
+    something. A question that can't be worked on yet waits until it can. The news comes before the choice of a
+    problem, which is drawn up again so that the new questions are in it."""
+    from .problems import is_open
+    from .research import CHOOSE_PROBLEM, _notice, open_choose_problem
 
-    if not state.new_discoveries:
+    if not state.question_news and not state.new_discoveries:
+        return
+    if not state.player.alive:
+        state.question_news, state.new_discoveries = {}, []
         return
     found, state.new_discoveries = state.new_discoveries, []
-    if not state.player.alive:
+    for pid, how in list(state.question_news.items()):
+        p = state.problems.get(pid)
+        if p is not None and not p.closed and not is_open(state, p):
+            continue  # not yet
+        del state.question_news[pid]
+        if p is not None and not p.closed:
+            found.append(f"{how}: “{p.name}”")
+            state.questions_heard[pid] = state.date.index
+    if not found:
         return
+    choosing = any(d.kind == CHOOSE_PROBLEM for d in state.pending_decisions)
+    if choosing:
+        state.pending_decisions = [d for d in state.pending_decisions if d.kind != CHOOSE_PROBLEM]
     head = "A question worth working on:" if len(found) == 1 else "Questions worth working on:"
     _notice(state, head + "\n" + "\n".join(f"• {x}." for x in found))
     for x in found:
         state.add_log(x + ".", kind="discovery", character_ids=[state.player_character_id])
+    if choosing:
+        open_choose_problem(state, content)
+
+
+RECENT_TERMS = 6
+
+
+def just_heard(state: GameState) -> list[str]:
+    """The questions the player was told of in the last two years, the latest first."""
+    now = state.date.index
+    state.questions_heard = {k: t for k, t in state.questions_heard.items() if now - t <= RECENT_TERMS}
+    return sorted(state.questions_heard, key=lambda k: (-state.questions_heard[k], k))

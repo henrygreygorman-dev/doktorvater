@@ -648,7 +648,7 @@ def _apply(state: GameState, content: Content, e: dict[str, Any], ctx: Ctx) -> N
         if t == "fieldwork_progress":
             fieldwork.add_progress(state, c, float(e["share"]))
         elif t == "fieldwork_find":
-            fieldwork.find(state, content, c, anomaly=bool(e.get("anomaly", False)))
+            fieldwork.find(state, content, c, anomaly=bool(e.get("anomaly", False)), told=bool(e.get("told", False)))
         else:
             lead = state.characters.get(c.fieldwork_leader_id or "") or c
             fieldwork.end(state, content, lead, fmt(state, content, e.get("why", ""), ctx) or None)
@@ -1107,6 +1107,10 @@ def fire(state: GameState, content: Content, ev: EventDef, ctx: Ctx) -> None:
     if target is not None and target.id != p.id and ev.options:
         _choose_and_apply(state, content, ev, ctx, target)
         return  # the chosen option's own effects say what happened
+    if ev.trigger.hook == "fieldwork" and target is not None and target.id != p.id:
+        # Someone of the lineage is out there, not the player: news in the chronicle, with their name to it.
+        state.add_log(f"News of {target.name}, in the field. {ev.title}: {text}", kind="event", character_ids=[target.id])
+        return
     if ev.notice and p.alive:
         research_notice(state, f"{ev.title}. {text}")
     elif text:

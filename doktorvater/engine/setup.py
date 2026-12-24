@@ -166,6 +166,7 @@ def seat_founder(state: GameState, content: Content, bookmark: Bookmark, seed: i
         setattr(state, attr, [])
     state.knowledge = {}
     state.nobel_nominations = {}
+    state.question_news, state.questions_heard = {}, {}
 
     founder = _make_founder(state, content, f)
     state.characters[founder.id] = founder

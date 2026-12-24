@@ -835,7 +835,9 @@ class GameState(Model):
     event_history: dict[str, int] = Field(default_factory=dict)  # event id (or id:character) -> term last fired
     player_history: list[str] = Field(default_factory=list)  # every character the player has played, in order
     event_flags: list[str] = Field(default_factory=list)  # kept sorted; see add_flag
-    new_discoveries: list[str] = Field(default_factory=list)  # the player's, told once a term
+    new_discoveries: list[str] = Field(default_factory=list)  # only in saves from before question_news
+    question_news: dict[str, str] = Field(default_factory=dict)  # problem id -> how the player learned of it, until told
+    questions_heard: dict[str, int] = Field(default_factory=dict)  # problem id -> term the player was told of it (recent)
     log: list[LogEntry] = Field(default_factory=list)
     pending_decisions: list[Decision] = Field(default_factory=list)
     game_over: GameOver | None = None

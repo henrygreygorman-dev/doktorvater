@@ -18,6 +18,13 @@ npc_willingness: 0.5   # weight an NPC gives a problem it must travel for
 npc_margin: 1.25
 npc_max_stretch: 3.0   # not if they would need more than this many times the usual stay
 npc_rest_terms: 3      # terms at home before going back
+# What turns up on the way: a question from the place's `finds` (below; once a game each), or an open question the
+# traveller hadn't met, of the program they came for or to be worked on at that place. Minor problems have an importance of about 1.
+find_importance: 3.0
+find_difficulty: [3.0, 6.0]
+find_anomaly: 1.6      # x importance, for a find the settled views don't explain
+find_names: ["Observations from {place}", "Notes brought home from {place}", "A collection from {place}"]  # when a place's own are used up
+find_adjacency: 0.3    # only fields at least this close to the traveller's own, or to the work's
 
 # Officers know camps, routes and fevers; craftsmen know how to dig, survey and keep instruments working.
 perks:
@@ -43,7 +50,7 @@ kinds:
     illness: 0.02
     erudition_per_term: 0.4
     respectability_on_return: 0.0
-    find_chance: 0.3
+    find_chance: 0.35
     student_affinity_per_term: 5
     student_training: 0.3
     local_collaborator_chance: 0.3
@@ -54,7 +61,7 @@ kinds:
     illness: 0.08
     erudition_per_term: 0.3
     respectability_on_return: 0.6
-    find_chance: 0.4
+    find_chance: 0.3
     windfall_chance: 0.08     # D5.4: higher mean, higher variance
     windfall_share: 0.3
     windfall_prestige: 6
@@ -68,7 +75,7 @@ kinds:
     illness: 0.15
     erudition_per_term: 0.4
     respectability_on_return: 1.5
-    find_chance: 0.45
+    find_chance: 0.3
     windfall_chance: 0.12
     windfall_share: 0.35
     windfall_prestige: 10
@@ -82,28 +89,166 @@ kinds:
     illness: 0.05
     erudition_per_term: 0.2
     respectability_on_return: 0.8
-    find_chance: 0.25
+    find_chance: 0.35
     student_affinity_per_term: 6
     student_training: 0.2
     local_collaborator_chance: 0.0
     event_chance: 0.3
 
+# finds: {name, program, discipline (default: the program's first), type (result), years: [from, to]}
 places:
-  - {id: state_archives, name: the archives of the German courts}
-  - {id: monasteries, name: the monastery libraries of the south}
-  - {id: paris, name: the Royal Library in Paris}
-  - {id: vienna, name: the imperial archives in Vienna}
-  - {id: vatican, name: the Vatican archives, local_origin: italian}
-  - {id: venice, name: the Venetian state archives, local_origin: italian}
-  - {id: italy, name: the towns of Italy, local_origin: italian}
-  - {id: pompeii, name: Pompeii, local_origin: italian}
-  - {id: greece, name: Greece and the islands, local_origin: greek}
-  - {id: olympia, name: Olympia, local_origin: greek}
-  - {id: pergamon, name: Pergamon, local_origin: greek}
-  - {id: asia_minor, name: Asia Minor, local_origin: greek}
-  - {id: egypt, name: Egypt and Nubia, local_origin: egyptian}
-  - {id: alps, name: a station high in the Alps}
-  - {id: southern_ocean, name: a station in the southern ocean}
-  - {id: tropics, name: the tropics of South America}
-  - {id: eifel, name: the volcanic hills of the Eifel}
-  - {id: swabian_alb, name: the quarries of the Swabian Alb}
+  - id: state_archives
+    name: the archives of the German courts
+    finds:
+      - {name: Forged charters among the monasteries' privileges, program: medieval_sources}
+      - {name: The court ordinances of a small principality, program: political_history}
+      - {name: German glosses in a Latin account book, program: comparative_philology}
+      - {name: The tax rolls of an imperial city, program: historical_economics, years: [1840, 9999]}
+      - {name: The parish registers and the growth of population, program: statistics}
+      - {name: The trial records of a village, program: cultural_history, years: [1840, 9999]}
+  - id: monasteries
+    name: the monastery libraries of the south
+    finds:
+      - {name: A palimpsest under a psalter, program: textual_criticism, type: corpus}
+      - {name: Old High German glosses between the lines, program: comparative_philology, type: corpus}
+      - {name: The necrology of an abbey, program: medieval_sources}
+      - {name: A monastic herbal and its plants, program: systematics}
+      - {name: The library catalogue of a ninth-century abbey, program: medieval_sources, type: corpus}
+  - id: paris
+    name: the Royal Library in Paris
+    finds:
+      - {name: An unread Greek commentary, program: textual_criticism}
+      - {name: The dispatches of a French envoy at a German court, program: political_history}
+      - {name: A Coptic glossary, program: egyptology, years: [1822, 9999]}
+      - {name: An Old Persian inscription in a traveller's copy, program: comparative_philology}
+      - {name: Carolingian capitularies in a variant text, program: medieval_sources}
+  - id: vienna
+    name: the imperial archives in Vienna
+    finds:
+      - {name: The secret correspondence of a chancellor, program: political_history}
+      - {name: The registers of an emperor's chancery, program: medieval_sources, type: corpus}
+      - {name: The mint accounts and the price of silver, program: historical_economics, years: [1840, 9999]}
+      - {name: A codex from the court library, program: textual_criticism}
+      - {name: The military frontier and its villages, program: cultural_history, years: [1840, 9999]}
+  - id: vatican
+    name: the Vatican archives
+    local_origin: italian
+    finds:
+      - {name: The reports of the nuncios in Germany, program: political_history, type: corpus}
+      - {name: A papal formulary, program: medieval_sources}
+      - {name: The accounts of the papal collectors, program: historical_economics, years: [1840, 9999]}
+      - {name: A lost scholiast in a humanist's copy, program: textual_criticism}
+  - id: venice
+    name: the Venetian state archives
+    local_origin: italian
+    finds:
+      - {name: The spice trade in the Venetian customs books, program: historical_economics, years: [1840, 9999]}
+      - {name: The German merchants' house on the Rialto, program: cultural_history, years: [1840, 9999]}
+      - {name: A Greek manuscript from a cardinal's library, program: textual_criticism}
+      - {name: The Republic's peace with the Sultan, program: political_history}
+  - id: italy
+    name: the towns of Italy
+    local_origin: italian
+    finds:
+      - {name: Oscan inscriptions and the Italic dialects, program: comparative_philology}
+      - {name: The statutes of a Lombard commune, program: medieval_sources}
+      - {name: Etruscan tombs with painted walls, program: classical_archaeology, years: [1829, 9999]}
+      - {name: A grammarian in the cathedral library, program: textual_criticism}
+      - {name: The confraternities of a Tuscan town, program: cultural_history, years: [1840, 9999]}
+  - id: pompeii
+    name: Pompeii
+    local_origin: italian
+    finds:
+      - {name: The wall scribblings of Pompeii and spoken Latin, program: comparative_philology, type: corpus}
+      - {name: The street plan of a Roman town, program: classical_archaeology, years: [1829, 9999]}
+      - {name: A household's accounts on wax tablets, program: classical_archaeology, discipline: philology, years: [1875, 9999]}
+      - {name: The ash layers of Vesuvius, program: geology}
+      - {name: The life of a Roman house, program: cultural_history, years: [1840, 9999]}
+  - id: greece
+    name: Greece and the islands
+    local_origin: greek
+    finds:
+      - {name: A dialect inscription from the islands, program: comparative_philology}
+      - {name: Traces of colour on Greek marble, program: classical_archaeology, years: [1829, 9999]}
+      - {name: A manuscript in an island monastery, program: textual_criticism}
+      - {name: The songs of the mountain villages, program: cultural_history, years: [1840, 9999]}
+      - {name: Walls older than the Greeks, program: classical_archaeology, years: [1870, 9999]}
+  - id: olympia
+    name: Olympia
+    local_origin: greek
+    finds:
+      - {name: The bronzes under the temple floor, program: classical_archaeology}
+      - {name: The victor lists and Greek chronology, program: classical_archaeology}
+      - {name: The Elean dialect on bronze tablets, program: comparative_philology}
+      - {name: The river that buried a sanctuary, program: historical_geology}
+  - id: pergamon
+    name: Pergamon
+    local_origin: greek
+    finds:
+      - {name: The letters of the Attalid kings on stone, program: classical_archaeology, discipline: philology, type: corpus}
+      - {name: The water pipes of a Hellenistic city, program: classical_archaeology}
+      - {name: The workshops of the Pergamene sculptors, program: classical_archaeology}
+      - {name: Galen's text and the physicians of Pergamon, program: textual_criticism}
+  - id: asia_minor
+    name: Asia Minor
+    local_origin: greek
+    finds:
+      - {name: Lycian inscriptions in an unread language, program: comparative_philology}
+      - {name: The rock reliefs of an unknown people, program: classical_archaeology}
+      - {name: The taxes of a Roman province on stone, program: classical_archaeology}
+      - {name: The village assemblies of Anatolia, program: cultural_history}
+  - id: egypt
+    name: Egypt and Nubia
+    local_origin: egyptian
+    finds:
+      - {name: A king's name struck from the walls, program: egyptology}
+      - {name: The languages of the upper Nile, program: comparative_philology, type: corpus}
+      - {name: Greek papyri from a rubbish heap, program: textual_criticism, type: corpus, years: [1877, 9999]}
+      - {name: Nilometers and the height of the floods, program: egyptology, discipline: history}
+      - {name: The Nile's mud and the age of the valley, program: historical_geology, years: [1832, 9999]}
+      - {name: The wages of the tomb workers, program: egyptology, discipline: history, years: [1850, 9999]}
+  - id: alps
+    name: a station high in the Alps
+    finds:
+      - {name: Boulders far from their parent rock, program: geology}
+      - {name: The movement of a glacier measured with stakes, program: geology, years: [1827, 9999]}
+      - {name: Alpine plants found again in the far north, program: plant_geography}
+      - {name: Dwarf growth above the tree line, program: plant_geography}
+      - {name: The boiling point of water and the height of a pass, program: heat_and_energy}
+      - {name: The breath of climbers, program: circulation_respiration, years: [1840, 9999]}
+      - {name: Insects of the snowfields, program: systematics}
+  - id: southern_ocean
+    name: a station in the southern ocean
+    finds:
+      - {name: Flightless birds of the southern islands, program: comparative_anatomy}
+      - {name: Seaweeds of the cold currents, program: plant_geography}
+      - {name: Raised beaches on a volcanic island, program: historical_geology, years: [1830, 9999]}
+      - {name: The needle's daily swing in the far south, program: electromagnetism}
+      - {name: Small creatures of the open sea, program: systematics, type: corpus}
+      - {name: The pendulum in high southern latitudes, program: celestial_mechanics}
+  - id: tropics
+    name: the tropics of South America
+    finds:
+      - {name: The electric eel, program: nerve_and_muscle, years: [1835, 9999]}
+      - {name: Plants that live upon other plants, program: plant_geography}
+      - {name: A new family of palms, program: systematics, type: corpus}
+      - {name: The arrow poison and what it does to muscle, program: nerve_and_muscle, years: [1835, 9999]}
+      - {name: Bones of giant animals in the river banks, program: comparative_anatomy}
+      - {name: The alkaloid of a fever bark, program: analytic_chemistry}
+      - {name: Butterflies that wear another's colours, program: descent, years: [1862, 9999]}
+  - id: eifel
+    name: the volcanic hills of the Eifel
+    finds:
+      - {name: Crater lakes without a river, program: geology}
+      - {name: The minerals thrown out by a volcano, program: analytic_chemistry}
+      - {name: Leaf prints in the volcanic tuff, program: geology}
+      - {name: Coral limestone under the lava, program: geology}
+      - {name: The gas that rises from a crater lake, program: analytic_chemistry}
+  - id: swabian_alb
+    name: the quarries of the Swabian Alb
+    finds:
+      - {name: A sea lizard with its young, program: comparative_anatomy}
+      - {name: Sea lilies on driftwood, program: geology}
+      - {name: The order of the ammonites from bed to bed, program: geology, type: corpus}
+      - {name: Bones in the caves of the Alb, program: comparative_anatomy}
+      - {name: The meteor crater that was called a volcano, program: geology, years: [1905, 9999]}

@@ -202,6 +202,13 @@ def normalize_allocation(allocation: dict[ActionType, float]) -> dict[ActionType
 
 
 def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # type: ignore[valid-type]
+    """Apply one of the player's commands. What it taught them, they are told at once, while they can act on it."""
+    _apply(state, content, cmd)
+    if state.game_over is None:
+        awareness.flush_notice(state, content)
+
+
+def _apply(state: GameState, content: Content, cmd: Command) -> None:  # type: ignore[valid-type]
     if state.game_over is not None:
         raise CommandError("the game is over")
     player = state.player

@@ -126,10 +126,10 @@ def test_discoveries_reach_the_player_as_one_notice_a_term(content):
     unknown = [x for x in _hand_authored_open(state) if not AW.knows(p, x)][:2]
     for x in unknown:
         AW.learn(state, p, x, "Reading widely, you notice a question")
-    AW.flush_notice(state)
+    AW.flush_notice(state, content)
     notices = [d for d in state.pending_decisions if d.kind == research.NOTICE]
     assert len(notices) == 1 and all(x.name in notices[0].prompt for x in unknown)
-    assert not state.new_discoveries
+    assert not state.question_news
 
 
 def test_npcs_only_choose_problems_they_know(content):

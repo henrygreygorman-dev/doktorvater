@@ -15,7 +15,8 @@ in the field costs the trip's cost spread over its usual length. The player may 
 fees stop while away; the salary goes on. NPCs set out only once they have saved enough to expect to finish
 (``npc_plan``), and one who has to come home first goes back when they have saved enough again (``npc_resume``).
 
-Every term away brings Erudition, a chance of illness or worse, a chance of a new question found on the way,
+Every term away brings Erudition, a chance of illness or worse, a chance of a new question met on the way (``find``:
+often in another field than the one they went for, and never just another minor problem),
 and for the player and the lineage a chance of an event (events.yaml, hook ``fieldwork``, filtered by kind and
 place). Explorers come home with Respectability. Officers and craftsmen have perks (fieldwork.yaml).
 """
@@ -379,7 +380,6 @@ def term_update(state: GameState, content: Content) -> None:
     if not away:
         return
     from .appointments import _lineage_ids
-    from .problems import generate_minor_problem
     from . import lifecycle, stress
     from .research import error_pending
 
@@ -421,14 +421,16 @@ def term_update(state: GameState, content: Content) -> None:
             over = _over(state, c, p)
             asked = c.id == state.player_character_id and error_pending(state)  # done, but for the error they found
             if kind.find_chance and rng.bernoulli(min(0.95, kind.find_chance * perk(content, c, "find"))):
-                prog = content.programs[p.program_id]
-                q = generate_minor_problem(state, content, prog, p.discipline_id)
-                awareness.learn(state, c, q, how=f"found in {place_name(content, p)}")
-                if t is not None:
+                if find(state, content, c, always=False) is not None and t is not None:
                     t.finds += 1
             lucky = min(0.9, kind.windfall_chance * perk(content, c, "windfall"))
             if lucky and over is None and not asked and rng.bernoulli(lucky):
-                add_progress(state, c, kind.windfall_share)  # D5.4: a stroke of luck
+                # D5.4: a stroke of luck; with the work nearly done, it opens another question instead
+                ahead = p.difficulty - p.progress_true.get(c.id, 0.0) > kind.windfall_share * p.difficulty
+                if ahead:
+                    add_progress(state, c, kind.windfall_share)
+                else:
+                    find(state, content, c)
                 c.prestige = round(c.prestige + kind.windfall_prestige, 2)
                 c.stats_true.set("inspiration", min(20.0, c.stats_true.inspiration + 0.5))
                 if t is not None:
@@ -436,8 +438,9 @@ def term_update(state: GameState, content: Content) -> None:
                 if c.id == state.player_character_id:
                     from .research import _notice
 
-                    _notice(state, f"In {place_name(content, p)}, luck: the work on “{p.name}” leaps ahead, and the "
-                                   f"letters home are read aloud in the faculty.")
+                    what = f"the work on “{p.name}” leaps ahead" if ahead else "a find beyond what you came for"
+                    _notice(state, f"In {place_name(content, p)}, luck: {what}, and the letters home are read aloud in the "
+                                   "faculty.")
             if over is not None:
                 end(state, content, c, over)
             elif asked:
@@ -517,16 +520,83 @@ def add_progress(state: GameState, c: Character, share: float) -> None:
     p.progress_true[lead.id] = max(0.0, min(p.difficulty * 0.999, cur + share * p.difficulty))
 
 
-def find(state: GameState, content: Content, c: Character, anomaly: bool = False) -> None:
-    """Something on the way that raises a new question in the program."""
-    from .problems import generate_minor_problem
+def _new_question(state: GameState, content: Content, name: str, program_id: str, discipline_id: str,
+                  kind: str = "result") -> Problem:
+    fd = content.fieldwork
+    assert fd is not None
+    rng = state.rng
+    pb = content.balance.problems
+    importance = fd.find_importance * rng.lognormal_noise(pb.minor_importance_sd)
+    q = Problem(
+        id=state.new_id("p"), program_id=program_id, discipline_id=discipline_id, name=name, type=kind,  # type: ignore[arg-type]
+        difficulty=round(rng.uniform(*fd.find_difficulty) * content.balance.research.difficulty_scale, 2),
+        importance_true=round(importance, 3),
+        importance_estimate=round(importance * rng.lognormal_noise(pb.estimate_noise_sd), 2),
+    )
+    state.problems[q.id] = q
+    return q
 
-    p = state.problems.get(c.fieldwork_problem_id or "")
-    if p is None:
-        return
-    q = generate_minor_problem(state, content, content.programs[p.program_id], p.discipline_id)
+
+def find(state: GameState, content: Content, c: Character, anomaly: bool = False, told: bool = False,
+         always: bool = True) -> Problem | None:
+    """Travel opens questions beyond the one the traveller went for. The whole party learns of it.
+
+    Either something the place holds (``finds`` in fieldwork.yaml, once a game each), or an open question the
+    traveller hadn't met, of the program they came for or to be worked on at that place. When there is nothing left:
+    something new in the program (``always``), or nothing. Fields near their own weigh more. ``told``: someone there
+    told them. ``anomaly``: new, and at odds with the settled views.
+    """
+    from .problems import open_problems, program_active
+
+    lead = state.characters.get(c.fieldwork_leader_id or "") or c
+    p = state.problems.get(lead.fieldwork_problem_id or "")
+    fd = content.fieldwork
+    if p is None or p.fieldwork is None or fd is None:
+        return None
+    year = state.date.year
+    place = p.fieldwork["place"]
+    where = place_name(content, p)
+
+    def near(discipline_id: str) -> float:
+        if discipline_id in state.pending_disciplines:
+            return 0.0
+        a = max(content.adjacency(d, discipline_id, year) for d in {c.discipline_id, p.discipline_id})
+        return a if a >= fd.find_adjacency else 0.0
+
+    known = set(state.problems)
+    pool: list[tuple[float, object]] = []
+    taken = {q.name for q in state.problems.values()}
+    pl = content.fieldwork_places.get(place)
+    for x in pl.finds if pl is not None else []:
+        d = x.discipline or content.programs[x.program].discipline_ids[0]
+        if x.name not in taken and x.years[0] <= year <= x.years[1] and program_active(state, content, x.program) and near(d):
+            pool.append((near(d), x))
+    if not anomaly:
+        for q in open_problems(state):
+            here = q.program_id == p.program_id or (q.fieldwork is not None and q.fieldwork["place"] == place)
+            if here and not q.minor and not awareness.knows(c, q) and near(q.discipline_id):
+                pool.append((near(q.discipline_id), q))
+    if pool:
+        x = state.rng.weighted_choice([x for _, x in pool], [w for w, _ in pool])
+        q = x if isinstance(x, Problem) else _new_question(
+            state, content, x.name, x.program, x.discipline or content.programs[x.program].discipline_ids[0], x.type)
+    elif not always:
+        return None
+    else:
+        prog = content.programs[p.program_id]
+        base = state.rng.choice(fd.find_names).format(place=where)
+        name, n = base, 2
+        while name in taken:
+            name, n = f"{base}, series {n}", n + 1
+        q = _new_question(state, content, name, prog.id, p.discipline_id)
     if anomaly:
         q.is_anomaly = True
-        q.importance_true = round(q.importance_true * 3.0, 3)
-        q.importance_estimate = round(q.importance_estimate * 3.0, 2)
-    awareness.learn(state, c, q, how=f"found in {place_name(content, p)}")
+        q.importance_true = round(q.importance_true * fd.find_anomaly, 3)
+        q.importance_estimate = round(q.importance_estimate * fd.find_anomaly, 2)
+    how = (f"In {where}, someone who knows the place tells you of a question" if told
+           else f"In {where}, something turns up that the settled views don't explain" if anomaly
+           else f"In {where}, the work brings to mind a question you hadn't thought of" if q.id in known
+           else f"In {where}, you come on a question you hadn't gone looking for")
+    for x in [lead, *(m for m in state.living_characters() if m.fieldwork_leader_id == lead.id and m.id != lead.id)]:
+        awareness.learn(state, x, q, how)
+    return q

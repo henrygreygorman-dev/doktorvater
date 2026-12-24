@@ -382,6 +382,10 @@ def open_choose_problem(state: GameState, content: Content) -> None:
         attemptable_by(state, c.id),
         key=lambda p: (p.discipline_id != c.discipline_id, -p.importance_estimate, p.id),
     )[:n]
+    # What they have just heard of is on their mind, however it ranks.
+    shown = {p.id for p in candidates}
+    can = {p.id: p for p in attemptable_by(state, c.id)}
+    candidates += [can[k] for k in awareness.just_heard(state) if k in can and k not in shown][:3]
     options = [DecisionOption(id=p.id, label=problem_label(state, content, c, p)) for p in candidates]
     options.append(DecisionOption(id=READ_OPTION, label="Nothing for now: read widely (Erudition only)"))
     open_decision(

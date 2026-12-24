@@ -1062,10 +1062,11 @@
   roles: {traveller: {select: any}}
   target: traveller
   text: >
-    In {place_name}, a bundle mislabelled a century ago turns out to hold exactly what {problem} needs.
-  notice: true
+    In {place_name}, a bundle mislabelled a century ago turns out to hold something for {problem}, and the
+    start of something else.
   effects:
-    - {type: fieldwork_progress, share: 0.25}
+    - {type: fieldwork_find}
+    - {type: fieldwork_progress, share: 0.1}
     - {type: stat, stat: erudition, amount: 0.5}
 
 - id: field_local_scholar
@@ -1080,7 +1081,8 @@
     - id: learn
       label: Ask for their help and say so in print
       effects:
-        - {type: fieldwork_progress, share: 0.15}
+        - {type: fieldwork_find, told: true}
+        - {type: fieldwork_progress, share: 0.1}
         - {type: stat, stat: erudition, amount: 0.5}
         - {type: stat, stat: respectability, amount: 0.3}
     - id: alone
@@ -1116,7 +1118,6 @@
   text: >
     At {place_name} something turns up that nobody expected and that the program's settled views do not
     explain.
-  notice: true
   effects:
     - {type: fieldwork_find, anomaly: true}
     - {type: prestige, amount: 3}
@@ -2935,7 +2936,7 @@
   title: A student's fever
   trigger: {hook: fieldwork, data_in: {kind: [expedition, dig]}, chance: 0.25, once: false}
   roles:
-    traveller: {select: any}
+    traveller: {select: any, where: {is_player: true}}
     student: {select: player_student, where: {in_field: true}}
   target: traveller
   text: >

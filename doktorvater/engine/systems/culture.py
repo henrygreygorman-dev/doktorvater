@@ -196,10 +196,11 @@ def fodder(state: GameState, content: Content, c: Character, program_id: str, n:
     from . import awareness, problems
 
     found = 0
-    for pr in problems.open_problems(state):
+    # The questions worth hearing of first: named ones, by how important they look.
+    for pr in sorted(problems.open_problems(state), key=lambda x: (x.minor, -x.importance_estimate, x.id)):
         if pr.program_id != program_id or awareness.knows(c, pr):
             continue
-        if awareness.learn(state, c, pr, "an encounter"):
+        if awareness.learn(state, c, pr, "The encounter turns your mind to a question", tell_minor=True):
             found += 1
             if found >= n:
                 break
