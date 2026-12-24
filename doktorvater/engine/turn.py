@@ -138,6 +138,8 @@ def _allocation(ctx: TermContext) -> None:
         if c.id == state.player_character_id:
             interactions.resolve(state, content, b)  # queued interactions are paid from the pools first (10, M9.2)
         c.correspond_months = round(b.months.get(ActionType.CORRESPOND, 0.0), 3)
+        if c.id != state.player_character_id and c.position != Position.STUDENT:
+            fieldwork.npc_term_start(state, content, c)
         if c.id != state.player_character_id and c.current_problem_id is None:
             candidates = [p for p in open_now
                           if p.id not in held.get(c.id, ()) and awareness.knows(c, p) and not equipment.lacking(state, c, p)]
@@ -264,6 +266,7 @@ def prepare_next_term(state: GameState, content: Content) -> None:
     problems.ensure_minimum_problems(state, content)
     awareness.flush_notice(state)
     relationships.bond_news(state, content)  # friendships and rivalries made or ended this term
+    fieldwork.go_home_if_over(state, content, state.player)  # someone else's answer appeared late in the term
     research.set_aside_closed_problem(state, content)  # e.g. what it rested on was refuted this term
     p = state.player
     if p.alive and p.current_problem_id is None and not state.has_flag(research.reading_flag(p.id)):

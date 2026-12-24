@@ -134,7 +134,7 @@ def test_setting_out_costs_money_and_leave_and_takes_the_player_away(content):
         apply_command(state, content, StartFieldwork(problem_id=p.id))  # already away
 
 
-def test_fieldwork_refuses_without_money_and_npcs_come_home_when_the_time_is_up(content):
+def test_fieldwork_refuses_without_money_and_npcs_stay_while_theirs_lasts(content):
     state = _game(content)
     p = _open_field_problem(state, content)
     pl = state.player
@@ -142,13 +142,16 @@ def test_fieldwork_refuses_without_money_and_npcs_come_home_when_the_time_is_up(
     with pytest.raises(CommandError):
         apply_command(state, content, StartFieldwork(problem_id=p.id))
     npc = next(c for c in state.living_characters() if c.position == Position.ORDINARIUS and c.id != pl.id)
-    npc.money = 5000.0
+    npc.money = 3.5 * fieldwork.term_cost(p)
     awareness.learn(state, npc, p)
     erudition = npc.stats_true.erudition
     fieldwork.start(state, content, npc, p)
     p.difficulty = 1e6
-    for _ in range(int(p.fieldwork["terms"])):
+    for k in range(3):
+        assert fieldwork.in_field(npc, state.date.index) or not npc.alive, k
+        state._work_begun = True
         fieldwork.term_update(state, content)
+        state._work_begun = False
         state.date = state.date.next()
     if not npc.alive:
         pytest.skip("the archive trip killed them (rare)")
@@ -164,6 +167,7 @@ def test_fieldwork_events_are_filtered_by_kind_and_place(content):
     sure = fever.model_copy(update={"trigger": fever.trigger.model_copy(update={"chance": 1.0})})
     data = {"kind": "archive", "place": "paris", "place_name": "Paris", "problem": "X"}
     c2 = content.model_copy(update={"events": {**content.events, "field_fever": sure}})
+    pl.fieldwork_until = state.date.index  # (nothing happens on the way to someone at home)
     state.event_hooks.append(EventHook(kind="fieldwork", roles={"traveller": pl.id}, data=data))
     events.run_events(state, c2)
     assert "field_fever" not in state.event_history  # a fever is for digs and expeditions

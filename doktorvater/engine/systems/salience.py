@@ -22,7 +22,7 @@ from .relationships import friendship
 
 # Not gated: the player's own doing, or a screen that is the event.
 EXEMPT = frozenset({
-    "notice", "shattering", "choose_problem", "publish_or_hold", "recruit", "succession", "credit_split",
+    "notice", "shattering", "choose_problem", "publish_or_hold", "found_error", "recruit", "succession", "credit_split",
     "career_choice", "hinge_student", "editor_offer", "paradigm_stance", "discipline_move", "contract_offer",
     "prize_judge", "reading", "attacked", "letter_received",  # D3: your own work and readings
     "cadet_split",  # D4: your own school

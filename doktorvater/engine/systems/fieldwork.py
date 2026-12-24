@@ -10,9 +10,10 @@ vacation, a year in Italy or Greece, an expedition of years. Setting out:
 - where the place has local scholars, one may join the work: a character with their own stats, research and
   credit; the split is the player's choice at publication, and posterity sees it.
 
-The player stays as long as they like: until the work is done (or someone else answers the question), until
-the money runs out (each term in the field costs the trip's cost spread over its usual length), or until they
-choose to come home. Lecture fees stop while away; the salary goes on. NPCs go for the usual length.
+Everyone stays until the work is done (or someone else answers the question) or until the money runs out: each term
+in the field costs the trip's cost spread over its usual length. The player may also choose to come home. Lecture
+fees stop while away; the salary goes on. NPCs set out only once they have saved enough to expect to finish
+(``npc_plan``), and one who has to come home first goes back when they have saved enough again (``npc_resume``).
 
 Every term away brings Erudition, a chance of illness or worse, a chance of a new question found on the way,
 and for the player and the lineage a chance of an event (events.yaml, hook ``fieldwork``, filtered by kind and
@@ -21,8 +22,10 @@ place). Explorers come home with Respectability. Officers and craftsmen have per
 
 from __future__ import annotations
 
+import math
+
 from ..content import Content, FieldKind, UniversityDef
-from ..model import Character, EventHook, GameState, Position, Problem, Trip
+from ..model import Character, Decision, EventHook, GameState, Position, Problem, Trip
 from . import awareness, collaboration
 
 _PROFESSORS = (Position.ORDINARIUS, Position.EXTRAORDINARIUS, Position.PRIVATDOZENT)
@@ -92,9 +95,6 @@ def away_label(state: GameState, content: Content, c: Character) -> str | None:
     if c.id == state.player_character_id and (lead is None or lead.id == c.id) and p is not None and p.fieldwork:
         out += (f" You stay until the work is done or the money runs out ({term_cost(p):,.0f} marks a term),"
                 " or until you come home.")
-    else:
-        year, term = divmod(c.fieldwork_until, 3)
-        out += " Until " + ("the winter term", "the summer term", "the vacation")[term] + f" of {year}."
     return out
 
 
@@ -117,6 +117,11 @@ def fit(content: Content, c: Character) -> float:
 
 
 ROUGH = ("dig", "expedition")
+
+
+def leads_party(c: Character, p: Problem) -> bool:
+    """Whether ``c`` is in the field for ``p``, and not in someone else's party."""
+    return c.fieldwork_until is not None and c.fieldwork_problem_id == p.id and c.fieldwork_leader_id == c.id
 
 
 def _trip(state: GameState, lead: Character) -> Trip | None:
@@ -143,10 +148,75 @@ def why_not(state: GameState, content: Content, c: Character, p: Problem) -> str
         return "the problem isn't open"
     if not awareness.knows(c, p):
         return "unknown to them"
-    need = term_cost(p) if c.id == state.player_character_id else float(fw.get("cost", 0.0))
+    need = term_cost(p)
     if c.money < need:
-        return f"it costs {need:.0f} marks" + (" a term" if c.id == state.player_character_id else "")
+        return f"it costs {need:.0f} marks a term"
+    if c.id != state.player_character_id:
+        if (c.fieldwork_resume_id == p.id and c.fieldwork_home_term is not None
+                and state.date.index - c.fieldwork_home_term < content.fieldwork.npc_rest_terms):
+            return "only just home from it"
+        terms, need = npc_plan(state, content, c, p)
+        if terms > max(2.0, content.fieldwork.npc_max_stretch * int(fw.get("terms", 1))):
+            return "it would take them too long"
+        if c.money < need:
+            return "they are still saving for it"
     return None
+
+
+def npc_plan(state: GameState, content: Content, c: Character, p: Problem) -> tuple[float, float]:
+    """(terms in the field an NPC expects to need for what is left of ``p``, the money they want in hand first)."""
+    from .. import formulas as F
+    from ..model import ActionType
+    from .budget import TermBudget
+    from .economy import term_income_and_need
+    from .research import expected_progress_per_month
+    from .stress import work_multiplier
+
+    fd = content.fieldwork
+    assert fd is not None
+    letters = (c.allocation or content.balance.default_allocation).get(ActionType.CORRESPOND, 0.0)
+    months = F.work_months_per_term(c.stats_true.sitzfleisch, content.balance.budget) * (1.0 - letters)
+    months *= work_multiplier(content, c, state.date.index)
+    rate = expected_progress_per_month(state, content, c, p, planning=True) * months
+    if rate <= 0:
+        return float("inf"), float("inf")
+    terms = max(1.0, (p.difficulty - p.progress_true.get(c.id, 0.0)) / rate)
+    away = TermBudget(total_months=0.0, teaching_months=0.0, scutwork_multiplier=1.0, slipped_months=0.0)
+    income, household = term_income_and_need(state, content, c, away)  # no lecture fees while away
+    a_term = term_cost(p) * (1.0 - _patron_share(state, content, c)) + max(0.0, household - income)
+    return terms, math.ceil(terms * fd.npc_margin) * a_term + kind_of(content, p).npc_reserve
+
+
+def npc_term_start(state: GameState, content: Content, c: Character) -> None:
+    """An NPC at home doesn't sit over a problem that only moves in the field; they go back to it when they can."""
+    if c.fieldwork_until is not None or content.fieldwork is None:
+        return
+    cur = state.problems.get(c.current_problem_id or "")
+    if cur is not None and cur.fieldwork is not None and c.joined_id is None:
+        c.current_problem_id = None
+        if c.fieldwork_resume_id is None and cur.progress_true.get(c.id, 0.0) > 0:
+            c.fieldwork_resume_id, c.fieldwork_home_term = cur.id, state.date.index
+    if c.fieldwork_resume_id is not None:
+        npc_resume(state, content, c)
+
+
+def npc_resume(state: GameState, content: Content, c: Character) -> bool:
+    """An NPC who came home with work in the field unfinished sets out again once they have saved enough for it."""
+    from .problems import holds_finding_on, is_open
+
+    p = state.problems.get(c.fieldwork_resume_id or "")
+    if p is None or p.closed or c.position == Position.EMERITUS or holds_finding_on(state, c.id, p.id):
+        c.fieldwork_resume_id = c.fieldwork_home_term = None
+        return False
+    if not is_open(state, p) or c.joined_id is not None or c.team_ids:
+        return False
+    cur = state.problems.get(c.current_problem_id or "")
+    if cur is not None and cur.progress_true.get(c.id, 0.0) > 0.5 * cur.difficulty:
+        return False  # they finish what they have in hand first
+    if why_not(state, content, c, p) is not None:
+        return False
+    start(state, content, c, p)
+    return True
 
 
 def party_candidates(state: GameState, c: Character) -> list[Character]:
@@ -160,10 +230,9 @@ def start(state: GameState, content: Content, c: Character, p: Problem, party: l
     fd = content.fieldwork
     assert fw is not None and fd is not None
     now = state.work_index  # the first term away
-    player = c.id == state.player_character_id
-    terms = 1 if player else int(fw["terms"])  # the player pays a term at a time, and stays while they can
-    cost = term_cost(p) if player else float(fw.get("cost", 0.0))
-    cost *= 1.0 - _patron_share(state, content, c)  # D2.4: a patron pays part of it
+    again = c.fieldwork_resume_id == p.id
+    c.fieldwork_resume_id = c.fieldwork_home_term = None
+    cost = term_cost(p) * (1.0 - _patron_share(state, content, c))  # a term at a time; D2.4: a patron pays part of it
     where = place_name(content, p)
     c.money -= cost
     if c.position in _PROFESSORS:  # leave from teaching
@@ -177,11 +246,11 @@ def start(state: GameState, content: Content, c: Character, p: Problem, party: l
         how = ""
     collaboration.leave(state, c)
     c.current_problem_id = p.id
-    _set_away(c, p.id, now + terms - 1, c.id)
+    _set_away(c, p.id, now, c.id)
     members = []
     for s in party or []:
         if s.alive and not in_field(s, now):
-            _set_away(s, p.id, now + terms - 1, c.id)
+            _set_away(s, p.id, now, c.id)
             collaboration.join(state, s, c)
             members.append(s.name)
     kind = kind_of(content, p)
@@ -189,14 +258,13 @@ def start(state: GameState, content: Content, c: Character, p: Problem, party: l
     local = None
     if pl is not None and pl.local_origin is not None and state.rng.bernoulli(kind.local_collaborator_chance):
         local = _local_scholar(state, content, c, p, pl)
-        _set_away(local, p.id, now + terms - 1, c.id)
+        _set_away(local, p.id, now, c.id)
         collaboration.join(state, local, c)
     if p.fieldwork["kind"] in ROUGH:  # D5.4: a record of the trip
         state.trips.append(Trip(lead_id=c.id, kind=p.fieldwork["kind"], start=now, prestige_before=round(c.prestige, 2),
                                 fit=round(fit(content, c), 3)))
     with_ = f", with {', '.join(members)}" if members else ""
-    span = "" if player else " for the vacation" if terms == 1 else f" for {terms} terms"
-    text = f"{c.name} sets out for {where}{span}{with_}, to work on {p.name}. {how}".strip()
+    text = f"{c.name} sets out {'again ' if again else ''}for {where}{with_}, to work on {p.name}. {how}".strip()
     if local is not None:
         text += f" There {local.name}, who knows the place better than any visitor, joins the work."
     state.add_log(text, kind="fieldwork", character_ids=[c.id] + ([local.id] if local else []))
@@ -259,6 +327,47 @@ def end(state: GameState, content: Content, lead: Character, why: str | None = N
             lead.stats_true.set("respectability", lead.stats_true.respectability + resp)
         state.add_log(f"{lead.name} comes home from {place_name(content, p)}" + (f": {why}" if why else ".")
                       , kind="fieldwork", character_ids=[lead.id])
+    if lead.id == state.player_character_id:  # what happened out there and wasn't answered is over
+        state.pending_decisions = [d for d in state.pending_decisions if not _from_the_field(content, d)]
+        state.deferred_decisions = [d for d in state.deferred_decisions if not _from_the_field(content, d)]
+    elif lead.alive and p is not None and lead.current_problem_id == p.id:
+        # Nothing can be done on it at home: they take up something else, and go back when they can afford to.
+        lead.current_problem_id = None
+        if not p.closed:
+            lead.fieldwork_resume_id, lead.fieldwork_home_term = p.id, state.date.index
+
+
+def _from_the_field(content: Content, d: Decision) -> bool:
+    """A choice put to the player by something that happened in the field."""
+    ev = content.events.get(d.payload.get("event_id", "")) if d.kind == "event" else None
+    return ev is not None and ev.trigger.hook == "fieldwork"
+
+
+def unanswered(state: GameState, content: Content) -> bool:
+    """Whether something that happened in the field is waiting for the player's answer."""
+    return any(_from_the_field(content, d) for d in state.pending_decisions)
+
+
+def _over(state: GameState, c: Character, p: Problem) -> str | None:
+    """Why the lead's stay has served its purpose and they go home (None: there is work to do yet)."""
+    from .problems import is_open
+
+    if p.closed:
+        mine = p.finding_id is not None and any(a.character_id == c.id for a in state.findings[p.finding_id].authors)
+        return "the work is done" if mine else "someone else has answered the question"
+    if c.current_problem_id == p.id:
+        return None
+    if any(f.problem_id == p.id and (f.held or f.in_press) and any(a.character_id == c.id for a in f.authors)
+           for f in state.findings.values()):
+        return "the work is done"  # held, or at a journal: it can be written up at home
+    return "the work is set aside" if is_open(state, p) else "the question the work served is in doubt"
+
+
+def go_home_if_over(state: GameState, content: Content, c: Character) -> None:
+    """The lead comes home at once if there is nothing left to do in the field."""
+    p = state.problems.get(c.fieldwork_problem_id or "")
+    if c.alive and p is not None and c.fieldwork_leader_id == c.id and (why := _over(state, c, p)) is not None:
+        end(state, content, c, why)
 
 
 def term_update(state: GameState, content: Content) -> None:
@@ -272,6 +381,7 @@ def term_update(state: GameState, content: Content) -> None:
     from .appointments import _lineage_ids
     from .problems import generate_minor_problem
     from . import lifecycle, stress
+    from .research import error_pending
 
     lineage = _lineage_ids(state)
     rng = state.rng
@@ -308,13 +418,16 @@ def term_update(state: GameState, content: Content) -> None:
             stress.add(state, content, c, 1.5, f"fever in {place_name(content, p)}")
         if c is lead:
             t = _trip(state, lead)
+            over = _over(state, c, p)
+            asked = c.id == state.player_character_id and error_pending(state)  # done, but for the error they found
             if kind.find_chance and rng.bernoulli(min(0.95, kind.find_chance * perk(content, c, "find"))):
                 prog = content.programs[p.program_id]
                 q = generate_minor_problem(state, content, prog, p.discipline_id)
                 awareness.learn(state, c, q, how=f"found in {place_name(content, p)}")
                 if t is not None:
                     t.finds += 1
-            if kind.windfall_chance and rng.bernoulli(min(0.9, kind.windfall_chance * perk(content, c, "windfall"))):
+            lucky = min(0.9, kind.windfall_chance * perk(content, c, "windfall"))
+            if lucky and over is None and not asked and rng.bernoulli(lucky):
                 add_progress(state, c, kind.windfall_share)  # D5.4: a stroke of luck
                 c.prestige = round(c.prestige + kind.windfall_prestige, 2)
                 c.stats_true.set("inspiration", min(20.0, c.stats_true.inspiration + 0.5))
@@ -325,21 +438,20 @@ def term_update(state: GameState, content: Content) -> None:
 
                     _notice(state, f"In {place_name(content, p)}, luck: the work on “{p.name}” leaps ahead, and the "
                                    f"letters home are read aloud in the faculty.")
-            if (c.id == state.player_character_id or c.id in lineage) and rng.bernoulli(kind.event_chance):
+            if over is not None:
+                end(state, content, c, over)
+            elif asked:
+                _stay_on(state, c)  # until they decide what to do about it (research.FOUND_ERROR)
+            elif now >= c.fieldwork_until:
+                another_term(state, content, c, p)
+            # Something happens on the way: only to someone who is still out there.
+            if (c.fieldwork_until is not None and not asked and (c.id == state.player_character_id or c.id in lineage)
+                    and rng.bernoulli(kind.event_chance)):
                 state.event_hooks.append(EventHook(
                     kind="fieldwork", roles={"traveller": c.id},
                     data={"kind": p.fieldwork["kind"], "place": p.fieldwork["place"],
                           "place_name": place_name(content, p), "problem": p.name},
                 ))
-            if p.closed:  # done, by them or by someone else
-                done = p.finding_id is not None and any(
-                    a.character_id == c.id for a in state.findings[p.finding_id].authors)
-                end(state, content, c, "the work is done" if done else "someone else has answered the question")
-            elif c.fieldwork_until is not None and now >= c.fieldwork_until:
-                if c.id == state.player_character_id:
-                    _another_term(state, content, c, p)
-                else:
-                    end(state, content, c, None)
     for c in away:  # parties whose lead died
         lead = state.characters.get(c.fieldwork_leader_id or "")
         if c.fieldwork_until is not None and lead is not None and not lead.alive and c is not lead:
@@ -366,13 +478,21 @@ def year_end(state: GameState, content: Content) -> None:
             t.prestige_after = round(c.prestige, 2) if c is not None and c.alive else 0.0
 
 
-def _another_term(state: GameState, content: Content, c: Character, p: Problem) -> None:
-    """The player's party stays a term more if the money is there; otherwise home."""
-    cost = term_cost(p) * (1.0 - _patron_share(state, content, c))
+def next_term_cost(state: GameState, content: Content, c: Character, p: Problem) -> float:
+    return term_cost(p) * (1.0 - _patron_share(state, content, c))
+
+
+def another_term(state: GameState, content: Content, c: Character, p: Problem) -> None:
+    """The party stays a term more if the money is there; otherwise home."""
+    cost = next_term_cost(state, content, c, p)
     if c.money < cost:
         end(state, content, c, "the money has run out")
         return
     c.money -= cost
+    _stay_on(state, c)
+
+
+def _stay_on(state: GameState, c: Character) -> None:
     until = state.until(1)
     for x in state.living_characters():
         if x.fieldwork_leader_id == c.id and x.fieldwork_until is not None:

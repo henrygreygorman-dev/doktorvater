@@ -319,7 +319,7 @@ Add to this list as decisions come up during implementation. When something is d
 - **Open-ended fieldwork.** The player pays a term at a time (the trip's cost spread over its usual length) and
   stays until the problem is closed (by them: "the work is done"; by anyone else: "someone else has answered the
   question"), until the money for the next term isn't there, or until they come home (`ComeHome`). The salary
-  goes on; lecture fees stop. NPCs still go for the usual length, coming home early if the problem closes.
+  goes on; lecture fees stop. NPCs do the same since the expeditions playtest note below.
 - **Dark pages by default** in the browser; the Game menu switches to light ones (kept in localStorage).
 - **Trait and background hover** (`engine/glossary.py`): a trait's text is its description, its `effects` lines
   (new in traits.yaml: a few words with a direction, written by hand since trait mechanics live in code), and what
@@ -927,3 +927,26 @@ events fire at the end of a term; hooks are raised in the middle of one. What wa
   and the chronicle line. Anyone further back loses the work, as before, and bears no grudge.
 - **The player is counted like anyone else.** Third in line, you are told how far you had got, but have no claim to press.
 - **Finished results that were held or in press** are not counted: they are scooped, which has its own consequences.
+
+## Coming home, errors found in time, and NPC expeditions (playtest note)
+
+- **Finished work brings the party home at the end of that term**, before the next one is paid for; what to do with the
+  result is decided at home. Before, the lead stayed (and paid) until the finding was in print.
+- **Events on the way only happen to someone still out there** after the term: not in the term they come home. So a stay
+  of a single term has none. A choice from the field left open when the stay ends for another reason is dropped; the
+  player can't come home to get out of one.
+- **The error is found before the work counts as done** (`found_error`, its own prompt): before credit, publication, the
+  next problem and the way home. Going back keeps two thirds of the progress, the team, and the place in the field
+  (another term is paid for, or it's home if the money isn't there). Letting it stand goes on to credit and publication;
+  publishing it still goes on the ledger.
+- **NPCs pay by the term and stay until they are done**, like the player. They set out only with money for the terms they
+  expect to need x 1.25, plus a reserve by kind (`fieldwork.yaml`: `npc_margin`, `npc_reserve`), and not if it would take
+  over three times the usual stay. Home early, they take up other work and go back after at least a year, once they have
+  saved enough for what is left.
+- **What was wrong before:** NPCs went for the trip's usual length whatever they needed, and came home still set on a
+  problem that only moves in the field, for good. Six games to 1860 (career_arc): 98% of trips ended unfinished, and
+  10,000 to 16,000 scholar-terms a game were spent stuck at home.
+- **Read after** (five of those games to 1860, and one to 1914): 14 to 28 trips a game to 1860 instead of 300 to 450, none
+  unfinished, nobody stuck; 8 to 10 field problems solved instead of 1 to 3; findings up 4 to 11%. To 1914: 42 trips, 21 of
+  29 field problems solved. Nearly half the trips end because someone else answers the question first. The livelier
+  world has about 9% more people by 1872, and playing it up to a later start takes about 13% longer.

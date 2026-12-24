@@ -120,7 +120,7 @@ Dull work costs more for scholars with low *Forbearance*, and some of it quietly
 - **Importance and soundness are uncertain.** Every finding has a public importance estimate and confidence, and a hidden truth. Later work that builds on it raises confidence; failures and replications can refute it, and refutations cascade down everything resting on it. The **Literature** tab lets you replicate others' results.
 - The **Programs** tab shows each program's known questions as a tree, its health (progressive or degenerating), milestones, and your lineage's stake.
 - **Fields are born.** History is there from the start; physiology, physical chemistry and psychology split off from their parents when enough work has been done in their programs (or at the latest by the end of their window). The first chair is founded, people whose work lies mostly in the new field move over (you're asked), and more chairs follow.
-- **Fieldwork.** Problems marked ⚑ can only be worked on in the field: an archive trip in the vacation, a year in Italy or Greece, years in Egypt. Set out from the Research tab: it costs money and leave, takes you away from lectures, offices and students at home, and brings Erudition, risks and surprises. Students can come along.
+- **Fieldwork.** Problems marked ⚑ can only be worked on in the field: an archive trip in the vacation, a year in Italy or Greece, years in Egypt. Set out from the Research tab: it costs money and leave, takes you away from lectures, offices and students at home, and brings Erudition, risks and surprises. Students can come along. You come home when the work is done, when the money runs out, or when you choose to.
 
 ### Students and succession
 

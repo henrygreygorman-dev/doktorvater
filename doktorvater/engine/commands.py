@@ -206,6 +206,10 @@ def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # 
         raise CommandError("the game is over")
     player = state.player
 
+    if (isinstance(cmd, (PublishFinding, RushPublication, ChooseProblem, StartFieldwork, ComeHome, InviteCollaborator))
+            and research.error_pending(state)):
+        raise CommandError("decide first what to do about the error in your work")
+
     if isinstance(cmd, SetAllocation):
         player.allocation = normalize_allocation(cmd.allocation)
         return
@@ -263,6 +267,8 @@ def apply_command(state: GameState, content: Content, cmd: Command) -> None:  # 
     if isinstance(cmd, ComeHome):
         if not fieldwork.in_field(player, state.date.index) or player.fieldwork_leader_id != player.id:
             raise CommandError("you aren't leading a party in the field")
+        if fieldwork.unanswered(state, content):
+            raise CommandError("answer the choices in front of you first")
         fieldwork.come_home(state, content, player)
         return
 

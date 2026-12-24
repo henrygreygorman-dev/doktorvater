@@ -1175,6 +1175,11 @@ def _resolve_shattering(state: GameState, content: Content, d, option_id: str) -
 # --- the phase ------------------------------------------------------------------------------------------------
 
 
+def _in_the_field(state: GameState, cid: str | None) -> bool:
+    c = state.characters.get(cid or "")
+    return c is not None and c.fieldwork_until is not None
+
+
 ONE_PER_HOOK = frozenset({"dyad", "bond"})  # D5: an occasion fires at most one event
 
 
@@ -1203,6 +1208,8 @@ def run_events(state: GameState, content: Content) -> None:
         if one:  # D5: the occasion brings one event, whichever fits (in random order)
             evs = state.rng.shuffled(list(evs))
         for ev in evs:
+            if h.kind == "fieldwork" and not _in_the_field(state, h.roles.get("traveller")):
+                break  # home since (perhaps through the event before this one)
             if any(str(h.data.get(k)) not in want for k, want in ev.trigger.data_in.items()):
                 continue  # e.g. a fieldwork event for another kind of trip or another place
             if _eligible_now(state, ev) and try_fire(state, content, ev, h.roles, h.data):

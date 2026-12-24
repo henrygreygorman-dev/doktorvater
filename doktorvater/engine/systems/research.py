@@ -20,6 +20,8 @@ from .problems import attemptable_by, is_open
 NOTICE = "notice"
 CHOOSE_PROBLEM = "choose_problem"
 PUBLISH_OR_HOLD = "publish_or_hold"
+FOUND_ERROR = "found_error"  # D3.10: the player finds an error in the work before it counts as done
+REWORK_KEEPS = 0.67  # of the progress, going back to work on it
 READ_OPTION = "__read__"
 
 
@@ -61,8 +63,10 @@ def expected_progress_per_month(state: GameState, content: Content, c: Character
 
 
 def create_finding(
-    state: GameState, content: Content, c: Character, p: Problem, *, rigor_penalty: float = 0.0, rushed: bool = False
+    state: GameState, content: Content, c: Character, p: Problem, *, rigor_penalty: float = 0.0, rushed: bool = False,
+    finish: bool = True,
 ) -> Finding:
+    """``finish`` False: the work isn't over yet (the player has found an error in it); see ``finish_work``."""
     rng = state.rng
     r = content.balance.research
     s = c.stats_true
@@ -100,12 +104,18 @@ def create_finding(
     from . import doubt
 
     doubt.tag_finding(state, content, f)  # D3: hidden flaw type, core or periphery
+    if finish:
+        finish_work(state, c, p)
+    return f
+
+
+def finish_work(state: GameState, c: Character, p: Problem) -> None:
+    """The lead and their team are done with the problem."""
     p.progress_true.pop(c.id, None)
     p.progress_rumor.pop(c.id, None)
     if c.current_problem_id == p.id:
         c.current_problem_id = None
     collaboration.after_finding(state, c, p)
-    return f
 
 
 def _authors(state: GameState, f: Finding) -> list[Character]:
@@ -251,6 +261,9 @@ def _resolve_race(state: GameState, content: Content, f: Finding, p: Problem, wi
             if player_id in winners and lid != player_id:
                 state.add_flag(f"beaten:{lid}")  # a gracious letter may answer it (10, M9.2)
         if player_id in losers:
+            if error_pending(state, other.id):  # it is scooped, not a near-tie as well
+                state.pending_decisions = [d for d in state.pending_decisions if d.kind != FOUND_ERROR]
+                p.progress_true.pop(player_id, None)
             _notice(state, f"You have been scooped. {_names(state, f)} published “{p.name}” first; "
                            "the result you were holding has lost its priority.")
 
@@ -415,7 +428,62 @@ def set_current_problem(state: GameState, c: Character, problem_id: str | None) 
         state.pending_decisions = [d for d in state.pending_decisions if d.kind != CHOOSE_PROBLEM]
 
 
-def open_publish_or_hold(state: GameState, content: Content, f: Finding) -> None:
+def error_pending(state: GameState, finding_id: str | None = None) -> bool:
+    """Whether the player has yet to decide what to do about an error in their own finished work."""
+    return any(d.kind == FOUND_ERROR and finding_id in (None, d.payload["finding_id"]) for d in state.pending_decisions)
+
+
+def open_found_error(state: GameState, content: Content, f: Finding) -> None:
+    """D3.10: before the work counts as done (the credit, the journal, the way home), the player finds an error in it."""
+    p = state.problems[f.problem_id]
+    pc = state.player
+    stay = ""
+    if fieldwork.leads_party(pc, p):
+        cost = fieldwork.next_term_cost(state, content, pc, p)
+        stay = (f" You stay in {fieldwork.place_name(content, p)}: another term costs {cost:,.0f} marks." if pc.money >= cost
+                else f" You can't afford another term in the field ({cost:,.0f} marks), so you come home first.")
+    open_decision(
+        state, FOUND_ERROR,
+        f"The work on “{p.name}” is all but done. Going over it once more, you find an error in it.",
+        [DecisionOption(id="rework", label="Go back to work on it",
+                        tip="You keep about two thirds of your progress, and anyone working with you stays on." + stay),
+         DecisionOption(id="as_is", label="Let it stand, error and all",
+                        tip="The work is done: you decide next about credit and publication.")],
+        character_id=pc.id, payload={"finding_id": f.id, "title": "An error in your work"},
+    )
+
+
+@register_resolver(FOUND_ERROR)
+def _resolve_found_error(state: GameState, content: Content, d: Decision, option_id: str) -> None:
+    f = state.findings[d.payload["finding_id"]]
+    p = state.problems[f.problem_id]
+    pc = state.player
+    if not f.held or p.closed:
+        return
+    away = fieldwork.leads_party(pc, p)
+    if option_id == "rework":
+        f.held = False
+        f.withdrawn = True
+        p.progress_true[pc.id] = REWORK_KEEPS * p.difficulty
+        for cid in p.team_work.get(pc.id, {}):
+            p.team_work[pc.id][cid] *= REWORK_KEEPS
+        state.add_log(f"{pc.name} finds an error in the work on “{p.name}” and goes back to it.", kind="research",
+                      character_ids=[pc.id])
+        if away:
+            fieldwork.another_term(state, content, pc, p)
+        return
+    finish_work(state, pc, p)
+    if away:
+        fieldwork.end(state, content, pc, "the work is done")
+    if len(f.authors) > 1:
+        collaboration.open_credit_split(state, content, f)
+    open_publish_or_hold(state, content, f, caught=True)
+    if pc.current_problem_id is None and not state.has_flag(reading_flag(pc.id)):
+        open_choose_problem(state, content)
+
+
+def open_publish_or_hold(state: GameState, content: Content, f: Finding, caught: bool = False) -> None:
+    """``caught``: the player knows of an error in it (publishing it all the same goes on the ledger)."""
     p = state.problems[f.problem_id]
     rivals = sorted(cid for cid in p.progress_rumor if cid != state.player_character_id)
     rival_txt = (
@@ -426,15 +494,12 @@ def open_publish_or_hold(state: GameState, content: Content, f: Finding) -> None
         else " Nobody else is known to be working on it."
     )
     growth = content.balance.research.hold_importance_growth
-    caught = _self_audit(state, content, f)
-    audit_txt = (" Going over it once more, you find an error in it. You could go back to work on it (keeping most "
-                 "of your progress), or publish it as it stands." if caught else "")
+    audit_txt = " You know there is an error in it." if caught else ""
     open_decision(
         state,
         PUBLISH_OR_HOLD,
         f"A result on “{p.name}” is ready (importance ≈ {f.importance_estimate:.1f}).{rival_txt}{audit_txt}",
-        ([DecisionOption(id="rework", label="Go back to work on it",
-                         tip="You keep about two thirds of your progress; nothing is published.")] if caught else []) + [
+        [
             DecisionOption(id="publish", label="Publish now and claim priority"
                            + stress.price_label(content, state.player, "publish_at_once"),
                            tip=stress.price_tip(content, state.player, "publish_at_once")),
@@ -448,7 +513,7 @@ def open_publish_or_hold(state: GameState, content: Content, f: Finding) -> None
 
 
 def _self_audit(state: GameState, content: Content, f: Finding) -> bool:
-    """D3.10: the player checks their own work before publishing; Rigor catches errors, and so on by flaw type."""
+    """D3.10: the player checks their own work before calling it done; Rigor catches errors, and so on by flaw type."""
     if content.doubt is None or f.sound_true:
         return False
     from . import doubt
@@ -463,13 +528,13 @@ def _self_audit(state: GameState, content: Content, f: Finding) -> bool:
 def _resolve_publish_or_hold(state: GameState, content: Content, d: Decision, option_id: str) -> None:
     f = state.findings[d.payload["finding_id"]]
     pc = state.player
-    if option_id == "rework":
+    if option_id == "rework":  # only in saves from before FOUND_ERROR, when this prompt offered it
         p = state.problems[f.problem_id]
-        f.held = False
-        f.withdrawn = True
-        p.progress_true[pc.id] = max(p.progress_true.get(pc.id, 0.0), 0.67 * p.difficulty)
+        f.held, f.withdrawn = False, True
+        p.progress_true[pc.id] = REWORK_KEEPS * p.difficulty
         if pc.current_problem_id is None and pc.joined_id is None and is_open(state, p):
             pc.current_problem_id = p.id
+            state.pending_decisions = [x for x in state.pending_decisions if x.kind != CHOOSE_PROBLEM]
         return
     stress.choice(state, content, pc, "publish_at_once" if option_id == "publish" else "hold")
     if option_id == "publish" and f.held:
@@ -495,6 +560,7 @@ def rush(state: GameState, content: Content, c: Character) -> Finding:
         raise ValueError(f"rushing needs {r.rush_threshold:.0%} progress; at {progress / p.difficulty:.0%}")
     f = create_finding(state, content, c, p, rigor_penalty=r.rush_rigor_penalty, rushed=True)
     publish(state, content, f)
+    fieldwork.go_home_if_over(state, content, c)
     stress.choice(state, content, c, "rush")
     return f
 
@@ -605,7 +671,13 @@ def run_research(state: GameState, content: Content, research_months: dict[str, 
             if not testing.attempt_build(state, content, lead, p):
                 continue  # what it rested on was unsound, and the work failed
             completed_this_term.add(p.id)
-            new_findings.append(create_finding(state, content, lead, p))
+            f = create_finding(state, content, lead, p, finish=False)
+            if lead.id == player_id and _self_audit(state, content, f):
+                p.progress_true[lead.id] = p.difficulty * 0.999
+                open_found_error(state, content, f)  # the work isn't over until they have decided about it
+                continue
+            finish_work(state, lead, p)
+            new_findings.append(f)
 
     update_rumors(state, content)
 

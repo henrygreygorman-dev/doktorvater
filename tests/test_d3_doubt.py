@@ -244,7 +244,7 @@ def test_doubts_survive_a_save(content):
 
 
 def test_a_careful_scholar_catches_their_own_error(content):
-    from doktorvater.engine.systems.research import open_publish_or_hold
+    from doktorvater.engine.systems import research as R
 
     caught = 0
     for seed in range(20):
@@ -252,17 +252,12 @@ def test_a_careful_scholar_catches_their_own_error(content):
         resolve_all(state, content)
         p = state.player
         p.stats_true.set("rigor", 20)
-        pid = next(k for k, q in state.problems.items() if q.discipline_id == p.discipline_id and not q.requires)
-        q = state.problems[pid]
-        f = Finding(id=state.new_id("f"), problem_id=pid, program_id=q.program_id, type=q.type,
+        q = next(q for q in state.problems.values() if q.discipline_id == p.discipline_id and not q.requires)
+        f = Finding(id=state.new_id("f"), problem_id=q.id, program_id=q.program_id, type=q.type,
                     authors=[Authorship(character_id=p.id, credit_share=1.0)], completed_term=state.date.index,
                     held=True, sound_true=False, importance_true=3.0, confidence_logodds=1.0, importance_estimate=3.0,
                     flaw="calculation")
-        state.findings[f.id] = f
-        open_publish_or_hold(state, content, f)
-        dec = state.pending_decisions[-1]
-        if any(o.id == "rework" for o in dec.options):
-            caught += 1
-            apply_command(state, content, ResolveDecision(decision_id=dec.id, option_id="rework"))
-            assert f.withdrawn and not f.held and q.progress_true[p.id] > 0
+        caught += R._self_audit(state, content, f)
+        f.sound_true = True
+        assert not R._self_audit(state, content, f)  # nothing to find
     assert caught >= 12

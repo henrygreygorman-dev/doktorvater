@@ -13,6 +13,11 @@ leave_favor: 1.0
 leave_respectability: 1.5
 correspond_factor: 0.5
 npc_willingness: 0.5   # weight an NPC gives a problem it must travel for
+# NPCs pay by the term and stay until the work is done, as the player does. They wait until they have saved enough:
+# the terms they expect to need x npc_margin, plus the kind's npc_reserve. Home early, they go back when they have again.
+npc_margin: 1.25
+npc_max_stretch: 3.0   # not if they would need more than this many times the usual stay
+npc_rest_terms: 3      # terms at home before going back
 
 # Officers know camps, routes and fevers; craftsmen know how to dig, survey and keep instruments working.
 perks:
@@ -33,6 +38,7 @@ trait_perks:
 
 kinds:
   archive:       # a vacation in an archive, or a year in Rome
+    npc_reserve: 100
     risk: 0.0
     illness: 0.02
     erudition_per_term: 0.4
@@ -43,6 +49,7 @@ kinds:
     local_collaborator_chance: 0.3
     event_chance: 0.35
   dig:
+    npc_reserve: 400
     risk: 0.003
     illness: 0.08
     erudition_per_term: 0.3
@@ -56,6 +63,7 @@ kinds:
     local_collaborator_chance: 0.6
     event_chance: 0.4
   expedition:    # years away (Lepsius's Prussian expedition to Egypt ran 1842-45)
+    npc_reserve: 600
     risk: 0.004
     illness: 0.15
     erudition_per_term: 0.4
@@ -69,6 +77,7 @@ kinds:
     local_collaborator_chance: 0.7
     event_chance: 0.45
   observation:   # an eclipse, a transit of Venus, a mountain station
+    npc_reserve: 200
     risk: 0.004
     illness: 0.05
     erudition_per_term: 0.2

@@ -243,6 +243,8 @@ class Character(Model):
     fieldwork_until: int | None = None
     fieldwork_leader_id: str | None = None
     fieldwork_terms: int = 0  # terms spent in the field, all told
+    fieldwork_resume_id: str | None = None  # an NPC's unfinished work in the field, to go back to with money saved
+    fieldwork_home_term: int | None = None  # when they came home from it
     # D1 (12): drift of one's positions on currents from what one has done (only for those who matter; the rest of
     # a position is derived, currents.position), and public reputation by faction (-100..100; kept for few).
     current_drift: dict[str, float] = Field(default_factory=dict)

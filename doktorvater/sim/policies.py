@@ -18,7 +18,7 @@ from doktorvater.engine.model import ActionType, Decision
 from doktorvater.engine.systems.collaboration import COLLAB_INVITE, CREDIT_SPLIT
 from doktorvater.engine.systems.offices import ABSTAIN, ACADEMY_VOTE, EDITOR_DESK, EDITOR_OFFER, NOBEL_NOMINATE, PRIZE_JUDGE
 from doktorvater.engine.systems.paradigms import HINGE_STUDENT, STANCE
-from doktorvater.engine.systems.research import CHOOSE_PROBLEM, PUBLISH_OR_HOLD, READ_OPTION
+from doktorvater.engine.systems.research import CHOOSE_PROBLEM, FOUND_ERROR, PUBLISH_OR_HOLD, READ_OPTION
 from doktorvater.engine.systems.appointments import ACCEPT, APPOINTMENT, CALL, DECLINE, STAY_OUT
 from doktorvater.engine.systems.events import EVENT, SEEN, SHATTERING
 from doktorvater.engine.systems.students import DONE_OPTION, PETITION_PREFIX, RECRUIT
@@ -106,9 +106,9 @@ class Policy:
     def decide(self, view: PlayerView, decision: Decision) -> str:
         if decision.kind == CHOOSE_PROBLEM:
             return self.choose_problem(view, decision)
+        if decision.kind == FOUND_ERROR:
+            return "rework"  # D3.10: an error caught in one's own work
         if decision.kind == PUBLISH_OR_HOLD:
-            if any(o.id == "rework" for o in decision.options):
-                return "rework"  # D3.10: an error caught in one's own work
             return "hold" if self.hold_terms > 0 else "publish"
         if decision.kind == CREDIT_SPLIT:
             return self.split_credit(view, decision)

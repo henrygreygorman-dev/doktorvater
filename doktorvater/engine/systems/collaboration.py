@@ -350,7 +350,8 @@ def year_end(state: GameState, content: Content) -> None:
     player_id = state.player_character_id
     academics = [c for c in state.living_characters()
                  if c.id != player_id and c.position not in (Position.NONE, Position.STUDENT, Position.EMERITUS)]
-    free = {c.id for c in academics if c.joined_id is None and not c.team_ids and c.current_problem_id}
+    free = {c.id for c in academics if c.joined_id is None and not c.team_ids and c.current_problem_id
+            and c.fieldwork_until is None}
     friends: dict[str, list[str]] = {}  # only pairs close enough to team up
     for key in sorted(state.relationships):
         if state.relationships[key].friendship >= cb.npc_team_friendship:

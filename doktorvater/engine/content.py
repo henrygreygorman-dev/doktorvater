@@ -1512,6 +1512,7 @@ class FieldKind(C):
     erudition_per_term: float = 0.0
     respectability_on_return: float = 0.0
     find_chance: float = 0.0  # a term: a new question found on the way
+    npc_reserve: float = 0.0  # marks an NPC wants in hand beyond the stay itself, for what may go wrong
     student_affinity_per_term: float = 0.0
     student_training: float = 0.0  # Erudition a term for students who go along
     local_collaborator_chance: float = 0.0  # at setting out, where the place has local scholars
@@ -1530,6 +1531,9 @@ class FieldworkDef(C):
     perks: dict[str, dict[str, float]] = {}  # background -> {risk: x, progress: y} (officers, craftsmen)
     trait_perks: dict[str, dict[str, float]] = {}  # D5.4: trait -> {risk, illness, find, windfall: x}
     npc_willingness: float = 0.5  # weight an NPC gives a problem it must travel for
+    npc_margin: float = 1.25  # an NPC sets out with money for the stay they expect to need x this ...
+    npc_max_stretch: float = 3.0  # ... and doesn't go if that stay is over this many times the usual one
+    npc_rest_terms: int = 3  # at home before going back to unfinished work
 
 
 class Content(C):

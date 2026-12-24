@@ -1099,6 +1099,7 @@
   options:
     - id: pay
       label: Pay from your own pocket (600 marks)
+      npc_weight: 4
       requires: {money: 600}
       effects:
         - {type: money, amount: -600}

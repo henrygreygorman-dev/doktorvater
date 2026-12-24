@@ -114,6 +114,7 @@ def test_a_rival_publishing_scoops_a_held_result(content):
 
     rival = _npc_in(state, p.discipline_id)
     clear_npc_traits(rival)
+    state.background, state.background_year = [], state.date.year  # (they work this term, whatever their university)
     rival.current_problem_id = p.id
     p.progress_true[rival.id] = p.difficulty * 0.999
     resolve_all(state, content, publish=False)
